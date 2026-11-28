@@ -201,7 +201,7 @@ export class WidgetVoiceService implements OnModuleInit, OnModuleDestroy {
               db: tx,
             })
           : [];
-        const instructions = openerInstruction
+        const callScript = openerInstruction
           ? `${systemPrompt}\n\n${openerInstruction}`
           : systemPrompt;
         const historyText = trimmedHistory
@@ -211,7 +211,7 @@ export class WidgetVoiceService implements OnModuleInit, OnModuleDestroy {
           apiKey,
           accountId: threllConfig.accountId,
           workerId: threllConfig.workerId,
-          instructions,
+          callScript,
           context: historyText || undefined,
           externalTools,
           allowedOrigins: widgetConfig.originAllowlist,

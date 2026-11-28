@@ -66,7 +66,12 @@ Munin writes the voice agent's instructions at the start of every call, on the p
 
 The company profile (`website-import/company-profile`) follows the system prompt, then the caller's number and the carrier's caller name on a phone call, or the widget's language on a widget call. The opener comes last.
 
-Every organization gets its own copy of these documents when it is created, and a release never rewrites them, so what calls use is whatever that copy says now. Edit them with `kb_update_document` when the operator asks; calls pick up the change within a minute. Delete one to reset it to the current built-in default. On Vapi these instructions replace the system prompt set on the assistant in the Vapi dashboard; the voice, transcriber and other call settings still come from the assistant.
+Every organization gets its own copy of these documents when it is created, and a release never rewrites them, so what calls use is whatever that copy says now. Edit them with `kb_update_document` when the operator asks; calls pick up the change within a minute. Delete one to reset it to the current built-in default.
+
+How the vendor uses them differs:
+
+- **Threll** — the documents become the call script, sent in place of the Threll worker's own call script. Threll wraps it in its standard voice-agent instructions, which add the worker's name, today's date and time, and the rules for switching language, hanging up and reading out numbers. The documents need not repeat them. The voice and other call settings still come from the worker.
+- **Vapi** — the documents replace the system prompt set on the assistant in the Vapi dashboard; the voice, transcriber and other call settings still come from the assistant.
 
 ## How a call transcript reads back
 

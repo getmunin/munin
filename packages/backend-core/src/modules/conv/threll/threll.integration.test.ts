@@ -513,7 +513,7 @@ const skipReason = TEST_URL
     expect(res.status).toBe(401);
   });
 
-  it('handles call.worker_request: pre-creates conversation + contact, returns instructions + metadata', async () => {
+  it('handles call.worker_request: pre-creates conversation + contact, returns callScript + metadata', async () => {
     const callId = 'call_threll_inbound';
     const callerNumber = '+14155550110';
     const res = await postEvent({
@@ -540,7 +540,8 @@ const skipReason = TEST_URL
     expect(convs[0]!.contactId).toBeTruthy();
     expect(convs[0]!.endUserId).toBeTruthy();
 
-    expect(typeof body.instructions).toBe('string');
+    expect(typeof body.callScript).toBe('string');
+    expect(body.instructions).toBeUndefined();
     const meta = body.metadata as Record<string, unknown>;
     expect(meta.conversationId).toBe(convs[0]!.id);
     expect(meta.endUserId).toBe(convs[0]!.endUserId);
@@ -557,7 +558,7 @@ const skipReason = TEST_URL
     expect(endUsers.length).toBe(1);
   });
 
-  it('keeps CRM details matched by caller id out of the call instructions', async () => {
+  it('keeps CRM details matched by caller id out of the call script', async () => {
     const callerNumber = '+14155550112';
     await db.insert(schema.crmContacts).values({
       orgId,
@@ -571,11 +572,11 @@ const skipReason = TEST_URL
       data: { callId: 'call_threll_known_number', direction: 'inbound', customer: { number: callerNumber } },
     });
     expect(res.status).toBe(200);
-    const { instructions } = (await res.json()) as { instructions: string };
+    const { callScript } = (await res.json()) as { callScript: string };
 
-    expect(instructions).toContain(callerNumber);
-    expect(instructions).not.toContain('Nordmann');
-    expect(instructions).not.toContain('kari.nordmann@example.com');
+    expect(callScript).toContain(callerNumber);
+    expect(callScript).not.toContain('Nordmann');
+    expect(callScript).not.toContain('kari.nordmann@example.com');
   });
 
   it('tells a phone call which channel it arrived on, with that channel\'s descriptor', async () => {
@@ -610,10 +611,10 @@ const skipReason = TEST_URL
       data: { callId: 'call_threll_channel_descriptor', direction: 'inbound', customer: { number: '+14155550113' } },
     });
     expect(res.status).toBe(200);
-    const { instructions } = (await res.json()) as { instructions: string };
+    const { callScript } = (await res.json()) as { callScript: string };
 
-    expect(instructions).toContain(`[Channel]\nThis conversation arrived on the channel "Threll main" (channelId: ${channelId}).`);
-    expect(instructions).toContain('You answer the Acme support line. Only discuss Acme.');
+    expect(callScript).toContain(`[Channel]\nThis conversation arrived on the channel "Threll main" (channelId: ${channelId}).`);
+    expect(callScript).toContain('You answer the Acme support line. Only discuss Acme.');
   });
 
   it('worker_request for an in-browser (webrtc) call creates no conversation', async () => {
@@ -626,6 +627,7 @@ const skipReason = TEST_URL
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.metadata).toBeUndefined();
     expect(body.instructions).toBeUndefined();
+    expect(body.callScript).toBeUndefined();
 
     const created = await db
       .select({ id: schema.convConversations.id })

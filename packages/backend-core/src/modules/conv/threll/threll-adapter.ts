@@ -187,7 +187,7 @@ export class ThrellAdapter implements ChannelAdapter {
         callerContext,
       );
       const opener = prompts.get(VOICE_OPENER_COLD_SLUG);
-      const instructions = opener ? `${systemPrompt}\n\n${opener}` : systemPrompt;
+      const callScript = opener ? `${systemPrompt}\n\n${opener}` : systemPrompt;
 
       const deliveryUrl = buildWebhookUrl(channel.id);
       const tools = deliveryUrl
@@ -199,7 +199,7 @@ export class ThrellAdapter implements ChannelAdapter {
         : [];
 
       const body = JSON.stringify({
-        instructions,
+        callScript,
         tools,
         metadata: { conversationId, endUserId },
       });

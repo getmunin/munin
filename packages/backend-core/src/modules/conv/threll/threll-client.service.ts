@@ -55,7 +55,7 @@ export interface CreateWebCallRequest {
   apiKey: string;
   accountId: string;
   workerId: string;
-  instructions?: string;
+  callScript?: string;
   context?: string;
   externalTools?: ThrellExternalTool[];
   allowedOrigins?: string[];
@@ -292,7 +292,7 @@ export class ThrellClientService {
     req: CreateWebCallRequest,
   ): Promise<{ ok: true; webCall: CreateWebCallResponse } | { ok: false; error: string }> {
     const body: Record<string, unknown> = { workerId: req.workerId };
-    if (req.instructions) body.instructions = req.instructions;
+    if (req.callScript) body.callScript = req.callScript;
     if (req.context) body.context = req.context;
     if (req.externalTools && req.externalTools.length > 0) body.externalTools = req.externalTools;
     if (req.allowedOrigins && req.allowedOrigins.length > 0) body.allowedOrigins = req.allowedOrigins;

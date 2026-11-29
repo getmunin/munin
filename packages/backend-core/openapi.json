@@ -13593,13 +13593,11 @@
         "type": "object",
         "properties": {
           "assigneeUserId": {
-            "type": "",
-            "x-nestjs_zod-type-array": [
-              "string",
-              "null"
-            ],
-            "x-nestjs_zod-uses-3-point-1-syntax": true,
-            "x-nestjs_zod-empty-type": true
+            "x-nestjs_zod-empty-type": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -13838,13 +13836,11 @@
         "type": "object",
         "properties": {
           "topicId": {
-            "type": "",
-            "x-nestjs_zod-type-array": [
-              "string",
-              "null"
-            ],
-            "x-nestjs_zod-uses-3-point-1-syntax": true,
-            "x-nestjs_zod-empty-type": true
+            "x-nestjs_zod-empty-type": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

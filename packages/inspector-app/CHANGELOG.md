@@ -1,5 +1,13 @@
 # @getmunin/inspector-app
 
+## 5.56.1
+
+### Patch Changes
+
+- @getmunin/dashboard-pages@5.56.1
+  - @getmunin/types@5.56.1
+  - @getmunin/ui@5.56.1
+
 ## 5.56.0
 
 ### Patch Changes

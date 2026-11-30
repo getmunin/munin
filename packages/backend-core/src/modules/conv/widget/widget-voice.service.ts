@@ -213,6 +213,7 @@ export class WidgetVoiceService implements OnModuleInit, OnModuleDestroy {
           workerId: threllConfig.workerId,
           instructions,
           context: historyText || undefined,
+          locale: typeof widgetLocale === 'string' ? widgetLocale.trim() || undefined : undefined,
           externalTools,
           allowedOrigins: widgetConfig.originAllowlist,
           metadata: { conversationId: conv.id, endUserId },

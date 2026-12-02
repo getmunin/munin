@@ -316,6 +316,20 @@ const skipReason = TEST_URL
     expect(JSON.stringify(res.body)).toContain('greet_superseded');
   });
 
+  it('greeting is rejected once a voice call was requested, before any transcript lands', async () => {
+    const id = await freshConversation(104);
+    await db
+      .update(schema.convConversations)
+      .set({ metadata: { voiceRequestedAt: new Date().toISOString() } })
+      .where(eq(schema.convConversations.id, id));
+    const res = await call(`/v1/conversations/${id}/messages`, {
+      method: 'POST',
+      body: { body: 'Hi! How can I help?', greeting: true },
+    });
+    expect(res.status).toBe(409);
+    expect(JSON.stringify(res.body)).toContain('greet_superseded');
+  });
+
   it('a greeting that lands after the question does not block the reply to it', async () => {
     const id = await freshConversation(103);
     const questionId = await insertMessage(id, 'end_user', 'do you take card?');

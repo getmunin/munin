@@ -84,7 +84,7 @@ export class GreetSupersededError extends Error {
   readonly code = 'greet_superseded';
   constructor(public readonly conversationId: string) {
     super(
-      `greet_superseded: the end user already wrote in conversation ${conversationId}, so the opening greeting is no longer posted`,
+      `greet_superseded: the end user already wrote or started a voice call in conversation ${conversationId}, so the opening greeting is no longer posted`,
     );
   }
 }
@@ -1620,6 +1620,7 @@ export class ConvService {
         outreachCampaignId: schema.convConversations.outreachCampaignId,
         agentMode: schema.convConversations.agentMode,
         contactId: schema.convConversations.contactId,
+        metadata: schema.convConversations.metadata,
       })
       .from(schema.convConversations)
       .innerJoin(schema.convChannels, eq(schema.convChannels.id, schema.convConversations.channelId))
@@ -1637,6 +1638,7 @@ export class ConvService {
     const isGreeting = isPublicAgentReply && input.greeting === true;
 
     if (isGreeting) {
+      if (conv.metadata.voiceRequestedAt) throw new GreetSupersededError(input.conversationId);
       const endUserRows = await ctx.db
         .select({ id: schema.convMessages.id })
         .from(schema.convMessages)

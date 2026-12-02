@@ -1816,6 +1816,59 @@ const skipReason = TEST_URL
     expect(body.messages.map((m) => m.body)).toEqual(['before the call']);
   });
 
+  it('hides a voice turn still awaiting transcription and delivers it past the cursor once revised', async () => {
+    const sessionId = 'vis_voice_pending';
+    const first = await call('POST', '/v1/widget/messages', widgetKey, {
+      channelId,
+      sessionId,
+      messages: [{ role: 'end_user', body: 'before the call' }],
+    });
+    expect(first.status).toBe(201);
+    const conversationId = (first.json as { conversationId: string }).conversationId;
+
+    const [pending] = await db
+      .insert(schema.convMessages)
+      .values({
+        orgId,
+        conversationId,
+        authorType: 'end_user',
+        authorId: 'voice-user',
+        body: '',
+        internal: false,
+        metadata: { threllCallId: 'call_widget_pending', voiceTurnIndex: 1, voicePending: true },
+      })
+      .returning();
+
+    const listed = await call(
+      'GET',
+      `/v1/widget/messages?${qs({ channelId, sessionId })}`,
+      widgetKey,
+    );
+    expect(listed.status).toBe(200);
+    const listedBody = listed.json as { messages: Array<{ body: string }>; cursor: string };
+    expect(listedBody.messages.map((m) => m.body)).toEqual(['before the call']);
+
+    await db
+      .update(schema.convMessages)
+      .set({
+        body: 'I want to check my order.',
+        metadata: { threllCallId: 'call_widget_pending', voiceTurnIndex: 1 },
+        ingestedAt: sql`clock_timestamp()`,
+      })
+      .where(eq(schema.convMessages.id, pending!.id));
+
+    const after = await call(
+      'GET',
+      `/v1/widget/messages?${qs({ channelId, sessionId, since: listedBody.cursor })}`,
+      widgetKey,
+    );
+    expect(after.status).toBe(200);
+    const afterBody = after.json as { messages: Array<{ id: string; body: string }> };
+    expect(afterBody.messages.map((m) => [m.id, m.body])).toEqual([
+      [pending!.id, 'I want to check my order.'],
+    ]);
+  });
+
   it('delivers a backdated message the cursor has already passed and sorts it by spoken time', async () => {
     const sessionId = 'vis_backdated';
     const first = await call('POST', '/v1/widget/messages', widgetKey, {

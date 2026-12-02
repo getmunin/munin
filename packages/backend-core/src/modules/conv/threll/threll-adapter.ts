@@ -355,7 +355,8 @@ export class ThrellAdapter implements ChannelAdapter {
         WHERE (metadata ->> 'threllCallId') IS NOT NULL
       DO UPDATE SET
         body = EXCLUDED.body,
-        metadata = EXCLUDED.metadata
+        metadata = EXCLUDED.metadata,
+        ingested_at = clock_timestamp()
         WHERE conv_messages.metadata ->> 'voicePending' = 'true'
       RETURNING id, (xmax = 0) AS inserted
     `);

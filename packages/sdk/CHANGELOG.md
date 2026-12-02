@@ -1,5 +1,9 @@
 # @getmunin/sdk
 
+## 5.57.0
+
+No changes in this release.
+
 ## 5.56.1
 
 No changes in this release.

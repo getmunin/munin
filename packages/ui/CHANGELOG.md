@@ -1,5 +1,11 @@
 # @getmunin/ui
 
+## 5.57.0
+
+### Patch Changes
+
+- @getmunin/types@5.57.0
+
 ## 5.56.1
 
 ### Patch Changes

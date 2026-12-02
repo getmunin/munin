@@ -1,5 +1,32 @@
 # @getmunin/backend-core
 
+## 5.57.0
+
+### Minor Changes
+
+- 14f8c49: Show journey emails in the inbox the way the customer received them.
+
+  A sent template email now appears in the conversation as a card with its subject, preview line, journey and open status. Clicking it opens the email as sent, with Desktop, Mobile and Plain text views. The HTML is fetched only when the card is opened, from the new `GET /v1/conversations/:id/messages/:messageId/sent-email`. The preview runs in a sandboxed frame without scripts, under a content security policy, and its signed unsubscribe link is turned into struck-through plain text so a teammate can't unsubscribe the contact by clicking it.
+
+  Messages gain `sentEmail` (`{ subject, preview }`, read from the stored HTML) for outbound emails that have one, and the journey outbox now stamps `metadata.journey` (`{ id, name, step }`) on every email it sends, using the step's label.
+
+  The plain-text part of rendered template emails is easier to read, for journeys, broadcasts and previews alike. Paragraphs are separated by blank lines, the hidden preheader is no longer repeated as the first line, inline formatting no longer leaves stray spaces, and links keep their address, as in "Read more (https://…)". This is also the text agents read through `conv_get_conversation`. Inbound email parsing is unchanged.
+
+### Patch Changes
+
+- c8630e2: Widget voice calls no longer leave a stray chat greeting or empty transcript bubbles behind.
+
+  - A conversation started for a voice call no longer gets the chat agent's opening greeting. Starting a voice session stamps `voiceRequestedAt` on the conversation, and a greeting posted after that is refused as `greet_superseded`, the same as when the visitor has already written. Before, a call started through `mn.widget.call()` began straight away while the chat agent was still composing its greeting, so the chat showed two greetings once the call ended.
+  - Voice turns still waiting on transcription (`voicePending`) are left out of the widget's message list, and when Threll delivers the final text the message's `ingested_at` moves forward. Before, the widget drew an empty bubble for each caller turn and never updated it because the revised message stayed behind the widget's cursor, so the caller's words only appeared after a reload.
+
+- @getmunin/inspector-app@5.57.0
+  - @getmunin/agent-runtime@5.57.0
+  - @getmunin/core@5.57.0
+  - @getmunin/db@5.57.0
+  - @getmunin/emails@5.57.0
+  - @getmunin/mcp-toolkit@5.57.0
+  - @getmunin/types@5.57.0
+
 ## 5.56.1
 
 ### Patch Changes

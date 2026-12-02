@@ -982,6 +982,7 @@ const skipReason = TEST_URL
         id: schema.convMessages.id,
         body: schema.convMessages.body,
         metadata: schema.convMessages.metadata,
+        ingestedAt: schema.convMessages.ingestedAt,
       })
       .from(schema.convMessages)
       .where(eq(schema.convMessages.conversationId, conv!.id));
@@ -1001,10 +1002,12 @@ const skipReason = TEST_URL
         id: schema.convMessages.id,
         body: schema.convMessages.body,
         metadata: schema.convMessages.metadata,
+        ingestedAt: schema.convMessages.ingestedAt,
       })
       .from(schema.convMessages)
       .where(eq(schema.convMessages.conversationId, conv!.id));
     expect(resolved.length).toBe(1);
+    expect(resolved[0]!.ingestedAt.getTime()).toBeGreaterThan(pending[0]!.ingestedAt.getTime());
     expect(resolved[0]!.id).toBe(pending[0]!.id);
     expect(resolved[0]!.body).toBe('I want to check my order.');
     expect(resolved[0]!.metadata.voicePending).toBeUndefined();

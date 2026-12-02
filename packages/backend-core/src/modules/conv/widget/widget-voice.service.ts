@@ -225,7 +225,11 @@ export class WidgetVoiceService implements OnModuleInit, OnModuleDestroy {
         await tx
           .update(schema.convConversations)
           .set({
-            metadata: { ...conv.metadata, threllCallId: created.webCall.callId },
+            metadata: {
+              ...conv.metadata,
+              threllCallId: created.webCall.callId,
+              voiceRequestedAt: new Date().toISOString(),
+            },
             updatedAt: new Date(),
           })
           .where(eq(schema.convConversations.id, conv.id));
@@ -278,6 +282,13 @@ export class WidgetVoiceService implements OnModuleInit, OnModuleDestroy {
         conversationId: conv.id,
         endUserId,
       });
+      await tx
+        .update(schema.convConversations)
+        .set({
+          metadata: { ...conv.metadata, voiceRequestedAt: new Date().toISOString() },
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.convConversations.id, conv.id));
       this.logger.log(
         `voice/start convId=${conv.id} vendor=vapi seededMessages=${seededMessages.length}`,
       );

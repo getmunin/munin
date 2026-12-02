@@ -1,5 +1,12 @@
 # @getmunin/agent-runtime
 
+## 5.57.0
+
+### Patch Changes
+
+- @getmunin/core@5.57.0
+  - @getmunin/types@5.57.0
+
 ## 5.56.1
 
 ### Patch Changes

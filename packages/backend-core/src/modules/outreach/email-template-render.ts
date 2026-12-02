@@ -1,5 +1,5 @@
 import { renderMarkdownToHtml } from '../conv/email/markdown.ts';
-import { htmlToText } from '../conv/email/html-text.ts';
+import { renderedEmailToText } from '../conv/email/sent-email.ts';
 import { OutreachInvalidError } from './outreach.service.ts';
 import {
   MERGE_PLACEHOLDER,
@@ -143,7 +143,7 @@ export function personalizeEmail(
     PLACEHOLDER,
     (_match, rawName: string, fallback?: string) => escapeHtml(resolvePlaceholder(rawName, fallback, values)),
   );
-  return { html, text: htmlToText(html) };
+  return { html, text: renderedEmailToText(html) };
 }
 
 export async function renderEmail(

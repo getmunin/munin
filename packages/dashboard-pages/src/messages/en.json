@@ -528,7 +528,29 @@
         "metaBroadcast": "{name} · {count, plural, =1 {# recipient} other {# recipients}}",
         "scheduledBroadcastHeadline": "Sends {when}",
         "scheduledBroadcastDetail": "{count, plural, =1 {Goes to # person automatically.} other {Goes to # people automatically.}} Unsubscribes, consent and bounces are checked again for each person at the moment of sending.",
-        "scheduledBroadcastCancel": "Call off broadcast"
+        "scheduledBroadcastCancel": "Call off broadcast",
+        "sentEmailEyebrow": "Email",
+        "sentEmailJourneyEyebrow": "Journey · {journey}",
+        "sentEmailFallbackSubject": "Email",
+        "sentEmailOpened": "Opened · {date}",
+        "sentEmailSent": "Sent",
+        "sentEmailQueued": "Sending",
+        "sentEmailView": "View email",
+        "sentEmailOpenLabel": "View the email as sent: {subject}",
+        "sentEmailDialogEyebrow": "Email as sent",
+        "sentEmailDialogSent": "Sent",
+        "sentEmailDialogJourney": "Journey",
+        "sentEmailDialogPreview": "Preview line",
+        "sentEmailViewLabel": "Show as",
+        "sentEmailViewOption": {
+          "desktop": "Desktop",
+          "mobile": "Mobile",
+          "text": "Plain text"
+        },
+        "sentEmailFrameTitle": "The email as it was sent",
+        "sentEmailLoading": "Loading the email…",
+        "sentEmailLoadFailed": "Couldn't load the email.",
+        "sentEmailSafeNote": "Links open in a new tab. The unsubscribe link is turned off here."
       },
       "relative": {
         "justNow": "just now",

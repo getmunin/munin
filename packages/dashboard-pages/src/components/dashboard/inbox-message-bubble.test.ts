@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   deliveryFailure,
   sentDraftNote,
@@ -7,6 +7,8 @@ import {
   suppressedKind,
 } from './inbox-message-bubble';
 import type { MessageAttachment, MessageDto } from './inbox-types';
+
+vi.mock('../../i18n-navigation', () => ({ Link: () => null }));
 
 const message = (overrides: Partial<MessageDto> = {}): MessageDto => ({
   id: 'cvm_1',

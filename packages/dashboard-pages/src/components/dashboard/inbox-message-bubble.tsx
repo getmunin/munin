@@ -8,6 +8,8 @@ import { MessageComponents } from './inbox-product-list';
 import { MessageAttachments } from './inbox-attachments';
 import { messageRole, participantColor, type MessageRole } from './inbox-identity';
 import type { MessageAttachment, MessageDto } from './inbox-types';
+import { SentEmailCard } from './sent-email-card';
+import { sentEmailCard } from './sent-email';
 
 const DELIVERY_ERROR_MAX_CHARS = 160;
 
@@ -135,6 +137,7 @@ export function MessageBubble({
   const pending = message.metadata.voicePending === true;
   const quoted = readQuotedTurns(message.metadata);
   const draftNote = sentDraftNote(message);
+  const sentEmail = isOutbound ? sentEmailCard(message) : null;
 
   if (role === 'system') {
     return (
@@ -203,7 +206,9 @@ export function MessageBubble({
           ) : null}
         </div>
       ) : null}
-      {showsBodyBubble(message, displayBody) ? (
+      {sentEmail ? (
+        <SentEmailCard message={message} card={sentEmail} />
+      ) : showsBodyBubble(message, displayBody) ? (
         <div
           className={cn(
             'max-w-full rounded-bubble border px-[13px] py-2.5 text-[13.5px] leading-[1.45]',

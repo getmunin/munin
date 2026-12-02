@@ -68,6 +68,12 @@ export interface JourneyMessageDraft {
   evidence: Record<string, unknown>;
 }
 
+export interface JourneyMessageLabel {
+  id: string;
+  name: string;
+  step: string | null;
+}
+
 @Injectable()
 export class JourneyOutboxService implements ProposalKindHandler {
   constructor(
@@ -269,6 +275,43 @@ export class JourneyOutboxService implements ProposalKindHandler {
     return step && run.pausedNodes[step.nodeId] ? 'step_paused' : null;
   }
 
+  private async journeyLabel(proposal: ProposalDto): Promise<JourneyMessageLabel | null> {
+    if (!proposal.journeyId) return null;
+    const ctx = getCurrentContext();
+    const [journey] = await ctx.db
+      .select({ id: schema.journeys.id, name: schema.journeys.name })
+      .from(schema.journeys)
+      .where(eq(schema.journeys.id, proposal.journeyId))
+      .limit(1);
+    if (!journey) return null;
+    const step = proposal.journeyStepRunId ? await this.stepLabel(journey.id, proposal.journeyStepRunId) : null;
+    return { id: journey.id, name: journey.name, step };
+  }
+
+  private async stepLabel(journeyId: string, stepRunId: string): Promise<string | null> {
+    const ctx = getCurrentContext();
+    const [run] = await ctx.db
+      .select({ nodeId: schema.journeyStepRuns.nodeId, spec: schema.journeyVersions.spec })
+      .from(schema.journeyStepRuns)
+      .innerJoin(
+        schema.journeyVersions,
+        and(
+          eq(schema.journeyVersions.journeyId, journeyId),
+          eq(schema.journeyVersions.number, schema.journeyStepRuns.version),
+        ),
+      )
+      .where(eq(schema.journeyStepRuns.id, stepRunId))
+      .limit(1);
+    if (!run) return null;
+    const nodes = Array.isArray(run.spec.nodes) ? (run.spec.nodes as unknown[]) : [];
+    for (const node of nodes) {
+      if (!node || typeof node !== 'object') continue;
+      const { id, label } = node as { id?: unknown; label?: unknown };
+      if (id === run.nodeId) return typeof label === 'string' && label.trim() ? label.trim() : null;
+    }
+    return null;
+  }
+
   private async templateDrifted(delivery: JourneyDelivery): Promise<boolean> {
     if (delivery.channel !== 'email') return false;
     if (delivery.templateHash === null) return true;
@@ -344,8 +387,10 @@ export class JourneyOutboxService implements ProposalKindHandler {
         unsubscribeUrl,
       },
     );
+    const journey = await this.journeyLabel(proposal);
     const messageMetadata = {
       journeyStepRunId: proposal.journeyStepRunId,
+      ...(journey ? { journey } : {}),
       ...(marketing ? { listUnsubscribeUrl: unsubscribeUrl } : {}),
     };
     const approvedByPerson = proposal.decidedByActorType === 'user' ? proposal.id : undefined;

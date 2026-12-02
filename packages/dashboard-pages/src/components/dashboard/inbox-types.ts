@@ -67,10 +67,14 @@ export interface MessageDto {
   metadata: Record<string, unknown>;
   createdAt: string;
   seenAt?: string | null;
+  firstOpenedAt?: string | null;
+  lastOpenedAt?: string | null;
+  openCount?: number | null;
   deliveryStatus?: DeliveryStatus | null;
   deliveryError?: string | null;
   deliveryAttempts?: number | null;
   deliveryNextAttemptAt?: string | null;
+  sentEmail?: { subject: string | null; preview: string | null } | null;
 }
 
 export interface ConversationTranslations {

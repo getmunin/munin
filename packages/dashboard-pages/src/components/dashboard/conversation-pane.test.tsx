@@ -14,6 +14,8 @@ import { ConversationPane } from './conversation-pane';
 import type { QueueController } from './conversation-queue';
 import type { ConversationDetail } from './inbox-types';
 
+vi.mock('../../i18n-navigation', () => ({ Link: () => null }));
+
 const DRAFT_A = 'Your order shipped on Tuesday.';
 const DRAFT_B = 'We refunded the duplicate charge.';
 

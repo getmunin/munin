@@ -334,6 +334,36 @@ const skipReason = TEST_URL ? null : 'Set TEST_DATABASE_URL to a Postgres URL to
     expect((await enrollment(id)).state).toBe('done');
   });
 
+  it('labels a sent email with its journey and step and serves it as sent, with the unsubscribe link disabled', async () => {
+    const journeyId = await publish([
+      welcome({
+        approval: 'auto',
+        label: 'Velkomst',
+        content: { subject: 'Velkommen til Acme', preheader: 'Ett steg i dag', body: 'Hei {{name}}, **velkommen**!\n\nDu har sju dager.' },
+      }),
+      done,
+    ]);
+    const ola = await contact();
+    const id = await enroll(journeyId, ola.id);
+    await worker.tick();
+    await worker.tick();
+
+    const conversationId = (await enrollment(id)).conversationId!;
+    const [journey] = await db.select().from(schema.journeys).where(eq(schema.journeys.id, journeyId));
+    const detail = await asAgent(() => conv.getConversation(conversationId));
+    const [message] = detail.messages;
+    expect(message!.metadata.journey).toEqual({ id: journeyId, name: journey!.name, step: 'Velkomst' });
+    expect(message!.sentEmail).toEqual({ subject: 'Velkommen til Acme', preview: 'Ett steg i dag' });
+    expect(message!.body).toBe(`Hei Ola Nordmann, velkommen!\n\nDu har sju dager.\n\nAcme · Unsubscribe (${String(message!.metadata.listUnsubscribeUrl)})`);
+
+    const sent = await asAgent(() => conv.getSentEmailHtml({ conversationId, messageId: message!.id }));
+    expect(sent.html).toContain('<strong>velkommen</strong>');
+    expect(sent.html).not.toContain('/v1/outreach/unsubscribe');
+    await expect(
+      asAgent(() => conv.getSentEmailHtml({ conversationId: `ccv_${randomUUID()}`, messageId: message!.id })),
+    ).rejects.toThrow(/conv_not_found/);
+  });
+
   it('fills contact custom fields into the subject and body when the email is sent, escaped, with the fallback for contacts without one', async () => {
     const journeyId = await publish([
       welcome({

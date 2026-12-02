@@ -490,6 +490,15 @@ export class ConversationsController {
     );
   }
 
+  @Get(':id/messages/:messageId/sent-email')
+  @AllowMember()
+  async sentEmail(
+    @Param('id') id: string,
+    @Param('messageId') messageId: string,
+  ): Promise<{ messageId: string; html: string }> {
+    return translate(() => this.conv.getSentEmailHtml({ conversationId: id, messageId }));
+  }
+
   @Post(':id/messages/:messageId/retry-delivery')
   @HttpCode(200)
   @AllowMember()

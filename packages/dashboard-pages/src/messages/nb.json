@@ -528,7 +528,29 @@
         "metaBroadcast": "{name} · {count, plural, =1 {# mottaker} other {# mottakere}}",
         "scheduledBroadcastHeadline": "Sendes {when}",
         "scheduledBroadcastDetail": "{count, plural, =1 {Går til # person automatisk.} other {Går til # personer automatisk.}} Avmeldinger, samtykke og returnerte adresser sjekkes på nytt for hver person i sendeøyeblikket.",
-        "scheduledBroadcastCancel": "Avlys utsendelsen"
+        "scheduledBroadcastCancel": "Avlys utsendelsen",
+        "sentEmailEyebrow": "E-post",
+        "sentEmailJourneyEyebrow": "Kundereise · {journey}",
+        "sentEmailFallbackSubject": "E-post",
+        "sentEmailOpened": "Åpnet · {date}",
+        "sentEmailSent": "Sendt",
+        "sentEmailQueued": "Sendes",
+        "sentEmailView": "Se e-posten",
+        "sentEmailOpenLabel": "Se e-posten slik den ble sendt: {subject}",
+        "sentEmailDialogEyebrow": "Slik e-posten ble sendt",
+        "sentEmailDialogSent": "Sendt",
+        "sentEmailDialogJourney": "Kundereise",
+        "sentEmailDialogPreview": "Forhåndstekst",
+        "sentEmailViewLabel": "Vis som",
+        "sentEmailViewOption": {
+          "desktop": "Stor skjerm",
+          "mobile": "Mobil",
+          "text": "Ren tekst"
+        },
+        "sentEmailFrameTitle": "E-posten slik den ble sendt",
+        "sentEmailLoading": "Henter e-posten …",
+        "sentEmailLoadFailed": "Klarte ikke å hente e-posten.",
+        "sentEmailSafeNote": "Lenker åpnes i en ny fane. Avmeldingslenken er slått av her."
       },
       "relative": {
         "justNow": "akkurat nå",

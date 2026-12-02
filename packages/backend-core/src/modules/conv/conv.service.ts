@@ -30,6 +30,7 @@ import type {
   MessageAttachmentGateway,
 } from './attachments/conv-attachments.types.ts';
 import { countSignatureHints, isTrailingSignatureSplit } from './email/reply-history.ts';
+import { disableUnsubscribeLinks, summarizeSentEmail, type SentEmailSummary } from './email/sent-email.ts';
 import { readPendingSetup } from './channels/channel-admin.ts';
 import { publicChannelConfig } from './channels/public-config.ts';
 import { AlertsService } from '../system-alerts/system-alerts.service.ts';
@@ -174,6 +175,7 @@ export interface MessageDto {
   deliveryError: string | null;
   deliveryAttempts: number | null;
   deliveryNextAttemptAt: string | null;
+  sentEmail: SentEmailSummary | null;
 }
 
 export interface EmailOpenStatsChannel {
@@ -1958,6 +1960,29 @@ export class ConvService {
     });
   }
 
+  async getSentEmailHtml(input: { conversationId: string; messageId: string }): Promise<{
+    messageId: string;
+    html: string;
+  }> {
+    const ctx = getCurrentContext();
+    const [row] = await ctx.db
+      .select()
+      .from(schema.convMessages)
+      .where(
+        and(
+          eq(schema.convMessages.id, input.messageId),
+          eq(schema.convMessages.conversationId, input.conversationId),
+        ),
+      )
+      .limit(1);
+    if (!row || !sentEmailOf(row)) {
+      throw new NotFoundException(
+        `conv_not_found: message ${input.messageId} in conversation ${input.conversationId} has no sent email to show`,
+      );
+    }
+    return { messageId: row.id, html: disableUnsubscribeLinks(row.bodyHtml!) };
+  }
+
   async retryMessageDelivery(input: { messageId: string }): Promise<{
     retried: true;
     messageId: string;
@@ -3088,7 +3113,14 @@ function toMessageDto(
     deliveryError: delivery?.error ?? null,
     deliveryAttempts: delivery?.attempts ?? null,
     deliveryNextAttemptAt: toIsoString(delivery?.nextAttemptAt ?? null),
+    sentEmail: sentEmailOf(row),
   };
+}
+
+function sentEmailOf(row: typeof schema.convMessages.$inferSelect): SentEmailSummary | null {
+  if (!row.bodyHtml || row.internal) return null;
+  if (row.authorType !== 'agent' && row.authorType !== 'user') return null;
+  return summarizeSentEmail(row.bodyHtml);
 }
 
 

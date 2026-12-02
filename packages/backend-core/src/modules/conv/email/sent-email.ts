@@ -9,7 +9,9 @@ const LINE_BREAK = /<br\s*\/?>/gi;
 const INLINE_TAG = /<\/?(?:a|abbr|b|code|em|font|i|mark|s|small|span|strong|sub|sup|u)\b[^>]*>/gi;
 const PARAGRAPH_MARK = '\ue002';
 const LINE_MARK = '\ue003';
-const MARKS = /[\ue002\ue003]/g;
+const GLUE_MARK = '\ue004';
+const GLUE_MARKS = /\ue004/g;
+const MARKS = /[\ue002-\ue004]/g;
 const MARK_RUN = /\s*[\ue002\ue003][\s\ue002\ue003]*/g;
 const TITLE = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i;
 const BODY_OPEN = /<body\b[^>]*>/i;
@@ -24,14 +26,20 @@ export interface SentEmailSummary {
 
 export function renderedEmailToText(html: string): string {
   if (!html) return '';
-  const visible = untilStable(html.replace(MARKS, ' '), (text) => text.replace(HIDDEN_TEXT_ELEMENT, ' '));
-  const linked = visible.replace(HTTP_LINK, (whole, _quote: string, href: string, label: string) =>
-    linkWithUrl(whole, href, label),
-  );
-  const prepared = untilStable(linked, (text) => text.replace(INLINE_TAG, ''))
+  const prepared = html
+    .replace(MARKS, ' ')
+    .replace(HIDDEN_TEXT_ELEMENT, ' ')
+    .replace(HTTP_LINK, (whole, _quote: string, href: string, label: string) => linkWithUrl(whole, href, label))
+    .replace(INLINE_TAG, GLUE_MARK)
     .replace(PARAGRAPH_END, (tag) => `${tag}${PARAGRAPH_MARK}`)
     .replace(LINE_BREAK, LINE_MARK);
-  return htmlToText(prepared).replace(MARK_RUN, breaksFor).trim();
+  const text = htmlToText(prepared)
+    .replace(GLUE_MARKS, '')
+    .replace(/ {2,}/g, ' ')
+    .split('\n')
+    .map((line) => line.trim())
+    .join('\n');
+  return text.replace(MARK_RUN, breaksFor).trim();
 }
 
 export function summarizeSentEmail(html: string): SentEmailSummary {
@@ -45,15 +53,6 @@ export function summarizeSentEmail(html: string): SentEmailSummary {
 
 export function disableUnsubscribeLinks(html: string): string {
   return html.replace(UNSUBSCRIBE_HREF, ` ${DISABLED_UNSUBSCRIBE_ATTRIBUTE} aria-disabled="true"`);
-}
-
-function untilStable(text: string, step: (text: string) => string): string {
-  let current = text;
-  for (;;) {
-    const next = step(current);
-    if (next === current) return current;
-    current = next;
-  }
 }
 
 function breaksFor(run: string): string {

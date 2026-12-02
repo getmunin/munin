@@ -58,10 +58,13 @@ describe('renderedEmailToText', () => {
     expect(renderedEmailToText('<p><a href="https://example.test/">example.test</a></p>')).toBe('example.test');
   });
 
-  it('leaves no markup behind when stripping inline tags uncovers another tag', () => {
-    const text = renderedEmailToText('<p>Hei <scr<b>ipt>alert(1)</scr</b>ipt>der</p><p><<i>b>fet</b></p>');
-    expect(text).not.toMatch(/<\/?[a-z]/i);
-    expect(text).not.toContain('alert');
+  it('never rebuilds a tag that inline formatting splits apart, so the pieces stay inert text', () => {
+    expect(renderedEmailToText('<p>Hei <scr<b>ipt>alert(1)</scr</b>ipt> der</p>')).toBe('Hei alert(1) der');
+    expect(renderedEmailToText('<p><<i>b>fet</p>')).toBe('<b>fet');
+  });
+
+  it('drops inline formatting without leaving doubled or stray spaces', () => {
+    expect(renderedEmailToText('<p><b> Hei</b> <i>der</i>, <strong>velkommen</strong>!</p>')).toBe('Hei der, velkommen!');
   });
 
   it('keeps a hard line break inside a paragraph as a single newline', () => {

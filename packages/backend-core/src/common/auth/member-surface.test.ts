@@ -10,6 +10,7 @@ const EXPECTED_MEMBER_SURFACE = [
   'v1/conversations GET queue/counts',
   'v1/conversations GET topics',
   'v1/conversations GET :id',
+  'v1/conversations GET :id/messages/:messageId/sent-email',
   'v1/conversations POST :id/messages',
   'v1/conversations POST :id/messages/:messageId/retry-delivery',
   'v1/conversations POST :id/status',

@@ -58,6 +58,12 @@ describe('renderedEmailToText', () => {
     expect(renderedEmailToText('<p><a href="https://example.test/">example.test</a></p>')).toBe('example.test');
   });
 
+  it('leaves no markup behind when stripping inline tags uncovers another tag', () => {
+    const text = renderedEmailToText('<p>Hei <scr<b>ipt>alert(1)</scr</b>ipt>der</p><p><<i>b>fet</b></p>');
+    expect(text).not.toMatch(/<\/?[a-z]/i);
+    expect(text).not.toContain('alert');
+  });
+
   it('keeps a hard line break inside a paragraph as a single newline', () => {
     expect(renderedEmailToText('<p>Med vennlig hilsen<br>Thea</p><p>Neste</p>')).toBe(
       'Med vennlig hilsen\nThea\n\nNeste',

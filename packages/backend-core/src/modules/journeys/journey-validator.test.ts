@@ -74,6 +74,22 @@ describe('journey validator', () => {
     expect(codes(trialSpec({ start: 'missing' }))).toContain('missing_start');
   });
 
+  it('warns when a message onReply can never fire because the run ends right after the send', () => {
+    const replyWarnings = (welcome: Record<string, unknown>, extra: Record<string, unknown>[] = []) => {
+      const spec = trialSpec();
+      spec.nodes.splice(0, 1, { ...spec.nodes[0], ...welcome } as never, ...(extra as never[]));
+      return check(spec).warnings.filter((w) => w.code === 'no_reply_window');
+    };
+    const readAnswer = { id: 'read_answer', type: 'action', action: 'crm.add_tag', params: { tag: 'replied' }, next: 'done' };
+    expect(replyWarnings({ next: undefined, onReply: 'read_answer' }, [readAnswer])).toEqual([
+      expect.objectContaining({ nodeId: 'welcome' }),
+    ]);
+    expect(replyWarnings({ next: 'tag_stuck', onReply: 'read_answer' }, [readAnswer])).toHaveLength(1);
+    expect(replyWarnings({ next: 'invited', onReply: 'read_answer' }, [readAnswer])).toHaveLength(1);
+    expect(replyWarnings({ next: 'wait5', onReply: 'read_answer' }, [readAnswer])).toEqual([]);
+    expect(replyWarnings({ next: 'done', onReply: 'done' })).toEqual([]);
+  });
+
   it('rejects an approval step that does not say what to approve', () => {
     const spec = trialSpec();
     spec.nodes.splice(2, 1, { id: 'invited', type: 'approval', next: 'done' } as never);

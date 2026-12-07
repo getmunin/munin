@@ -7,6 +7,7 @@ import {
   type RequestContext,
 } from '@getmunin/core';
 import { createDb, runMigrations, schema } from '@getmunin/db';
+import { journeyNodeEdges, type JourneyNode } from '@getmunin/types';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { JourneysService } from './journeys.service.ts';
@@ -16,6 +17,7 @@ import { JourneyEventSink } from './journey-event.sink.ts';
 import { JourneyMonitorService } from './journey-monitor.service.ts';
 import { JourneyPublishingService } from './journey-publishing.service.ts';
 import { JourneySimulator } from './journey-simulator.ts';
+import { BUILT_IN_TEMPLATES } from './journey-templates.ts';
 import { OutreachService } from '../outreach/outreach.service.ts';
 import { JourneyOutboxService } from '../outreach/journey-outbox.service.ts';
 import { JourneyTemplateChangesService } from './journey-template-changes.service.ts';
@@ -222,6 +224,7 @@ const skipReason = TEST_URL ? null : 'Set TEST_DATABASE_URL to a Postgres URL to
     nodes: unknown[],
     settings: Record<string, unknown> = {},
     entry: Record<string, unknown> = { trigger: { type: 'manual' } },
+    start = 'welcome',
   ) {
     const [channel] = await db.select().from(schema.convChannels).where(and(eq(schema.convChannels.orgId, orgId), eq(schema.convChannels.type, 'email'))).limit(1);
     const [campaign] = await db
@@ -245,7 +248,7 @@ const skipReason = TEST_URL ? null : 'Set TEST_DATABASE_URL to a Postgres URL to
           entry,
           goal: { event: 'subscription.started', windowDays: 30 },
           settings,
-          start: 'welcome',
+          start,
           nodes,
         },
       }),
@@ -868,6 +871,55 @@ const skipReason = TEST_URL ? null : 'Set TEST_DATABASE_URL to a Postgres URL to
     await reply();
     await worker.tick();
     expect(await enrollment(kariRun)).toMatchObject({ state: 'exited', exitReason: 'replied', updatedAt: after.updatedAt });
+  });
+
+  const replyTemplates = BUILT_IN_TEMPLATES.filter((t) => t.locale === 'en').flatMap((template) =>
+    (template.spec.nodes as JourneyNode[])
+      .filter((node): node is Extract<JourneyNode, { type: 'message' }> => node.type === 'message' && !!node.onReply)
+      .map((node) => [`${template.slug} → ${node.id}`, template.spec.nodes as JourneyNode[], node] as const),
+  );
+
+  it('covers every built-in template step that answers replies', () => {
+    expect(replyTemplates.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['trial-onboarding → offer_help', 'win-back → win_back', 'csat-after-conversation → ask']),
+    );
+  });
+
+  it.each(replyTemplates)('routes a reply in the built-in template %s to its onReply step', async (_name, nodes, message) => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const kept = new Set<string>();
+    const queue = [message.id];
+    while (queue.length) {
+      const id = queue.pop()!;
+      if (kept.has(id)) continue;
+      kept.add(id);
+      queue.push(...journeyNodeEdges(byId.get(id)!).map((edge) => edge.to));
+    }
+    const journeyId = await publish(
+      nodes.filter((n) => kept.has(n.id)),
+      { timezone: 'Europe/London', quietHours: ANYTIME },
+      { trigger: { type: 'manual' } },
+      message.id,
+    );
+    const kari = await contact({ name: 'Kari Nordmann' });
+    const run = await enroll(journeyId, kari.id);
+    await worker.tick();
+    const sent = await enrollment(run);
+    expect(sent).toMatchObject({ state: 'waiting', currentNode: message.next });
+    expect(sent.conversationId).not.toBeNull();
+
+    await asAgent(() =>
+      webhooks.emit({
+        type: 'conversation.message.received',
+        payload: { conversationId: sent.conversationId, messageId: randomUUID(), authorType: 'end_user' },
+      }),
+    );
+    await worker.tick();
+    await worker.tick();
+
+    const steps = await db.select().from(schema.journeyStepRuns).where(eq(schema.journeyStepRuns.enrollmentId, run));
+    expect(steps.find((s) => s.nodeId === message.next)).toMatchObject({ status: 'cancelled', reason: 'the contact replied' });
+    expect(steps.some((s) => s.nodeId === message.onReply)).toBe(true);
   });
 
   it('leaves a reply to a journey email to the journey, and hands a held reply to the team to answer in Conversations', async () => {

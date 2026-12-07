@@ -157,10 +157,10 @@ export function OutreachQueuePane({
 
         {revisionCount > 0 && (
           <section
-            className={`border-l-2 px-3 py-2 text-xs ${
+            className={`rounded-input px-3.5 py-2.5 text-[13px] ${
               item.raw.revisedAfterReviewAt
-                ? 'border-alert-bad-border text-alert-bad-ink'
-                : 'border-rule text-ink-mute'
+                ? 'bg-alert-bad text-alert-bad-ink'
+                : 'bg-ink/[0.04] text-ink-mute dark:bg-white/[0.05]'
             }`}
           >
             <p>
@@ -178,7 +178,7 @@ export function OutreachQueuePane({
 
         {originalDraftBody !== null && !editing && (
           <section className="space-y-2">
-            <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <p className="text-[13px] font-medium text-ink-label">
               {t('outreachOriginalDraft')}
             </p>
             <BodyDiff
@@ -191,10 +191,10 @@ export function OutreachQueuePane({
 
         {item.raw.kind === 'reply' && (
           <section className="space-y-2">
-            <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <p className="text-[13px] font-medium text-ink-label">
               {t('replyFrom')}
             </p>
-            <p className="border-l-2 border-cobalt pl-3 font-serif italic text-cobalt dark:border-cobalt-soft dark:text-cobalt-soft">
+            <p className="rounded-input bg-ink/[0.04] px-3.5 py-2.5 text-[14.5px] text-ink dark:bg-white/[0.05] dark:text-foreground">
               &ldquo;
               {item.raw.contact?.email
                 ? `${item.raw.contact.email} — ${initialBody.slice(0, 80)}`
@@ -205,7 +205,7 @@ export function OutreachQueuePane({
         )}
 
         <section className="space-y-2">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+          <p className="text-[13px] font-medium text-ink-label">
             {t('proposal')}
           </p>
           {editing ? (
@@ -217,9 +217,9 @@ export function OutreachQueuePane({
               autoFocus
             />
           ) : (
-            <div className="border-[1px] border-ink bg-paper px-4 py-3 text-sm leading-relaxed dark:bg-card dark:border-rule-on-dark dark:text-foreground">
+            <div className="px-4 py-3 text-sm leading-relaxed dark:text-foreground rounded-card bg-card">
               {shownSubject && (
-                <p className="mb-2 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                <p className="mb-2 text-[13px] font-medium text-ink-label">
                   {t('subject', { subject: shownSubject })}
                 </p>
               )}
@@ -229,17 +229,17 @@ export function OutreachQueuePane({
         </section>
 
         {proposedSendAt && !editing && !readOnly && (
-          <p className="border-l-2 border-rule px-3 py-2 text-xs text-ink-mute">
+          <p className="rounded-input bg-ink/[0.04] px-3.5 py-2.5 text-[13px] text-ink-mute dark:bg-white/[0.05]">
             {t('outreachProposedSendAt', { when: stamp(proposedSendAt) })}
           </p>
         )}
 
         {delivery && !editing && !readOnly && (
           <p
-            className={`border-l-2 px-3 py-2 text-xs ${
+            className={`rounded-input px-3.5 py-2.5 text-[13px] ${
               delivery.destination
-                ? 'border-rule text-ink-mute'
-                : 'border-alert-bad-border text-alert-bad-ink'
+                ? 'bg-ink/[0.04] text-ink-mute dark:bg-white/[0.05]'
+                : 'bg-alert-bad text-alert-bad-ink'
             }`}
           >
             {!delivery.destination
@@ -280,7 +280,7 @@ export function OutreachQueuePane({
             }}
           >
             <label className="flex flex-col gap-1.5">
-              <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+              <span className="text-[13px] font-medium text-ink-label">
                 {t('outreachScheduleLabel')}
               </span>
               <input
@@ -295,7 +295,7 @@ export function OutreachQueuePane({
               />
             </label>
             {scheduleError && (
-              <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-destructive">
+              <span className="text-[13px] font-medium text-destructive">
                 {scheduleError}
               </span>
             )}

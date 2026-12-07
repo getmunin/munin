@@ -63,7 +63,7 @@ function contrast(
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-const LIGHT_SURFACES = ['paper', 'paper-deep', 'bone'];
+const LIGHT_SURFACES = ['paper', 'paper-deep', 'paper-deeper', 'bone'];
 const DARK_SURFACES = ['ink', 'agent-tint-on-dark'];
 
 const TEXT_PAIRS: ReadonlyArray<
@@ -77,6 +77,10 @@ const TEXT_PAIRS: ReadonlyArray<
   ['light', 'accent-deep', LIGHT_SURFACES],
   ['light', 'verdigris', ['paper', 'verdigris-tint']],
   ['light', 'alert-bad-ink', [...LIGHT_SURFACES, 'alert-bad-bg']],
+  ['light', 'accent', ['accent-tint']],
+  ['light', 'success', [...LIGHT_SURFACES, 'success-tint']],
+  ['light', 'warning', [...LIGHT_SURFACES, 'warning-tint']],
+  ['light', 'fg-1', ['success-tint', 'warning-tint', 'accent-tint']],
   ['light', 'invite-good-ink', ['invite-good-bg']],
   ['light', 'invite-bad-ink', ['invite-bad-bg']],
   ['light', 'fg-on-dark-1', ['ink', 'auth-navy', 'auth-navy-hover']],
@@ -86,6 +90,10 @@ const TEXT_PAIRS: ReadonlyArray<
   ['dark', 'accent-soft', DARK_SURFACES],
   ['dark', 'verdigris-soft', ['ink']],
   ['dark', 'alert-bad-ink', ['ink', 'alert-bad-bg']],
+  ['dark', 'accent-soft', ['accent-tint']],
+  ['dark', 'success', ['ink', 'success-tint']],
+  ['dark', 'warning', ['ink', 'warning-tint']],
+  ['dark', 'fg-on-dark-1', ['success-tint', 'warning-tint', 'accent-tint']],
   ['locked', 'fg-2', LIGHT_SURFACES],
   ['locked', 'fg-3', LIGHT_SURFACES],
   ['locked', 'fg-label', [...LIGHT_SURFACES, 'invite-good-bg', 'invite-bad-bg']],

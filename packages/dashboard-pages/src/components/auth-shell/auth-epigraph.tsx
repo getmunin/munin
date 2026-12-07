@@ -27,17 +27,17 @@ export function AuthEpigraph({ state, footer }: AuthEpigraphProps) {
   return (
     <aside className="relative hidden bg-bone md:flex md:items-center md:px-20 md:py-24">
       <div className="max-w-[620px]">
-        <div className="mb-[18px] font-mono text-[11px] font-medium uppercase tracking-eyebrow text-ink-label">
+        <div className="mb-[18px] text-[13px] font-medium text-ink-label">
           {t(`${variant}.eyebrow`)}
         </div>
-        <blockquote className="m-0 font-serif italic text-[clamp(28px,2.6vw,40px)] leading-[1.2] tracking-[-0.01em] text-ink">
+        <blockquote className="m-0 text-[clamp(28px,2.6vw,40px)] leading-[1.2] tracking-[-0.01em] text-ink font-semibold">
           {t(`${variant}.quote`)}
         </blockquote>
-        <cite className="mt-7 block font-mono text-[12px] not-italic tracking-wide text-ink-soft before:content-['—_']">
+        <cite className="mt-7 block font-mono text-[13px] not-italic tracking-wide text-ink-soft before:content-['—_']">
           {tCite('cite')}
         </cite>
       </div>
-      <div className="absolute bottom-8 right-14 inline-flex items-center gap-[18px] font-mono text-[11px] text-ink-mute">
+      <div className="absolute bottom-8 right-14 inline-flex items-center gap-[18px] font-mono text-[13px] text-ink-mute">
         {footer.map((line, idx) => (
           <span key={line} className="contents">
             {idx > 0 && <span aria-hidden>·</span>}

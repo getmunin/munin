@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Hand, NotebookPen } from 'lucide-react';
 import { cn } from '@getmunin/ui';
 import { MessageComponents } from './inbox-product-list';
 import { MessageAttachments } from './inbox-attachments';
@@ -10,6 +11,7 @@ import { messageRole, participantColor, type MessageRole } from './inbox-identit
 import type { MessageAttachment, MessageDto } from './inbox-types';
 import { SentEmailCard } from './sent-email-card';
 import { sentEmailCard } from './sent-email';
+import { systemNote } from './system-note';
 
 const DELIVERY_ERROR_MAX_CHARS = 160;
 
@@ -44,10 +46,10 @@ function QuotedThread({ turns }: { turns: QuotedTurn[] }) {
   const t = useTranslations('dashboard.overview.drawer');
   return (
     <details className="w-full rounded-bubble border border-dashed border-rule-soft px-[13px] py-2 dark:border-rule-on-dark">
-      <summary className="cursor-pointer list-none font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+      <summary className="cursor-pointer list-none text-[13px] font-medium text-ink-mute">
         {t('quotedThreadToggle', { count: turns.length })}
       </summary>
-      <p className="mt-1.5 text-[10.5px] italic leading-snug text-ink-label">
+      <p className="mt-1.5 text-[13px] italic leading-snug text-ink-label">
         {t('quotedThreadNotice')}
       </p>
       <ol className="mt-2 flex flex-col gap-2.5">
@@ -56,11 +58,11 @@ function QuotedThread({ turns }: { turns: QuotedTurn[] }) {
             key={index}
             className="border-l-2 border-rule-soft pl-2.5 dark:border-rule-on-dark"
           >
-            <div className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+            <div className="text-[13px] font-medium text-ink-mute">
               {turn.from ?? t('quotedThreadUnknownSender')}
               {turn.date ? ` · ${turn.date}` : ''}
             </div>
-            <div className="mt-1 whitespace-pre-wrap break-words text-[12.5px] leading-[1.45] text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/70">
+            <div className="mt-1 whitespace-pre-wrap break-words text-[14.5px] leading-[1.5] text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/70">
               {turn.body}
             </div>
           </li>
@@ -76,7 +78,7 @@ const MESSAGE_MD_COMPONENTS: Components = {
   ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
   li: ({ children }) => <li className="leading-relaxed">{children}</li>,
   strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-  em: ({ children }) => <em className="italic">{children}</em>,
+  em: ({ children }) => <em className="not-italic">{children}</em>,
   h1: ({ children }) => <p className="mb-2 font-semibold last:mb-0">{children}</p>,
   h2: ({ children }) => <p className="mb-2 font-semibold last:mb-0">{children}</p>,
   h3: ({ children }) => <p className="mb-2 font-semibold last:mb-0">{children}</p>,
@@ -102,11 +104,9 @@ export function MessageMarkdown({ body }: { body: string }) {
 }
 
 const ROLE_BUBBLE: Record<Exclude<MessageRole, 'system'>, string> = {
-  self: 'border-ink bg-ink text-paper dark:border-paper dark:bg-paper dark:text-ink',
-  other:
-    'border-verdigris/20 bg-verdigris-tint text-ink dark:border-verdigris-soft/30 dark:bg-verdigris/15 dark:text-foreground',
-  agent:
-    'border-rule-soft bg-agent-tint text-ink dark:border-rule-on-dark dark:bg-agent-tint-on-dark dark:text-foreground',
+  self: 'bg-ink text-paper dark:bg-paper dark:text-ink',
+  other: 'bg-verdigris-tint text-ink dark:bg-verdigris/30 dark:text-foreground',
+  agent: 'bg-agent-tint text-ink dark:bg-agent-tint-on-dark dark:text-foreground',
 };
 
 export function MessageBubble({
@@ -139,10 +139,15 @@ export function MessageBubble({
   const draftNote = sentDraftNote(message);
   const sentEmail = isOutbound ? sentEmailCard(message) : null;
 
+  const note = systemNote(message);
   if (role === 'system') {
     return (
-      <div className="self-center text-center font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
-        — {message.body} —
+      <div className="self-center text-center text-[13px] font-medium text-ink-label">
+        —{' '}
+        {note?.kind === 'automation'
+          ? `${note.topic ? t('systemTopicSet', { topic: note.topic }) : t('systemTopicCleared')} ${t(`systemMode.${note.mode}`)}`
+          : message.body}{' '}
+        —
       </div>
     );
   }
@@ -150,27 +155,35 @@ export function MessageBubble({
   const suppressed = suppressedKind(message);
   const failure = deliveryFailure(message);
   if (message.internal) {
+    const handover = note?.kind === 'handover' ? note : null;
+    const NoteIcon = handover ? Hand : NotebookPen;
     return (
-      <div
-        className={cn(
-          'ml-12 flex flex-col gap-1 border-l-2 bg-amber-50 px-3.5 py-2.5 text-sm dark:bg-amber-500/10',
-          role === 'self'
-            ? 'border-ink dark:border-paper'
-            : role === 'other'
-              ? 'border-verdigris dark:border-verdigris-soft'
-              : 'border-ink-mute',
-        )}
-        style={hue === undefined ? undefined : { borderLeftColor: participantColor(hue) }}
-      >
-        <div
-          className={cn(
-            'font-mono text-[10px] font-medium uppercase tracking-eyebrow',
-            role === 'agent' ? 'text-ink-mute' : 'text-ink-soft dark:text-foreground/80',
-          )}
+      <div className="ml-12 flex gap-3 rounded-[14px] bg-paper-deep px-4 py-3 text-base dark:bg-secondary">
+        <span
+          aria-hidden
+          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-paper text-ink-mute dark:bg-background"
         >
-          {t('noteMeta', { author: label, time: formatSeenAt(message.createdAt) })}
+          <NoteIcon className="size-4" strokeWidth={1.75} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="text-[13px] font-medium text-ink-mute">
+            <span
+              className={role === 'agent' ? undefined : 'text-ink-soft dark:text-foreground/80'}
+              style={hue === undefined ? undefined : { color: participantColor(hue) }}
+            >
+              {label}
+            </span>{' '}
+            · {t('noteKind')} · {formatSeenAt(message.createdAt)}
+          </div>
+          {handover ? (
+            <>
+              <p className="font-medium text-ink dark:text-foreground">{t('handoverRequested')}</p>
+              {handover.reason ? <MessageMarkdown body={handover.reason} /> : null}
+            </>
+          ) : (
+            <MessageMarkdown body={message.body} />
+          )}
         </div>
-        <MessageMarkdown body={message.body} />
       </div>
     );
   }
@@ -183,7 +196,7 @@ export function MessageBubble({
       )}
     >
       {showAuthor ? (
-        <div className="flex items-baseline gap-1.5 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+        <div className="flex items-baseline gap-1.5 text-[13px] font-medium text-ink-mute">
           <span
             className={cn(
               'font-semibold',
@@ -211,7 +224,7 @@ export function MessageBubble({
       ) : showsBodyBubble(message, displayBody) ? (
         <div
           className={cn(
-            'max-w-full rounded-bubble border px-[13px] py-2.5 text-[13.5px] leading-[1.45]',
+            'max-w-full rounded-bubble px-[14px] py-2.5 text-base',
             isOutbound ? 'rounded-br-[4px]' : 'rounded-bl-[4px]',
             hue === undefined ? ROLE_BUBBLE[role] : 'text-ink dark:text-foreground',
           )}
@@ -220,7 +233,6 @@ export function MessageBubble({
               ? undefined
               : {
                   background: `color-mix(in oklab, ${participantColor(hue)} 12%, transparent)`,
-                  borderColor: `color-mix(in oklab, ${participantColor(hue)} 30%, transparent)`,
                 }
           }
         >
@@ -237,8 +249,8 @@ export function MessageBubble({
       {quoted.length > 0 ? <QuotedThread turns={quoted} /> : null}
       {isOutbound && <MessageComponents metadata={message.metadata} />}
       {isOutbound && draftNote ? (
-        <div className="flex max-w-full items-baseline justify-end gap-2 text-right text-[12.5px] leading-snug text-ink-soft dark:text-foreground/70">
-          <span className="shrink-0 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+        <div className="flex max-w-full items-baseline justify-end gap-2 text-right text-[13px] leading-snug text-ink-soft dark:text-foreground/70">
+          <span className="shrink-0 text-[13px] font-medium text-ink-mute">
             {t('draftNoteLabel')}
           </span>
           <span className="min-w-0 [overflow-wrap:anywhere]">{draftNote}</span>
@@ -247,7 +259,7 @@ export function MessageBubble({
       {isOutbound && failure ? (
         <div
           role="status"
-          className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 text-right font-mono text-[10px] font-medium uppercase tracking-meta text-destructive"
+          className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 text-right text-[13px] font-medium text-destructive"
         >
           <span>
             {failure === 'dead'
@@ -272,7 +284,7 @@ export function MessageBubble({
         </div>
       ) : null}
       {isOutbound && !failure && message.seenAt && (
-        <div className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+        <div className="text-[13px] font-medium text-ink-mute">
           {t('seenAt', { time: formatSeenAt(message.seenAt) })}
         </div>
       )}
@@ -315,7 +327,9 @@ function bubbleLabel(
 ): string {
   if (message.authorName) return message.authorName;
   if (message.authorType === 'end_user') return endUserLabel ?? t('anonymousVisitor');
-  return message.authorType;
+  if (message.authorType === 'agent') return t('authorAgent');
+  if (message.authorType === 'user') return t('authorTeammate');
+  return t('authorSystem');
 }
 
 export function sentDraftNote(message: MessageDto): string | null {

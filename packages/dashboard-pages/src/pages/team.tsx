@@ -1,21 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { api } from '../api';
 import { authClient } from '../auth-client';
 import { useActiveRole, isOwnerOrAdmin } from '../auth/use-active-role';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
-import { TableSkeleton } from '../components/skeleton';
-import { EmptyCallout } from '../components/empty-callout';
 import { useConfirm } from '../components/confirm-dialog';
 import { CopyableSecret } from '../components/copyable-secret';
 import { NativeSelect } from '../components/native-select';
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { initialsOf } from '../lib/initials';
+import {
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRowAction,
+  SettingsRows,
+  SettingsSection,
+  SettingsTable,
+  SettingsTableActions,
+  SettingsTableCell,
+  SettingsTableRow,
+  SettingsTableSkeleton,
+  type SettingsTableColumn,
+} from '../components/settings/scaffold';
 import {
   dialogButtonClass,
   dialogFooterClass,
@@ -30,14 +42,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Hero,
   Input,
   Label,
-  SectionHead,
   cn,
 } from '@getmunin/ui';
 
 type MemberRole = 'owner' | 'admin' | 'member';
+
+const HIDE_BELOW_MD = 'hidden md:table-cell';
+const HIDE_BELOW_LG = 'hidden lg:table-cell';
 
 interface MemberDto {
   userId: string;
@@ -84,6 +97,7 @@ export function TeamPage() {
   const [editing, setEditing] = useState<MemberDto | null>(null);
   const [pendingShare, setPendingShare] = useState<PendingShare | null>(null);
   const [resendingId, setResendingId] = useState<string | null>(null);
+  const [roleSavingId, setRoleSavingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [m, i] = await Promise.all([
@@ -169,6 +183,7 @@ export function TeamPage() {
   }
 
   async function changeRole(userId: string, role: MemberRole) {
+    setRoleSavingId(userId);
     try {
       await api(`/v1/orgs/me/members/${userId}`, {
         method: 'PATCH',
@@ -177,6 +192,8 @@ export function TeamPage() {
       await tryLoad();
     } catch (err) {
       notify.error(translate(err) || t('errors.changeRole'));
+    } finally {
+      setRoleSavingId(null);
     }
   }
 
@@ -196,214 +213,149 @@ export function TeamPage() {
     );
   }
 
+  const roleLabel = (role: string) =>
+    role === 'owner' ? t('roleOwner') : role === 'admin' ? t('roleAdmin') : t('roleMember');
+
+  const canChangeRole = actorRole === 'owner';
+  const ownerCount = members?.filter((m) => m.role === 'owner').length ?? 0;
+  const isSoleOwner = (m: MemberDto) => m.role === 'owner' && ownerCount <= 1;
+  const dateOf = (iso: string) =>
+    format.dateTime(new Date(iso), { month: 'short', year: 'numeric' });
+
+  const memberColumns: SettingsTableColumn[] = [
+    { key: 'name', label: t('membersTableName') },
+    { key: 'email', label: t('membersTableEmail'), className: HIDE_BELOW_MD },
+    { key: 'role', label: t('membersTableRole') },
+    { key: 'joined', label: t('membersTableJoined'), className: HIDE_BELOW_LG },
+    { key: 'actions', align: 'right' },
+  ];
+
+  const inviteColumns: SettingsTableColumn[] = [
+    { key: 'email', label: t('invitesTable.email') },
+    { key: 'role', label: t('invitesTable.role') },
+    { key: 'sent', label: t('invitesTable.sent'), className: HIDE_BELOW_LG },
+    { key: 'expires', label: t('invitesTable.expires'), className: HIDE_BELOW_MD },
+    { key: 'actions', align: 'right' },
+  ];
+
   return (
-    <>
-      <Hero
+    <SettingsColumn full>
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <section className="space-y-4">
-        <SectionHead
-          title={members ? t('membersTitleCount', { count: members.length }) : t('membersTitle')}
-          actions={
-            <Button size="sm" onClick={() => setInviteOpen(true)}>
-              {t('inviteTitle')}
-            </Button>
-          }
-          divider={false}
-        />
+      <SettingsSection
+        title={t('membersTitle')}
+        description={members ? t('membersCount', { count: members.length }) : undefined}
+        action={<Button onClick={() => setInviteOpen(true)}>{t('inviteTitle')}</Button>}
+      >
         {members === null ? (
-          <TableSkeleton
-            columns={[
-              { grow: 3, bar: 'w-2/3' },
-              { grow: 3, bar: 'w-3/4' },
-              { grow: 2, bar: 'w-20' },
-              { grow: 2, bar: 'w-1/2' },
-              { grow: 2, bar: 'w-16', right: true },
-            ]}
-          />
+          <SettingsTableSkeleton columns={memberColumns} leading="circle" />
         ) : (
-          <>
-          <div className="hidden md:block">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b-[1px] border-rule-soft dark:border-rule-on-dark text-left">
-                <Th>{t('membersTableName')}</Th>
-                <Th>{t('membersTableEmail')}</Th>
-                <Th>{t('membersTableRole')}</Th>
-                <Th>{t('membersTableJoined')}</Th>
-                <Th className="text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.userId} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                  <td className="py-4 pr-4 text-sm font-medium text-ink dark:text-foreground">
-                    {m.name ?? '—'}
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-ink-mute">{m.email}</td>
-                  <td className="py-4 pr-4">
-                    <RoleSelect
-                      value={m.role as MemberRole}
-                      onChange={(role) => void changeRole(m.userId, role)}
-                      labelOwner={t('roleOwner')}
-                      labelAdmin={t('roleAdmin')}
-                      labelMember={t('roleMember')}
-                    />
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-ink-mute">
-                    {format.dateTime(new Date(m.joinedAt), { month: 'short', year: 'numeric' })}
-                  </td>
-                  <td className="py-4 text-right">
-                    <div className="inline-flex items-center gap-2">
-                      {(canEditAnyone || m.userId === currentUserId) && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setEditing(m)}
-                        >
-                          {tCommon('edit')}
-                        </Button>
-                      )}
-                      <Button variant="outline" size="sm" onClick={() => void removeMember(m.userId)}>
-                        {t('remove')}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-          <ul className="space-y-3 md:hidden">
+          <SettingsTable columns={memberColumns}>
             {members.map((m) => (
-              <li
-                key={m.userId}
-                className="space-y-3 border-b-[1px] border-rule-soft pb-3 dark:border-rule-on-dark"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-ink dark:text-foreground">
-                    {m.name ?? '—'}
-                  </p>
-                  <p className="truncate font-mono text-xs text-ink-mute">{m.email}</p>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <RoleSelect
-                    value={m.role as MemberRole}
-                    onChange={(role) => void changeRole(m.userId, role)}
-                    labelOwner={t('roleOwner')}
-                    labelAdmin={t('roleAdmin')}
-                    labelMember={t('roleMember')}
-                  />
-                  <div className="inline-flex items-center gap-2">
-                    {(canEditAnyone || m.userId === currentUserId) && (
-                      <Button variant="outline" size="sm" onClick={() => setEditing(m)}>
-                        {tCommon('edit')}
-                      </Button>
-                    )}
-                    <Button variant="outline" size="sm" onClick={() => void removeMember(m.userId)}>
-                      {t('remove')}
-                    </Button>
+              <SettingsTableRow key={m.userId}>
+                <SettingsTableCell tone="primary">
+                  <div className="flex items-center gap-3">
+                    <MemberAvatar name={m.name} email={m.email} />
+                    <span className="break-words">{m.name ?? m.email}</span>
                   </div>
-                </div>
-              </li>
+                </SettingsTableCell>
+                <SettingsTableCell tone="mute" className={HIDE_BELOW_MD}>
+                  {m.email}
+                </SettingsTableCell>
+                <SettingsTableCell>
+                  {canChangeRole ? (
+                    <NativeSelect
+                      aria-label={t('roleLabel')}
+                      value={m.role}
+                      disabled={roleSavingId === m.userId || isSoleOwner(m)}
+                      title={isSoleOwner(m) ? t('soleOwnerHint') : undefined}
+                      onChange={(e) => void changeRole(m.userId, e.target.value as MemberRole)}
+                      wrapperClassName="w-28 sm:w-32"
+                      className="h-9 text-[14.5px]"
+                    >
+                      <option value="owner">{t('roleOwner')}</option>
+                      <option value="admin">{t('roleAdmin')}</option>
+                      <option value="member">{t('roleMember')}</option>
+                    </NativeSelect>
+                  ) : (
+                    roleLabel(m.role)
+                  )}
+                </SettingsTableCell>
+                <SettingsTableCell tone="meta" className={HIDE_BELOW_LG}>
+                  {dateOf(m.joinedAt)}
+                </SettingsTableCell>
+                <SettingsTableCell align="right">
+                  <SettingsTableActions>
+                    {(canEditAnyone || m.userId === currentUserId) && (
+                      <SettingsRowAction onClick={() => setEditing(m)}>
+                        {tCommon('edit')}
+                      </SettingsRowAction>
+                    )}
+                    {canEditAnyone && m.userId !== currentUserId && !isSoleOwner(m) && (
+                      <SettingsRowAction onClick={() => void removeMember(m.userId)}>
+                        {t('remove')}
+                      </SettingsRowAction>
+                    )}
+                  </SettingsTableActions>
+                </SettingsTableCell>
+              </SettingsTableRow>
             ))}
-          </ul>
-          </>
+          </SettingsTable>
         )}
-      </section>
+      </SettingsSection>
 
-      <section className="space-y-4">
-        <SectionHead
-          title={invites ? t('invitesTitleCount', { count: invites.length }) : t('invitesTitle')}
-          divider={false}
-        />
+      <SettingsSection
+        title={t('invitesTitle')}
+        description={
+          invites && invites.length > 0
+            ? t('invitesCount', { count: invites.length })
+            : undefined
+        }
+      >
         {invites === null ? (
-          <TableSkeleton
-            columns={[
-              { grow: 3, bar: 'w-3/4' },
-              { grow: 2, bar: 'w-20' },
-              { grow: 2, bar: 'w-1/2' },
-              { grow: 2, bar: 'w-1/2' },
-              { grow: 1, bar: 'w-12', right: true },
-            ]}
-          />
+          <SettingsTableSkeleton columns={inviteColumns} rows={1} />
         ) : invites.length === 0 ? (
-          <EmptyCallout title={t('invitesEmptyTitle')} body={t('invitesEmptyBody')} />
+          <SettingsRows>
+            <SettingsEmptyRow>
+              {t('invitesEmptyTitle')}. {t('invitesEmptyBody')}
+            </SettingsEmptyRow>
+          </SettingsRows>
         ) : (
-          <>
-          <div className="hidden md:block">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b-[1px] border-rule-soft dark:border-rule-on-dark text-left">
-                <Th>{t('invitesTable.email')}</Th>
-                <Th>{t('invitesTable.role')}</Th>
-                <Th>{t('invitesTable.sent')}</Th>
-                <Th>{t('invitesTable.expires')}</Th>
-                <Th className="text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {invites.map((inv) => (
-                <tr key={inv.id} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                  <td className="py-4 pr-4 font-mono text-xs text-ink dark:text-foreground">
-                    {inv.email}
-                  </td>
-                  <td className="py-4 pr-4">
-                    <RoleChip role={inv.role as MemberRole} t={t} />
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-ink-mute">
-                    {format.relativeTime(new Date(inv.createdAt), now)}
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-ink-mute">
-                    <InviteExpiry expiresAt={inv.expiresAt} now={now} />
-                  </td>
-                  <td className="py-4 text-right">
-                    <InviteActions
-                      invite={inv}
-                      now={now}
-                      resending={resendingId === inv.id}
-                      onResend={resendInvite}
-                      onRevoke={revokeInvite}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-          <ul className="space-y-3 md:hidden">
+          <SettingsTable columns={inviteColumns}>
             {invites.map((inv) => (
-              <li
-                key={inv.id}
-                className="space-y-3 border-b-[1px] border-rule-soft pb-3 dark:border-rule-on-dark"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-mono text-sm font-medium text-ink dark:text-foreground">
-                    {inv.email}
-                  </p>
-                  <p className="font-mono text-xs text-ink-mute">
-                    <InviteExpiry expiresAt={inv.expiresAt} now={now} />
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <RoleChip role={inv.role as MemberRole} t={t} />
-                  <InviteActions
-                    invite={inv}
-                    now={now}
-                    resending={resendingId === inv.id}
-                    onResend={resendInvite}
-                    onRevoke={revokeInvite}
-                  />
-                </div>
-              </li>
+              <SettingsTableRow key={inv.id}>
+                <SettingsTableCell tone="primary" className="break-words">
+                  {inv.email}
+                </SettingsTableCell>
+                <SettingsTableCell>{roleLabel(inv.role)}</SettingsTableCell>
+                <SettingsTableCell tone="meta" className={HIDE_BELOW_LG}>
+                  {format.relativeTime(new Date(inv.createdAt), now)}
+                </SettingsTableCell>
+                <SettingsTableCell tone="meta" className={HIDE_BELOW_MD}>
+                  <InviteExpiry expiresAt={inv.expiresAt} now={now} />
+                </SettingsTableCell>
+                <SettingsTableCell align="right">
+                  <SettingsTableActions>
+                    <SettingsRowAction
+                      disabled={resendingId === inv.id}
+                      onClick={() => void resendInvite(inv)}
+                    >
+                      {t('resend')}
+                    </SettingsRowAction>
+                    <SettingsRowAction onClick={() => void revokeInvite(inv)}>
+                      {tCommon('revoke')}
+                    </SettingsRowAction>
+                  </SettingsTableActions>
+                </SettingsTableCell>
+              </SettingsTableRow>
             ))}
-          </ul>
-          </>
+          </SettingsTable>
         )}
-      </section>
+      </SettingsSection>
 
       <InviteTeammateDialog
         open={inviteOpen}
@@ -434,7 +386,7 @@ export function TeamPage() {
                 <DialogDescription>
                   {t.rich('manualShareBody', {
                     code: (chunks) => (
-                      <code className="bg-paper-deep dark:bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-ink dark:text-foreground">
+                      <code className="bg-paper-deep dark:bg-secondary px-1.5 py-0.5 font-mono text-[13px] text-ink dark:text-foreground">
                         {chunks}
                       </code>
                     ),
@@ -461,7 +413,7 @@ export function TeamPage() {
           )}
         </DialogContent>
       </Dialog>
-    </>
+    </SettingsColumn>
   );
 }
 
@@ -477,95 +429,13 @@ function InviteExpiry({ expiresAt, now }: { expiresAt: string; now: Date }) {
   return <span className="text-destructive">{t('invitesExpired', { when })}</span>;
 }
 
-function InviteActions({
-  invite,
-  now,
-  resending,
-  onResend,
-  onRevoke,
-}: {
-  invite: InvitationDto;
-  now: Date;
-  resending: boolean;
-  onResend: (invite: InvitationDto) => Promise<void>;
-  onRevoke: (invite: InvitationDto) => Promise<void>;
-}) {
-  const t = useTranslations('dashboard.team');
-  const tCommon = useTranslations('common');
-  const expired = isExpired(invite.expiresAt, now);
+function MemberAvatar({ name, email }: { name: string | null; email: string }) {
   return (
-    <div className="inline-flex items-center justify-end gap-2">
-      <Button
-        variant={expired ? 'accent' : 'outline'}
-        size="sm"
-        disabled={resending}
-        onClick={() => void onResend(invite)}
-      >
-        {resending ? t('sending') : t('resend')}
-      </Button>
-      <Button variant="outline" size="sm" onClick={() => void onRevoke(invite)}>
-        {tCommon('revoke')}
-      </Button>
-    </div>
-  );
-}
-
-function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return (
-    <th
-      className={cn(
-        'pb-3 pr-4 font-mono text-[10px] uppercase tracking-eyebrow text-ink-label font-medium',
-        className,
-      )}
+    <span
+      aria-hidden
+      className="hidden size-9 shrink-0 items-center sm:inline-flex justify-center rounded-full bg-paper-deep text-[13px] font-medium text-ink dark:bg-secondary dark:text-foreground"
     >
-      {children}
-    </th>
-  );
-}
-
-function RoleSelect({
-  value,
-  onChange,
-  labelOwner,
-  labelAdmin,
-  labelMember,
-}: {
-  value: MemberRole;
-  onChange: (role: MemberRole) => void;
-  labelOwner: string;
-  labelAdmin: string;
-  labelMember: string;
-}) {
-  return (
-    <div className="relative inline-block">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as MemberRole)}
-        className="appearance-none border-[1px] border-rule-field dark:border-rule-field focus-visible:border-cobalt bg-paper dark:bg-card font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink dark:text-foreground py-1.5 pl-3 pr-7 cursor-pointer focus-visible:outline-none"
-      >
-        <option value="owner">{labelOwner}</option>
-        <option value="admin">{labelAdmin}</option>
-        <option value="member">{labelMember}</option>
-      </select>
-      <ChevronDown
-        aria-hidden
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 size-3 pointer-events-none text-ink-mute"
-      />
-    </div>
-  );
-}
-
-function RoleChip({
-  role,
-  t,
-}: {
-  role: MemberRole;
-  t: ReturnType<typeof useTranslations<'dashboard.team'>>;
-}) {
-  const label = role === 'owner' ? t('roleOwner') : role === 'admin' ? t('roleAdmin') : t('roleMember');
-  return (
-    <span className="inline-block border-[1px] border-rule-soft dark:border-rule-on-dark font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label py-1 px-2.5">
-      {label}
+      {initialsOf(name, email)}
     </span>
   );
 }

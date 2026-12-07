@@ -1,19 +1,35 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
-import { TableSkeleton } from '../components/skeleton';
-import { EmptyCallout } from '../components/empty-callout';
+import {
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRows,
+  SettingsSection,
+  SettingsTable,
+  SettingsTableCell,
+  SettingsTableRow,
+  SettingsTableSkeleton,
+  type SettingsTableColumn,
+} from '../components/settings/scaffold';
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
 import { NativeSelect } from '../components/native-select';
 import { ClientGlyph } from '../components/client-glyph';
 import { clientLabel, clientTitle, type ClientKind } from '../lib/audit-client';
-import { Button, Hero, Input, SectionHead, cn } from '@getmunin/ui';
+
+const CLIENT_KINDS: readonly ClientKind[] = ['mcp', 'dashboard', 'browser', 'widget', 'sdk', 'cli', 'unknown'];
+import { Button, Input, Pill } from '@getmunin/ui';
+
+const HIDE_BELOW_MD = 'hidden md:table-cell';
+const HIDE_BELOW_LG = 'hidden lg:table-cell';
+const HIDE_BELOW_XL = 'hidden xl:table-cell';
 
 interface AuditDto {
   id: string;
@@ -107,184 +123,174 @@ export function AuditLogPage() {
     );
   }
 
+  const columns: SettingsTableColumn[] = [
+    { key: 'time', label: t('tableTime') },
+    { key: 'client', label: t('tableClient'), className: HIDE_BELOW_MD },
+    { key: 'tool', label: t('tableToolMethod') },
+    { key: 'actor', label: t('tableActor'), className: HIDE_BELOW_LG },
+    { key: 'result', label: t('tableResult') },
+    { key: 'tokens', label: t('tableTokens'), align: 'right', className: HIDE_BELOW_MD },
+    { key: 'correlation', label: t('tableCorrelation'), align: 'right', className: HIDE_BELOW_XL },
+  ];
+
   return (
-    <>
-      <Hero
+    <SettingsColumn full>
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <form
-        className="grid gap-3 md:grid-cols-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setCursor(null);
-          setExhausted(false);
-          void load(true, filters, null);
-        }}
+      <SettingsSection
+        title={t('trailTitle')}
+        description={t('trailCount', { count: items.length })}
+        meta={t('appendOnly')}
       >
-        <Input
-          value={filters.tool}
-          onChange={(e) => setFilters((f) => ({ ...f, tool: e.target.value }))}
-          placeholder={t('filterTool')}
-          className="font-mono text-xs"
-        />
-        <Input
-          value={filters.actorType}
-          onChange={(e) => setFilters((f) => ({ ...f, actorType: e.target.value }))}
-          placeholder={t('filterActorType')}
-          className="font-mono text-xs"
-        />
-        <Input
-          value={filters.correlationId}
-          onChange={(e) => setFilters((f) => ({ ...f, correlationId: e.target.value }))}
-          placeholder={t('filterCorrelationId')}
-          className="font-mono text-xs"
-        />
-        <NativeSelect
-          wrapperClassName="w-auto"
-          className="font-mono text-xs"
-          value={filters.client}
-          onChange={(e) => setFilters((f) => ({ ...f, client: e.target.value }))}
+        <form
+          className="mb-4 flex max-w-[1000px] flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setCursor(null);
+            setExhausted(false);
+            void load(true, filters, null);
+          }}
         >
-          <option value="">{t('clientAny')}</option>
-          <option value="mcp">mcp</option>
-          <option value="dashboard">dashboard</option>
-          <option value="browser">browser</option>
-          <option value="widget">widget</option>
-          <option value="sdk">sdk</option>
-          <option value="cli">cli</option>
-          <option value="unknown">unknown</option>
-        </NativeSelect>
-        <Button type="submit" variant="outline">
-          {tCommon('apply')}
-        </Button>
-      </form>
-
-      <section className="space-y-4">
-        <SectionHead
-          title={t('trailTitleCount', { count: items.length })}
-          meta={t('appendOnly')}
-          divider={false}
-        />
+          <Input
+            value={filters.tool}
+            onChange={(e) => setFilters((f) => ({ ...f, tool: e.target.value }))}
+            placeholder={t('filterTool')}
+            aria-label={t('filterTool')}
+            className="w-auto min-w-0 flex-1 basis-28"
+          />
+          <Input
+            value={filters.actorType}
+            onChange={(e) => setFilters((f) => ({ ...f, actorType: e.target.value }))}
+            placeholder={t('filterActorType')}
+            aria-label={t('filterActorType')}
+            className="w-auto min-w-0 flex-1 basis-28"
+          />
+          <Input
+            value={filters.correlationId}
+            onChange={(e) => setFilters((f) => ({ ...f, correlationId: e.target.value }))}
+            placeholder={t('filterCorrelationId')}
+            aria-label={t('filterCorrelationId')}
+            className="w-auto min-w-0 flex-1 basis-28"
+          />
+          <NativeSelect
+            wrapperClassName="w-auto"
+            aria-label={t('tableClient')}
+            value={filters.client}
+            onChange={(e) => setFilters((f) => ({ ...f, client: e.target.value }))}
+          >
+            <option value="">{t('clientAny')}</option>
+            {CLIENT_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {t(`client.${kind}`)}
+              </option>
+            ))}
+          </NativeSelect>
+          <Button type="submit" variant="outline">
+            {tCommon('apply')}
+          </Button>
+        </form>
 
         {!hasLoadedOnce ? (
-          <TableSkeleton
-            columns={[
-              { grow: 2, bar: 'w-3/4' },
-              { grow: 1.5, bar: 'w-1/2' },
-              { grow: 1.5, bar: 'w-12' },
-              { grow: 2.5, bar: 'w-2/3' },
-              { grow: 1.5, bar: 'w-12' },
-              { grow: 1, bar: 'w-10', right: true },
-              { grow: 1.5, bar: 'w-16', right: true },
-            ]}
-          />
+          <SettingsTableSkeleton columns={columns} rows={4} />
         ) : items.length === 0 ? (
-          <EmptyCallout title={t('emptyTitle')} body={t('emptyBody')} />
+          <SettingsRows>
+            <SettingsEmptyRow>
+              <span className="block font-medium text-ink dark:text-foreground">
+                {t('emptyTitle')}
+              </span>
+              {t('emptyBody')}
+            </SettingsEmptyRow>
+          </SettingsRows>
         ) : (
-          <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b-[1px] border-rule-soft dark:border-rule-on-dark text-left">
-                <Th>{t('tableTime')}</Th>
-                <Th className="hidden md:table-cell">{t('tableActor')}</Th>
-                <Th className="hidden md:table-cell">{t('tableClient')}</Th>
-                <Th>{t('tableToolMethod')}</Th>
-                <Th>{t('tableResult')}</Th>
-                <Th className="text-right">{t('tableTokens')}</Th>
-                <Th className="hidden md:table-cell text-right">{t('tableCorrelation')}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-b-[1px] border-rule-soft dark:border-rule-on-dark align-top"
-                >
-                  <td className="py-3 pr-4 font-mono text-[11px] text-ink-mute whitespace-nowrap">
-                    {format.dateTime(new Date(row.createdAt), {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </td>
-                  <td className="hidden md:table-cell py-3 pr-4 font-mono text-[11px] text-ink dark:text-foreground">
-                    {row.actorType}
-                  </td>
-                  <td
-                    className="hidden md:table-cell py-3 pr-4 font-mono text-[11px] text-ink-mute"
-                    title={clientTitle(row.origin, row.userAgent)}
-                  >
-                    {row.clientName ? (
-                      <span className="flex items-center gap-1.5">
-                        <ClientGlyph iconUrl={row.clientIconUrl} name={row.clientName} />
-                        <span>{row.clientName}</span>
+          <SettingsTable columns={columns}>
+            {items.map((row) => {
+              const rawClient = clientLabel(row.client, row.origin);
+              const client =
+                row.clientName ?? (rawClient === row.client ? t(`client.${row.client}`) : rawClient);
+              const actorKey = `actorType.${row.actorType}`;
+              return (
+                <SettingsTableRow key={row.id}>
+                  <SettingsTableCell tone="meta">
+                    <time dateTime={row.createdAt}>
+                      {format.dateTime(new Date(row.createdAt), {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </time>
+                  </SettingsTableCell>
+                  <SettingsTableCell className={HIDE_BELOW_MD}>
+                    <div
+                      className="flex items-center gap-2.5"
+                      title={clientTitle(row.origin, row.userAgent)}
+                    >
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-paper-deep dark:bg-secondary">
+                        <ClientGlyph iconUrl={row.clientIconUrl} name={client} />
                       </span>
-                    ) : (
-                      clientLabel(row.client, row.origin)
-                    )}
-                  </td>
-                  <td className="py-3 pr-4 font-mono text-[11px] text-ink dark:text-foreground">
-                    {row.tool ?? row.method ?? '—'}
-                  </td>
-                  <td className="py-3 pr-4">
+                      <span className="whitespace-nowrap">{client}</span>
+                    </div>
+                  </SettingsTableCell>
+                  <SettingsTableCell className="font-mono text-[14.5px] font-medium [overflow-wrap:break-word]">
+                    <BreakAtSlashes text={row.tool ?? row.method ?? '—'} />
+                  </SettingsTableCell>
+                  <SettingsTableCell tone="mute" className={HIDE_BELOW_LG}>
+                    {t.has(actorKey) ? t(actorKey as never) : row.actorType}
+                  </SettingsTableCell>
+                  <SettingsTableCell>
                     <ResultChip result={row.result} />
-                  </td>
-                  <td className="py-3 pr-4 text-right font-mono text-[11px] tabular-nums text-ink dark:text-foreground">
+                  </SettingsTableCell>
+                  <SettingsTableCell tone="mono" align="right" className={`${HIDE_BELOW_MD} tabular-nums`}>
                     {row.totalTokens != null ? format.number(row.totalTokens) : '—'}
-                  </td>
-                  <td className="hidden md:table-cell py-3 pr-4 text-right font-mono text-[11px] text-ink-mute">
-                    {row.correlationId?.slice(0, 8) ?? '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+                  </SettingsTableCell>
+                  <SettingsTableCell tone="mono" align="right" className={HIDE_BELOW_XL}>
+                    {row.correlationId ? row.correlationId.slice(0, 8) : '—'}
+                  </SettingsTableCell>
+                </SettingsTableRow>
+              );
+            })}
+          </SettingsTable>
         )}
 
         {!exhausted && items.length > 0 && (
-          <div className="flex justify-center pt-2">
+          <div className="flex justify-center pt-4">
             <Button variant="outline" onClick={() => void load(false, filters, cursor)}>
               {tCommon('loadMore')}
             </Button>
           </div>
         )}
-      </section>
-    </>
-  );
-}
-
-function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return (
-    <th
-      className={cn(
-        'pb-3 pr-4 font-mono text-[10px] uppercase tracking-eyebrow text-ink-label font-medium',
-        className,
-      )}
-    >
-      {children}
-    </th>
+      </SettingsSection>
+    </SettingsColumn>
   );
 }
 
 function ResultChip({ result }: { result: string | null }) {
-  if (!result) return <span className="font-mono text-[11px] text-ink-mute">—</span>;
+  if (!result) return null;
   return (
-    <span
-      className={cn(
-        'inline-block px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow',
-        result === 'ok'
-          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300'
-          : result === 'denied'
-            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-            : 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300',
-      )}
-    >
+    <Pill tone={result === 'ok' ? 'success' : result === 'denied' ? 'warning' : 'danger'}>
       {result}
-    </span>
+    </Pill>
+  );
+}
+
+function BreakAtSlashes({ text }: { text: string }) {
+  const parts = text.split('/');
+  return (
+    <>
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 ? (
+            <>
+              /<wbr />
+            </>
+          ) : null}
+          {part}
+        </Fragment>
+      ))}
+    </>
   );
 }

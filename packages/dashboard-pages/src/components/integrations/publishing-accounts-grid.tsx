@@ -10,20 +10,22 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   Input,
   Label,
-  SectionHead,
 } from '@getmunin/ui';
 import { api } from '../../api';
 import { authClient } from '../../auth-client';
 import { notify } from '../../lib/notify';
 import { useTranslateError } from '../../i18n/translate-error';
 import { useConfirm } from '../confirm-dialog';
-import { CardGridSkeleton } from '../skeleton';
-import { CardGrid, CardMenu, StatusLine } from '../card-kit';
-import { IntegrationCard } from './integration-card';
+import { SettingsRowAction, SettingsRows, SettingsSection } from '../settings/scaffold';
+import {
+  IntegrationLoadError,
+  IntegrationMoreActions,
+  IntegrationRow,
+  IntegrationRowsSkeleton,
+  IntegrationStatusPill,
+} from './integration-card';
 import { dialogLabelClass } from '../../lib/dialog-style';
 import { useCopy } from '../../lib/use-copy';
 
@@ -162,35 +164,28 @@ export function PublishingAccountsSection() {
   }
 
   const connectedCount = accounts?.length ?? 0;
-  const heading = (
-    <SectionHead
-      title={t('title')}
-      subtitle={t('subtitle')}
-      actions={accounts ? tConn('connectedCount', { count: connectedCount }) : undefined}
-    />
-  );
+  const meta = connectedCount > 0 ? tConn('connectedCount', { count: connectedCount }) : undefined;
 
   if (loadError) {
     return (
-      <section className="space-y-4">
-        {heading}
-        <p className="text-sm text-destructive">{loadError}</p>
-      </section>
+      <SettingsSection title={t('title')} description={t('subtitle')}>
+        <IntegrationLoadError message={loadError} />
+      </SettingsSection>
     );
   }
   if (!apps || !accounts) {
     return (
-      <section className="space-y-4">
-        {heading}
-        <CardGridSkeleton count={1} />
-      </section>
+      <SettingsSection title={t('title')} description={t('subtitle')}>
+        <SettingsRows>
+          <IntegrationRowsSkeleton count={1} />
+        </SettingsRows>
+      </SettingsSection>
     );
   }
 
   return (
-    <section className="space-y-4">
-      {heading}
-      <CardGrid>
+    <SettingsSection title={t('title')} description={t('subtitle')} meta={meta}>
+      <SettingsRows>
         {apps.map((app) => {
           const name = PLATFORM_NAMES[app.platform] ?? app.platform;
           const mine = accounts.find(
@@ -200,80 +195,73 @@ export function PublishingAccountsSection() {
             (a) => a.platform === app.platform && a.userId !== viewerId,
           ).length;
           const busy = busyPlatform === app.platform;
+          const lapsed = !!mine && mine.status !== 'active';
+          const badge = !app.configured ? (
+            <IntegrationStatusPill tone="neutral" label={t('appMissingShort')} />
+          ) : lapsed ? (
+            <IntegrationStatusPill tone="error" label={t('statusLapsed')} />
+          ) : mine?.expiresSoon ? (
+            <IntegrationStatusPill tone="warning" label={t('statusExpiringSoon')} />
+          ) : undefined;
+          const stateFact = !app.configured
+            ? null
+            : !mine
+              ? t('notConnectedShort')
+              : !lapsed && !mine.expiresSoon
+                ? tConn('statusActive')
+                : null;
           return (
-            <IntegrationCard
+            <IntegrationRow
               key={app.platform}
               vendor={app.platform}
               name={name}
               instance={mine?.displayName ?? undefined}
-              meta={
-                !app.configured ? (
-                  <StatusLine tone="inactive" label={t('appMissingShort')} />
-                ) : !mine ? (
-                  <StatusLine tone="inactive" label={t('notConnectedShort')} />
-                ) : mine.status !== 'active' ? (
-                  <StatusLine tone="error" label={t('statusLapsed')} />
-                ) : mine.expiresSoon ? (
-                  <StatusLine tone="pending" label={t('statusExpiringSoon')} />
-                ) : (
-                  <StatusLine tone="active" label={tConn('statusActive')} />
-                )
-              }
               description={tc(`description.${app.platform}`)}
-              badge={others > 0 ? <ColleagueCount label={t('othersConnected', { count: others })} /> : undefined}
-              menu={
-                app.configured ? (
-                  <CardMenu label={tConn('moreMenu')} disabled={busy}>
-                    <DropdownMenuItem disabled={busy} onClick={() => setConfiguring(app)}>
-                      {t('editApp')}
-                    </DropdownMenuItem>
-                    {mine && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          disabled={busy}
-                          onClick={() => void disconnect(mine)}
-                        >
-                          {t('disconnect')}
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                  </CardMenu>
-                ) : undefined
-              }
-              footer={
-                app.configured ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="whitespace-nowrap"
-                    onClick={() => connect(app.platform)}
-                    disabled={busy}
-                  >
-                    {mine && mine.status !== 'active'
-                      ? tConn('reconnect')
-                      : mine
-                        ? t('reauthorize')
-                        : tConn('connect')}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="whitespace-nowrap"
-                    onClick={() => setConfiguring(app)}
-                  >
+              facts={[stateFact, others > 0 && t('othersConnected', { count: others })]}
+              badge={badge}
+              action={
+                !app.configured ? (
+                  <SettingsRowAction onClick={() => setConfiguring(app)}>
                     {t('setUpApp')}
-                  </Button>
+                  </SettingsRowAction>
+                ) : (
+                  <>
+                    <SettingsRowAction onClick={() => connect(app.platform)} disabled={busy}>
+                      {lapsed ? tConn('reconnect') : mine ? t('reauthorize') : tConn('connect')}
+                    </SettingsRowAction>
+                    {mine ? (
+                      <IntegrationMoreActions
+                        title={mine.displayName ? `${name} · ${mine.displayName}` : name}
+                        description={tc(`description.${app.platform}`)}
+                        disabled={busy}
+                        actions={[
+                          {
+                            key: 'app',
+                            label: t('editApp'),
+                            disabled: busy,
+                            onSelect: () => setConfiguring(app),
+                          },
+                          {
+                            key: 'disconnect',
+                            label: t('disconnect'),
+                            destructive: true,
+                            disabled: busy,
+                            onSelect: () => void disconnect(mine),
+                          },
+                        ]}
+                      />
+                    ) : (
+                      <SettingsRowAction onClick={() => setConfiguring(app)} disabled={busy}>
+                        {t('editApp')}
+                      </SettingsRowAction>
+                    )}
+                  </>
                 )
               }
             />
           );
         })}
-      </CardGrid>
+      </SettingsRows>
 
       {choosing && (
         <ChooseTargetDialog
@@ -305,7 +293,7 @@ export function PublishingAccountsSection() {
           }}
         />
       )}
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -371,10 +359,10 @@ function ChooseTargetDialog({
           <DialogDescription>{t('chooseTargetLede')}</DialogDescription>
         </DialogHeader>
 
-        {!targets && !error && <p className="text-sm text-ink-mute">{t('chooseTargetLoading')}</p>}
+        {!targets && !error && <p className="text-[14.5px] text-ink-mute">{t('chooseTargetLoading')}</p>}
 
         {targets && (
-          <div className="border-[1px] border-rule-soft dark:border-rule-on-dark">
+          <div className="border-[1px] border-rule-soft dark:border-rule-on-dark rounded-sm">
             {targets.map((target) => (
               <label
                 key={target.externalAccountId}
@@ -388,7 +376,7 @@ function ChooseTargetDialog({
                   onChange={() => setChosen(target.externalAccountId)}
                   disabled={busy}
                 />
-                <span className="min-w-0 flex-1 truncate text-[13px] text-ink dark:text-foreground">
+                <span className="min-w-0 flex-1 truncate text-base font-medium text-ink dark:text-foreground">
                   {target.displayName ?? target.externalAccountId}
                 </span>
               </label>
@@ -396,7 +384,7 @@ function ChooseTargetDialog({
           </div>
         )}
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p className="text-[14.5px] text-destructive">{error}</p>}
 
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
@@ -411,10 +399,6 @@ function ChooseTargetDialog({
   );
 }
 
-function ColleagueCount({ label }: { label: string }) {
-  return <span className="text-[11px] text-ink-mute">{label}</span>;
-}
-
 function SetupStep({
   index,
   title,
@@ -426,11 +410,11 @@ function SetupStep({
 }) {
   return (
     <div className="flex gap-4 border-t-[1px] border-rule-soft py-4 dark:border-rule-on-dark">
-      <span className="flex-none pt-[1px] font-serif text-lg italic leading-none text-cobalt dark:text-cobalt-soft">
+      <span className="flex-none pt-[1px] text-base leading-none text-ink dark:text-foreground font-semibold tracking-tight">
         {index}
       </span>
       <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-sm font-medium text-ink dark:text-foreground">{title}</p>
+        <p className="text-[14.5px] font-medium text-ink dark:text-foreground">{title}</p>
         {children}
       </div>
     </div>
@@ -440,8 +424,8 @@ function SetupStep({
 function ProductRow({ name, purpose }: { name: string; purpose: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b-[1px] border-rule-soft px-3 py-2 last:border-b-0 dark:border-rule-on-dark">
-      <span className="text-[13px] text-ink dark:text-foreground">{name}</span>
-      <span className="flex-none font-mono text-[10px] uppercase tracking-eyebrow text-ink-mute">
+      <span className="text-[14.5px] text-ink dark:text-foreground">{name}</span>
+      <span className="flex-none text-[13px] text-ink-mute font-medium">
         {purpose}
       </span>
     </div>
@@ -450,7 +434,7 @@ function ProductRow({ name, purpose }: { name: string; purpose: string }) {
 
 function DialogEyebrow({ left, right }: { left: string; right?: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 font-mono text-[10px] uppercase tracking-eyebrow text-ink-mute">
+    <div className="flex items-baseline justify-between gap-3 text-[13px] text-ink-mute font-medium">
       <span>{left}</span>
       {right}
     </div>
@@ -464,7 +448,7 @@ function FieldLabel({ htmlFor, children, aside }: { htmlFor: string; children: s
         {children}
       </Label>
       {aside && (
-        <span className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-mute">
+        <span className="text-[13px] text-ink-mute font-medium">
           {aside}
         </span>
       )}
@@ -558,7 +542,7 @@ function PlatformAppDialog({
                   ),
               })}
             >
-              <p className="text-xs text-ink-mute">
+              <p className="text-[13px] text-ink-mute">
                 {t.rich(`platform.${app.platform}.stepCreateNote`, {
                   em: (chunks) => <em className="not-italic text-ink dark:text-foreground">{chunks}</em>,
                 })}
@@ -566,11 +550,11 @@ function PlatformAppDialog({
             </SetupStep>
 
             <SetupStep index="02" title={platformCopy('stepProducts')}>
-              <div className="border-[1px] border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary">
+              <div className="rounded-md bg-paper-deep dark:bg-secondary">
                 <ProductRow name={platformCopy('productOne')} purpose={platformCopy('productOnePurpose')} />
                 <ProductRow name={platformCopy('productTwo')} purpose={platformCopy('productTwoPurpose')} />
               </div>
-              <p className="text-xs text-ink-mute">
+              <p className="text-[13px] text-ink-mute">
                 {t.rich(`platform.${app.platform}.productsNote`, {
                   code: (chunks) => <code className="font-mono">{chunks}</code>,
                 })}
@@ -578,14 +562,14 @@ function PlatformAppDialog({
             </SetupStep>
 
             <SetupStep index="03" title={t('stepRedirect')}>
-              <div className="flex items-stretch border-[1px] border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary">
-                <span className="min-w-0 flex-1 break-all px-3 py-2 font-mono text-xs text-ink dark:text-foreground">
+              <div className="flex items-stretch rounded-md bg-paper-deep dark:bg-secondary">
+                <span className="min-w-0 flex-1 break-all px-3 py-2 font-mono text-[13px] text-ink dark:text-foreground">
                   {app.redirectUri}
                 </span>
                 <button
                   type="button"
                   onClick={() => redirectCopy.copy(app.redirectUri)}
-                  className="flex-none border-l-[1px] border-rule-soft px-3 font-mono text-[10px] uppercase tracking-eyebrow text-cobalt dark:border-rule-on-dark dark:text-cobalt-soft"
+                  className="flex-none border-l-[1px] border-rule-soft px-3 text-[13px] text-cobalt dark:border-rule-on-dark dark:text-cobalt-soft font-medium"
                 >
                   {redirectCopy.copied ? t('copied') : t('copy')}
                 </button>
@@ -594,7 +578,7 @@ function PlatformAppDialog({
           </div>
 
           <DialogFooter className="items-end justify-between gap-4 border-t-[1px] border-rule-soft pt-4 dark:border-rule-on-dark">
-            <p className="min-w-0 flex-1 text-left text-xs text-ink-mute">{t('setupStaysOpen')}</p>
+            <p className="min-w-0 flex-1 text-left text-[13px] text-ink-mute">{t('setupStaysOpen')}</p>
             <div className="flex flex-none gap-2">
               <Button type="button" variant="outline" onClick={onClose}>
                 {tCommon('cancel')}
@@ -617,14 +601,14 @@ function PlatformAppDialog({
             left={editing ? t('eyebrowApp', { platform: name }) : t('eyebrowStepTwo', { platform: name })}
             right={
               editing ? (
-                <span className="text-cobalt dark:text-cobalt-soft">
+                <span className="text-ink dark:text-foreground">
                   {t('eyebrowConnected', { count: connectedCount })}
                 </span>
               ) : (
                 <button
                   type="button"
                   onClick={() => setView('setup')}
-                  className="font-mono uppercase tracking-eyebrow text-cobalt dark:text-cobalt-soft"
+                  className="text-cobalt dark:text-cobalt-soft font-medium"
                 >
                   {t('backToSteps')}
                 </button>
@@ -664,16 +648,16 @@ function PlatformAppDialog({
               onChange={(e) => setClientSecret(e.target.value)}
               autoComplete="off"
             />
-            <p className="text-xs text-ink-mute">
+            <p className="text-[13px] text-ink-mute">
               {editing ? t('secretKeepHint') : t('clientSecretHint')}
             </p>
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p className="text-[14.5px] text-destructive">{error}</p>}
 
           <div className="border-t-[1px] border-rule-soft pt-4 dark:border-rule-on-dark">
             {editing ? (
-              <p className="text-xs text-ink-mute">
+              <p className="text-[13px] text-ink-mute">
                 {t.rich('replacingApp', {
                   steps: (chunks) => (
                     <button
@@ -687,7 +671,7 @@ function PlatformAppDialog({
                 })}
               </p>
             ) : (
-              <p className="text-xs text-ink-mute">
+              <p className="text-[13px] text-ink-mute">
                 {platformCopy('appDialogAuthorNote')}
               </p>
             )}

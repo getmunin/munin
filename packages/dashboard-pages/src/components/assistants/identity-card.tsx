@@ -62,16 +62,17 @@ export function IdentityCard({ assistant, headless, onSaved }: IdentityCardProps
           placeholder={t('namePlaceholder')}
           maxLength={64}
           disabled={saving}
-          className={SETTINGS_MEASURE_FIELD}
+          className={headless ? undefined : SETTINGS_MEASURE_FIELD}
+          autoFocus={headless}
         />
         <SettingsFieldNote>{t('nameHelp')}</SettingsFieldNote>
       </div>
       {error && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-[14.5px] text-destructive" role="alert">
           {error}
         </p>
       )}
-      <div className="flex items-center gap-3">
+      <div className={headless ? 'flex items-center justify-end gap-3' : 'flex items-center gap-3'}>
         <SaveButton
           dirty={dirty}
           saving={saving}
@@ -80,7 +81,7 @@ export function IdentityCard({ assistant, headless, onSaved }: IdentityCardProps
           savingLabel={tCommon('saving')}
         />
         {!error && savedAt !== null && !dirty && (
-          <span className="text-sm text-ink-mute">{tCommon('saved')}</span>
+          <span className="text-[13px] text-ink-mute">{tCommon('saved')}</span>
         )}
       </div>
     </div>

@@ -13,16 +13,16 @@ export function FirstRunScene({
   children?: ReactNode;
 }) {
   return (
-    <section className="mx-auto flex w-full max-w-[780px] flex-col gap-9 px-5 pb-16 pt-12 md:gap-11 md:px-11 md:pb-20 md:pt-16">
+    <section className="mx-auto flex w-full max-w-[780px] flex-col gap-8 px-5 pb-16 pt-10 md:gap-10 md:px-8 md:pb-20 md:pt-14">
       <header className="flex flex-col gap-4">
-        <span className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-cobalt dark:text-cobalt-soft">
+        <span className="text-[13px] font-medium text-ink-mute">
           {eyebrow}
         </span>
-        <h1 className="font-serif text-[38px] font-normal leading-[1.05] tracking-tight text-ink md:text-[52px] dark:text-foreground [&_em]:italic [&_em]:text-cobalt dark:[&_em]:text-cobalt-soft">
+        <h1 className="text-[30px] leading-[1.1] tracking-display text-ink md:text-[40px] dark:text-foreground font-semibold">
           {title}
         </h1>
         {lede ? (
-          <p className="max-w-[54ch] text-[15px] leading-relaxed text-ink-soft md:text-base dark:text-foreground/80">
+          <p className="max-w-[54ch] text-[14.5px] leading-relaxed text-ink-mute dark:text-foreground/80">
             {lede}
           </p>
         ) : null}
@@ -46,8 +46,8 @@ export function FirstRunAside({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-ink pt-6 dark:border-rule-on-dark">
-      <div className="flex items-baseline gap-4 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+    <div className="flex flex-col gap-3 border-t border-rule-soft pt-6 dark:border-rule-on-dark">
+      <div className="flex items-baseline gap-4 text-[13px] font-medium text-ink-label">
         <span>{label}</span>
         {meta ? <span className="ml-auto tracking-meta">{meta}</span> : null}
       </div>
@@ -68,7 +68,7 @@ export function FirstRunNote({
   return (
     <p
       className={cn(
-        'border-t border-ink pt-6 font-serif text-xl italic leading-snug text-ink-soft md:text-[23px] dark:border-rule-on-dark dark:text-foreground/80',
+        'border-t border-rule-soft pt-6 text-xl leading-snug text-ink-soft md:text-[23px] dark:border-rule-on-dark dark:text-foreground/80 font-semibold tracking-tight',
         className,
       )}
     >
@@ -79,7 +79,7 @@ export function FirstRunNote({
 
 export function FirstRunPassage({ children }: { children: ReactNode }) {
   return (
-    <p className="max-w-[54ch] text-[15px] leading-relaxed text-ink-soft md:text-base dark:text-foreground/80">
+    <p className="max-w-[54ch] text-[14.5px] leading-relaxed text-ink-mute dark:text-foreground/80">
       {children}
     </p>
   );

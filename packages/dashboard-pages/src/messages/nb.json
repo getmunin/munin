@@ -30,7 +30,9 @@
     "unknownError": "Ukjent feil.",
     "networkError": "Nettverksfeil — er API-et tilgjengelig?",
     "or": "eller",
-    "moreActions": "Flere handlinger"
+    "moreActions": "Flere handlinger",
+    "resizeList": "Endre bredden på listen",
+    "resizeListHint": "Dra for å endre bredden. Dobbeltklikk for standardbredde."
   },
   "locale": {
     "label": "Språk",
@@ -197,7 +199,11 @@
     "review": "Godkjenning",
     "openMenu": "Åpne meny",
     "openUserMenu": "Åpne brukermeny",
-    "integrations": "Integrasjoner"
+    "primary": "Hovednavigasjon",
+    "integrations": "Integrasjoner",
+    "gettingStarted": "Kom i gang",
+    "openMenuWaiting": "Åpne meny, {count} venter på deg",
+    "skipToContent": "Hopp til innholdet"
   },
   "dashboard": {
     "runnerStatusBanner": {
@@ -236,48 +242,12 @@
       "autoRetryHint": "Prøver automatisk hvert 30. sekund"
     },
     "overview": {
-      "title": "Venter på ditt <em>ord</em>.",
-      "greetingLateNight": "Fortsatt oppe, <em>{name}</em>?",
-      "greetingMorning": "God morgen, <em>{name}</em>.",
-      "greetingAfternoon": "God ettermiddag, <em>{name}</em>.",
-      "greetingEvening": "God kveld, <em>{name}</em>.",
-      "lede": "Her havner arbeidet til agentene dine — samtaler de tar seg av, og avgjørelser de trenger fra deg.",
-      "empty": {
-        "eyebrow": "Innboks · ledig",
-        "title": "En <em>tom</em> grein.",
-        "body": "Ingen utkast ennå. Koble til en agent, så begynner Munin å samle arbeidet deres her — utkast å godkjenne, samtaler å overta, kunnskap å bekrefte.",
-        "readDocs": "Les dokumentasjonen"
-      },
-      "stats": {
-        "liveLabel": "Pågår nå · hos support",
-        "liveNoteSome": "Håndteres i konsollen — eierskap, notater og svar bor der.",
-        "liveNoteNone": "Ingen samtale trenger et menneske.",
-        "liveOpen": "Åpne samtalene →"
-      },
-      "sections": {
-        "conversationsRecent": "Nylige · åpne",
-        "conversationsEmpty": "Ingen åpne samtaler. Nye dukker opp her så snart noen tar kontakt.",
-        "reviewLabel": "Venter på deg",
-        "reviewNoteSome": "Ingenting skjer før du sier ja.",
-        "reviewNoteNone": "Ingenting venter på en avgjørelse.",
-        "reviewOpen": "Åpne til vurdering →",
-        "waiting": "Venter",
-        "waitingMore": "{count} totalt",
-        "waitingEmpty": "Ingenting venter. Utkast, sammenslåinger og utgående meldinger havner her til vurdering.",
-        "scheduled": "Planlagt · {count}",
-        "scheduledNext": "neste {when}"
-      },
       "queue": {
         "kindKb": "KB",
         "kindCrm": "CRM",
         "kindOutreach": "UTGÅENDE",
         "kindCms": "CMS",
         "kindFeedback": "TILBAKEMELDING",
-        "codeKb": "KB",
-        "codeCrm": "CRM",
-        "codeOutreach": "OUT",
-        "codeCms": "CMS",
-        "codeFeedback": "FBK",
         "kbSnippetProposed": "Ny artikkel · {space}",
         "crmSnippet": "{confidence, select, high {Høy treffsikkerhet} medium {Middels treffsikkerhet} other {{confidence} treffsikkerhet}} · sammenslåing foreslått",
         "outreachDraftFallback": "Kampanjeutkast",
@@ -294,10 +264,8 @@
           "dismiss": "Avvisningen feilet"
         },
         "kindSocial": "SOSIALT",
-        "codeSocial": "SOME",
         "socialUntitled": "Utkast uten tekst",
         "socialSnippet": "{platform} · {label} · {chars}/{max} tegn",
-        "codeBroadcast": "UTS",
         "broadcastSnippet": "Utsendelse · {name}",
         "kindBroadcast": "UTSENDELSE"
       },
@@ -411,7 +379,6 @@
         "outreachKindJourney": "KUNDEREISE",
         "crmMergeBody": "Slå sammen <strong>{loser}</strong> inn i <strong>{keeper}</strong>.",
         "crmMergeExplain": "Beholder hovedoppføringen; flytter referanser; arkiverer den andre. Ingen samtaler går tapt.",
-        "noteMeta": "{author} · notat · {time}",
         "seenAt": "Sett {time}",
         "deliveryFailed": "Ikke levert",
         "deliveryRetrying": "Sendingen feilet · prøver igjen (forsøk {attempt})",
@@ -550,17 +517,29 @@
         "sentEmailFrameTitle": "E-posten slik den ble sendt",
         "sentEmailLoading": "Henter e-posten …",
         "sentEmailLoadFailed": "Klarte ikke å hente e-posten.",
-        "sentEmailSafeNote": "Lenker åpnes i en ny fane. Avmeldingslenken er slått av her."
+        "sentEmailSafeNote": "Lenker åpnes i en ny fane. Avmeldingslenken er slått av her.",
+        "noteKind": "notat",
+        "handoverRequested": "Agenten ba om at en person tar over",
+        "systemTopicSet": "Emne satt til {topic}.",
+        "systemTopicCleared": "Emnet er fjernet.",
+        "systemMode": {
+          "draft_only": "Svar må nå godkjennes før de sendes.",
+          "auto": "Svar sendes nå automatisk.",
+          "off": "Agenten svarer ikke i denne samtalen."
+        },
+        "authorAgent": "Agent",
+        "authorTeammate": "Teammedlem",
+        "authorSystem": "System"
       },
       "relative": {
         "justNow": "akkurat nå",
-        "minutes": "{n}m",
-        "hours": "{n}t",
-        "days": "{n}d",
+        "minutes": "{n} min",
+        "hours": "{n} t",
+        "days": "{n} d",
         "imminent": "når som helst",
-        "inMinutes": "om {n}m",
-        "inHours": "om {n}t",
-        "inDays": "om {n}d"
+        "inMinutes": "om {n} min",
+        "inHours": "om {n} t",
+        "inDays": "om {n} d"
       }
     },
     "activity": {
@@ -573,7 +552,9 @@
       "colType": "Type",
       "colActor": "Aktør",
       "colDetail": "Detalj",
-      "empty": "Ingen hendelser ennå."
+      "empty": "Ingen hendelser ennå.",
+      "repeated": "× {count}",
+      "actorSystem": "System"
     },
     "agents": {
       "eyebrow": "Tilgang · Agenter",
@@ -588,7 +569,7 @@
       "tableLastUsed": "Sist brukt",
       "tableExpires": "Utløper",
       "emptyTitle": "Ingen tilkoblede agenter ennå",
-      "emptyBody": "Legg MCP-URL-en inn i Claude Desktop, Cursor eller MCP-klienten din, og fullfør samtykket — tilkoblede agenter vises her.",
+      "emptyBody": "Legg denne adressen inn i Claude, Cursor eller en annen MCP-klient og godkjenn tilgangen. Agenten dukker opp her når den er koblet til.",
       "noScopes": "ingen scopes",
       "connections": "{count, plural, one {# tilkobling} other {# tilkoblinger}}",
       "status": {
@@ -600,7 +581,10 @@
       "errors": {
         "load": "Kunne ikke laste tilkoblede agenter.",
         "revoke": "Kunne ikke koble fra agenten."
-      }
+      },
+      "agentsCount": "{count, plural, one {# agent} other {# agenter}}",
+      "revokeConfirmTitle": "Koble fra agenten?",
+      "revokeConfirm": "Agenten mister tilgang med en gang og må logge inn på nytt for å koble til igjen."
     },
     "channels": {
       "agentReplies": {
@@ -620,7 +604,7 @@
         "required": "Velg hvordan agenten skal svare: svare med en gang, lage utkast til godkjenning eller holde seg unna."
       },
       "eyebrow": "Arbeidsområde · Kanaler",
-      "title": "Der flokken <em>flyr</em>.",
+      "title": "Der kundene <em>skriver</em>.",
       "subtitle": "Innkommende flater hvor sluttbrukere når deg.",
       "addChannel": "Legg til kanal",
       "addWidget": "Chat-widget",
@@ -698,11 +682,11 @@
       "rotateIdentityConfirm": "Rotere identitetshemmeligheten for {name}. Tidligere genererte user hashes slutter å verifisere umiddelbart, og du må re-rendere alle sider som bruker data-user-hash.",
       "rotatedIdentityTitle": "Identitetshemmelighet rotert — kopier den nå",
       "rotatedIdentityDescription": "Ny identitetshemmelighet for {name}. Re-deploy hash-beregningskoden din med den nye verdien.",
-      "showEmbed": "Embed-snutt",
+      "showEmbed": "Innebyggingskode",
       "embed": {
-        "title": "Embed-snutt — {name}",
+        "title": "Innebyggingskode — {name}",
         "description": "Lim dette inn på hver side der du vil at widgeten skal vises.",
-        "scriptLabel": "Embed-snutt",
+        "scriptLabel": "Innebyggingskode",
         "scriptHint": "Erstatt [your widget key] med mn_widget_* som ble vist da denne kanalen ble opprettet. For å identifisere en kjent besøkende, legg til data-external-id og data-user-hash (se under). For tema, plassering og andre alternativer, se widget-guiden.",
         "guideLinkLabel": "Les widget-guiden →",
         "copyScript": "Kopier snutt",
@@ -743,7 +727,17 @@
         "activate": "Aktiver",
         "awaitingCredentials": "Venter på tilgang",
         "active": "Aktiv",
-        "deactivated": "Deaktivert"
+        "deactivated": "Deaktivert",
+        "outboundFailing": "Sending feiler",
+        "inboundFailing": "Henting feiler",
+        "outboundFailingMessage": "Svar kommer ikke ut · {count, plural, one {# melding} other {# meldinger}} ikke levert",
+        "cause": {
+          "hostNotFound": "Fant ikke serveren {host}. Sjekk at adressen er skrevet riktig.",
+          "refused": "Serveren avviste tilkoblingen. Sjekk porten og at serveren tar imot tilkoblinger.",
+          "timeout": "Serveren svarte ikke i tide.",
+          "auth": "Serveren godtok ikke brukernavnet eller passordet.",
+          "tls": "Serverens sertifikat kunne ikke bekreftes."
+        }
       },
       "awaitingCredentialsCount": "{count} venter på tilgang",
       "descriptions": {
@@ -1052,11 +1046,11 @@
       "revoke": "Deaktiver sporingskode",
       "revokeConfirmTitle": "Deaktiver sporingskode?",
       "revokeConfirm": "Deaktiver den offentlige nøkkelen for {name}. Sider som fortsatt bruker den vil slutte å registrere visninger uten varsel.",
-      "showEmbed": "Embed-snutt",
+      "showEmbed": "Innebyggingskode",
       "embed": {
-        "title": "Embed-snutt — {name}",
+        "title": "Innebyggingskode — {name}",
         "description": "Lim inn på hver side hvor du vil registrere sidevisninger.",
-        "scriptLabel": "Embed-snutt",
+        "scriptLabel": "Innebyggingskode",
         "scriptHint": "Erstatt [din sporingsnøkkel] med mn_track_* som ble vist da sporingskoden ble opprettet. For å identifisere en kjent besøkende, les window.mn.getVisitorId(), signer den sammen med bruker- id-en din på serversiden (se under), og kall window.mn.identify(externalId, userHash).",
         "copyScript": "Kopier snutt",
         "hashLabel": "Valgfritt · verifiser besøkendes identitet",
@@ -1064,7 +1058,7 @@
         "copyHash": "Kopier kode"
       },
       "emptyTitle": "Ingen sporingskoder ennå",
-      "emptyBody": "Legg til en sporingskode for å begynne å samle statistikk om sidevisninger.",
+      "emptyBody": "Én linje i nettsidens <tag>head</tag> er nok. Da kan agentene dine svare på:",
       "revoked": "Sporingskode deaktivert.",
       "errors": {
         "load": "Kunne ikke laste sporingskoder.",
@@ -1073,6 +1067,11 @@
         "rotate": "Kunne ikke rotere identitetshemmelighet.",
         "rotateKey": "Kunne ikke rotere sporingsnøkkel.",
         "revoke": "Kunne ikke deaktivere sporingskode."
+      },
+      "emptyPoints": {
+        "pages": "Hvilke sider og artikler folk faktisk leser",
+        "searches": "Hva besøkende søker etter uten å finne svar",
+        "sources": "Hvor de kommer fra — henvisninger og land"
       }
     },
     "apiKeys": {
@@ -1088,7 +1087,6 @@
       "nameHint": "Bare til din egen referanse — sendes ikke til API-et.",
       "mintModalSubmit": "Lag nøkkel",
       "tableName": "Navn",
-      "tablePrefix": "Prefiks",
       "tableScopes": "Tilgang",
       "tableCreated": "Opprettet",
       "tableLastUsed": "Sist brukt",
@@ -1119,7 +1117,10 @@
         "load": "Kunne ikke laste API-nøkler.",
         "create": "Kunne ikke opprette API-nøkkel.",
         "revoke": "Kunne ikke slette API-nøkkel."
-      }
+      },
+      "keysCount": "{count, plural, one {# aktiv nøkkel} other {# aktive nøkler}}",
+      "revokeConfirmTitle": "Slette API-nøkkelen?",
+      "revokeConfirm": "Alt som bruker denne nøkkelen slutter å virke umiddelbart. Dette kan ikke angres."
     },
     "oauthConsent": {
       "eyebrow": "OAuth 2.1 · autoriseringsforespørsel",
@@ -1345,14 +1346,16 @@
         "remove": "Kunne ikke fjerne medlem.",
         "changeRole": "Kunne ikke endre rolle.",
         "rename": "Kunne ikke lagre navn."
-      }
+      },
+      "membersCount": "{count, plural, one {# medlem} other {# medlemmer}}",
+      "invitesCount": "{count, plural, one {# invitasjon venter på svar} other {# invitasjoner venter på svar}}",
+      "soleOwnerHint": "Organisasjonen trenger minst én eier. Gjør noen andre til eier først."
     },
     "journeys": {
       "eyebrow": "Kundereiser",
-      "title": "Hver kunde, <em>én vei om gangen</em>",
+      "title": "Hver kunde, <em>én vei om gangen</em>.",
       "subtitle": "Kundereiser fører hver person gjennom ventetid, forgreninger og e-poster mot ett mål. Agenter bygger dem over MCP; publisering krever alltid deg.",
       "detailSubtitle": "En versjonert kundereise bygget over MCP. Se over utkast og publiser dem her.",
-      "listTitle": "Kundereiser",
       "emptyTitle": "Ingen kundereiser ennå",
       "emptyBody": "Kundereiser settes opp av en agent over MCP. Utkast vises her, klare til å ses over.",
       "table": {
@@ -1367,7 +1370,6 @@
         "paused": "Pauset",
         "archived": "Arkivert"
       },
-      "liveVersion": "aktiv v{version}",
       "draftVersion": "utkast v{version}",
       "back": "Alle kundereiser",
       "pause": "Sett på pause",
@@ -1478,7 +1480,18 @@
         "fallbackRate": "Reservevei",
         "avgTokens": "Tokens per kjøring",
         "agentOutcome": "Veier eller gjennomgang",
-        "draftOutcome": "redigert {edited} · avvist {rejected}"
+        "draftOutcome": "redigert {edited} · avvist {rejected}",
+        "noGoal": "Ingen mål satt",
+        "msgStatus": {
+          "pending": "venter",
+          "approved": "godkjent",
+          "sent": "sendt",
+          "dismissed": "avvist",
+          "withdrawn": "trukket",
+          "failed": "feilet"
+        },
+        "endedHere": "sluttet her",
+        "noHoldoutLift": "Ingen kontrollgruppe, så effekten kan ikke måles"
       },
       "versions": {
         "published": "Publisert {at}",
@@ -1487,7 +1500,8 @@
         "errors": "{count, plural, one {# feil} other {# feil}}",
         "proposed": "Foreslått av optimaliseringen",
         "moveHere": "Flytt eldre løp hit",
-        "review": "Se over og publiser"
+        "review": "Se over og publiser",
+        "created": "Opprettet"
       },
       "publish": {
         "title": "Publiser versjon {version}",
@@ -1654,11 +1668,58 @@
         "sms": "SMS",
         "chat": "Chat",
         "call": "Samtale",
-        "decide": "avgjør: {edges}",
+        "decide": "Velger mellom {count} veier",
         "enrich": "fyll ut: {fields}",
         "approve": "godkjenn: {title}",
         "run": "kjør {journey}",
-        "enter": "meld inn i {journey}"
+        "enter": "meld inn i {journey}",
+        "ariaLabel": "Kundereisegraf med {count, plural, one {# steg} other {# steg}}",
+        "unit": {
+          "weeks": "{count, plural, one {# uke} other {# uker}}",
+          "days": "{count, plural, one {# dag} other {# dager}}",
+          "hours": "{count, plural, one {# time} other {# timer}}",
+          "minutes": "{count, plural, one {# minutt} other {# minutter}}"
+        },
+        "wait": "Vent {duration}",
+        "waitUntil": "Vent til {date}",
+        "action": {
+          "crm_update_contact": "Oppdater kontakten i CRM",
+          "crm_add_tag": "Legg til tagg",
+          "crm_remove_tag": "Fjern tagg",
+          "crm_log_activity": "Logg aktivitet i CRM",
+          "webhook_post": "Send webhook"
+        },
+        "actionTag": {
+          "crm_add_tag": "Legg til taggen «{tag}»",
+          "crm_remove_tag": "Fjern taggen «{tag}»"
+        },
+        "edge": {
+          "on_reply": "ved svar",
+          "on_unseen": "ikke sett",
+          "on_timeout": "tidsavbrudd",
+          "on_reject": "avvist",
+          "on_goal": "mål nådd",
+          "default": "ellers",
+          "rule": "regel {n}",
+          "next": "videre",
+          "jump": "hopp"
+        },
+        "count": "{count, plural, one {# person har nådd dette steget} other {# personer har nådd dette steget}}",
+        "countShort": "{count, plural, one {# person} other {# personer}}",
+        "outcome": {
+          "happy": "fornøyd",
+          "neutral": "nøytral",
+          "unhappy": "misfornøyd",
+          "positive": "positiv",
+          "negative": "negativ",
+          "yes": "ja",
+          "no": "nei",
+          "interested": "interessert",
+          "not_interested": "ikke interessert",
+          "qualified": "kvalifisert",
+          "unqualified": "ikke kvalifisert",
+          "other": "annet"
+        }
       }
     },
     "endUsers": {
@@ -1669,24 +1730,27 @@
       "endUsersTitle": "Sluttbrukere",
       "tablePerson": "Person",
       "tableLastContact": "Sist kontakt",
-      "searchPlaceholder": "søk etter e-post eller navn",
+      "searchPlaceholder": "Søk etter e-post eller navn",
       "emptyTitle": "Ingen sluttbrukere ennå",
       "emptyBody": "Generer ditt første delegerte sluttbrukertoken via <code>POST /v1/tokens/delegated</code> med en administratornøkkel fra backend-en din, og den tilsvarende EndUser vises her.",
       "tableName": "Navn",
       "tableExternalId": "Ekstern id",
       "tableCreated": "Opprettet",
-      "revokeActive": "Trekk tilbake aktive token",
-      "revokedCount": "{count, plural, =1 {Trakk tilbake 1 token.} other {Trakk tilbake # token.}}",
-      "noTokensRevoked": "Ingen aktive token å trekke tilbake for denne sluttbrukeren.",
+      "revokeActive": "Trekk tilbake tilgang",
+      "revokedCount": "{count, plural, =1 {Trakk tilbake 1 token.} other {Trakk tilbake # tokener.}}",
+      "noTokensRevoked": "Ingen aktive tokener å trekke tilbake for denne sluttbrukeren.",
       "errors": {
         "load": "Kunne ikke laste sluttbrukere.",
-        "revoke": "Kunne ikke trekke tilbake token."
-      }
+        "revoke": "Kunne ikke trekke tilbake tokenene."
+      },
+      "endUsersCount": "{count, plural, one {# sluttbruker} other {# sluttbrukere}}",
+      "revokeConfirmTitle": "Trekke tilbake tilgangen?",
+      "revokeConfirm": "Alle aktive token for {name} slutter å virke med en gang. Personen må få et nytt token før de kan fortsette i widgeten eller appen."
     },
     "usage": {
       "eyebrow": "Overvåking · Bruk",
-      "title": "Flokken i <em>tall</em>.",
-      "subtitle": "MCP-kall, API-kall og samtalesammendrag på tvers av alle agenter i denne organisasjonen. Sparklines viser de siste 14 dagene.",
+      "title": "Arbeidet i <em>tall</em>.",
+      "subtitle": "MCP-kall, API-kall og samtalesammendrag på tvers av alle agenter i denne organisasjonen. Kurvene viser hver dag i samme periode som tallet.",
       "summary": "{used} av {limit} verktøykall — nullstilles {resetIn}.",
       "errors": {
         "load": "Kunne ikke laste bruksdata."
@@ -1699,14 +1763,13 @@
         "aiTokens": "AI-tokens",
         "conversations": "Samtaler",
         "avgLatency": "Snitt-forsinkelse",
-        "avgLatency7d": "Snitt-forsinkelse · 7d",
+        "avgLatency7d": "Snitt-forsinkelse · siste 7 dager",
         "thisMonth": "Denne måneden",
-        "sevenDay": "7d",
-        "deltaUp": "↑ {value} vs. forrige",
-        "deltaDown": "↓ {value} vs. forrige",
-        "deltaPctUp": "↑ {pct}% vs. forrige",
-        "deltaPctDown": "↓ {pct}% vs. forrige",
-        "deltaFlat": "uendret vs. forrige"
+        "sevenDay": "Siste 7 dager",
+        "deltaFlat": "Uendret mot forrige periode",
+        "sectionTitle": "Nøkkeltall",
+        "deltaNew": "Nytt denne perioden",
+        "vsPrevious": "mot forrige periode"
       },
       "byAgent": {
         "title": "Per agent",
@@ -1715,7 +1778,16 @@
         "colAgent": "Agent",
         "colMcpCalls": "MCP-kall",
         "colLatency": "Snitt-forsinkelse",
-        "empty": "Ingen agent-aktivitet i denne perioden."
+        "empty": "Ingen agent-aktivitet i denne perioden.",
+        "description": "MCP-kall og snitt-forsinkelse per agent de siste {days} dagene.",
+        "actorType": {
+          "user": "Person",
+          "admin_agent": "Admin-agent",
+          "widget_agent": "Chat-widget",
+          "end_user_agent": "Sluttbrukeragent",
+          "partner": "Partner",
+          "system": "System"
+        }
       }
     },
     "auditLog": {
@@ -1723,7 +1795,7 @@
       "title": "Munins <em>krønike</em>.",
       "subtitle": "Et kun-tillegg-spor over hver administrative handling. Du kan ikke endre eller slette oppføringer; eksporter dem med arbeidsområde-eksporten.",
       "trailTitleCount": "Spor · {count}",
-      "appendOnly": "kun tillegg",
+      "appendOnly": "Kun tillegg",
       "filterTool": "Verktøy",
       "filterActorType": "Aktørtype",
       "filterCorrelationId": "Korrelasjons-id",
@@ -1739,13 +1811,31 @@
       "tableCorrelation": "Korrelasjon",
       "errors": {
         "load": "Kunne ikke laste hendelseslogg."
+      },
+      "trailTitle": "Spor",
+      "trailCount": "{count, plural, =0 {Ingen oppføringer vist} =1 {# oppføring vist} other {# oppføringer vist}}",
+      "actorType": {
+        "user": "Person",
+        "admin_agent": "Admin-agent",
+        "end_user_agent": "Sluttbruker-agent",
+        "partner": "Partner",
+        "system": "System"
+      },
+      "client": {
+        "mcp": "MCP",
+        "dashboard": "Dashbord",
+        "browser": "Nettleser",
+        "widget": "Widget",
+        "sdk": "SDK",
+        "cli": "CLI",
+        "unknown": "Ukjent"
       }
     },
     "console": {
       "review": {
         "eyebrow": "Til godkjenning",
         "title": "Ingenting skjer før <em>du sier ja.</em>",
-        "lede": "Utkast, sammenslåinger og utgående meldinger samler seg her og venter på en avgjørelse. Kunnskapsforslag ligger under — verdt å gjøre, aldri hastverk.",
+        "lede": "Utkast, sammenslåinger, utgående meldinger og forslag til kunnskapsbasen havner her når en agent trenger avgjørelsen din — de eldste først, kunnskapsforslagene sist.",
         "tabWaiting": "Venter",
         "tabScheduled": "Planlagt",
         "tabDecided": "Avgjort",
@@ -1756,22 +1846,10 @@
         "noticeLanguages": "{count} språk",
         "groupLanguages": "{waiting} av {total} språk venter",
         "noticeView": "Vis",
-        "sectionBlocking": "Krever svar · {count}",
-        "sectionBlockingNote": "Eldste først",
-        "sectionImprovements": "Forbedringer · {count}",
-        "sectionImprovementsNote": "Ingen frist",
-        "emptyBlockingBody": "Innholdsutkast, forslag til sammenslåing og utgående meldinger havner her når en agent trenger avgjørelsen din før noe forlater huset.",
-        "emptyImprovementsBody": "Kunnskapsbasen er à jour. Kandidater dukker opp her når en samtale avdekker noe kunnskapsbasen ikke svarer på.",
         "emptyScheduledTitle": "Ingenting planlagt.",
         "emptyScheduledBody": "Godkjenner du en utgående melding eller et CMS-utkast til et senere tidspunkt, venter det her. Du kan avlyse helt fram til det går.",
         "emptyDecidedTitle": "Ingenting avgjort ennå.",
         "emptyDecidedBody": "Alt køen avgjør blir liggende her i {days} dager, med hvem som avgjorde og begrunnelsen de ga.",
-        "codeKb": "KB",
-        "codeCrm": "CRM",
-        "codeOutreach": "OUT",
-        "codeCms": "CMS",
-        "codeFeedback": "FBK",
-        "codeSocial": "SOME",
         "kindNew": "Ny artikkel",
         "kindRevisionOf": "Revisjon — {title}",
         "sourceConversation": "samtalen bak",
@@ -1780,9 +1858,6 @@
         "publish": "Publiser",
         "dismiss": "Avvis",
         "selectEmpty": "Velg fra listen.",
-        "paneEmptyEyebrow": "Ingenting å åpne",
-        "paneEmpty": "Ingenting i denne fanen venter på deg.",
-        "paneEmptyBody": "Venter rommer alt som er blokkert av en avgjørelse fra deg. Planlagt rommer det du har godkjent til senere. Avgjort er loggen over de siste {days} dagene.",
         "backToList": "Tilbake",
         "outcomeDismissed": {
           "kb": "Forkastet",
@@ -1837,7 +1912,6 @@
           "diffHide": "Skjul",
           "originalDraftUnchanged": "Uendret siden agenten skrev den.",
           "whyThis": "Hvorfor denne, hvorfor nå",
-          "kbChip": "kb · {id}",
           "whenItGoes": "Når den går",
           "sendProposed": "På tidspunktet agenten foreslo — {when}",
           "sendNow": "Send nå · {when}",
@@ -1854,7 +1928,31 @@
           "readAt": "Lest {when}",
           "revisionCount": "{count, plural, =1 {# endring} other {# endringer}}",
           "shortcutApprove": "⌘↵ godkjenn · sending er endelig",
-          "shortcutSave": "⌘↵ lagre · esc avbryt"
+          "shortcutSave": "⌘↵ lagre · esc avbryt",
+          "evidenceArticle": "Artikkel: {title}",
+          "evidenceArticleUntitled": "Artikkel i kunnskapsbasen",
+          "evidenceFact": "{field} er {value}",
+          "evidenceContact": "Kontakt: {fact}",
+          "evidenceCompany": "Bedrift: {fact}",
+          "evidenceLabelled": "{label}: {value}",
+          "evidenceField": {
+            "title": "stilling",
+            "role": "rolle",
+            "tag": "stikkord",
+            "company": "bedrift",
+            "industry": "bransje",
+            "city": "by",
+            "country": "land",
+            "source": "kilde",
+            "score": "poeng",
+            "seniority": "nivå",
+            "department": "avdeling",
+            "size": "størrelse",
+            "employees": "ansatte",
+            "segment": "segment",
+            "stage": "fase",
+            "language": "språk"
+          }
         },
         "crm": {
           "eyebrow": "CRM",
@@ -1984,7 +2082,6 @@
           "broadcastProgressLabel": "{sent} av {total} sendt",
           "broadcastRateOfSent": "{rate} av sendte"
         },
-        "codeBroadcast": "UTS",
         "broadcast": {
           "eyebrow": "Utsendelse",
           "loadFailed": "Kunne ikke laste utsendelsen",
@@ -2025,7 +2122,20 @@
           "previewViewLabel": "Vis som",
           "calledOffHeading": "Avlyst før utsending",
           "calledOffDetail": "Begrunnelse: {reason}"
-        }
+        },
+        "tabsLabel": "Godkjenningsstatus",
+        "kindLabel": {
+          "kb": "Forslag til kunnskapsbasen",
+          "crm": "Sammenslåing av kontakter",
+          "outreach": "Utgående e-post",
+          "broadcast": "Utsendelse",
+          "cms": "Innholdsutkast",
+          "feedback": "Tilbakemelding",
+          "social": "Innlegg i sosiale medier"
+        },
+        "decidedGroupCount": "{count, plural, one {# sak} other {# saker}}",
+        "sortOldestFirst": "Eldste først",
+        "decidedGroupMessages": "{count, plural, one {# melding} other {# meldinger}}"
       },
       "automation": {
         "eyebrow": "Automatisering",
@@ -2033,22 +2143,21 @@
         "lede": "Hvert tema følger kanalen sin til du gir det en egen regel. Der kanalen lager utkast, slår du på automatisk utsending når tallene holder — og køen blir stillere. Det er poenget.",
         "autoRateCaption": "av svarene sendt automatisk · 7 dager",
         "colTopic": "Tema",
-        "colVolume": "Volum / vindu",
+        "colVolume": "Volum",
         "colUnedited": "Godkjent uendret",
         "colPolicy": "Regel",
         "empty": "Ingen temaer ennå — temaer dukker opp når samtaler blir klassifisert.",
-        "volumeWindow": "~{count}/uke · siste {n}",
         "modeOff": "Alltid menneske",
         "modeOffBody": "Agenten skriver aldri utkast. Hvert svar skrives av en person.",
         "modeDraft": "Bare utkast",
         "modeDraftBody": "Agenten skriver utkast; ingenting går ut før du godkjenner det.",
         "modeAuto": "Send selv",
         "modeAutoBody": "Svar går ut ulest, over prosenten du setter.",
-        "autoNoData": "skriver utkast til det finnes nok gjennomganger for {gate}%",
+        "autoNoData": "skriver utkast til det finnes nok gjennomganger for {gate}",
         "edit": "Endre",
         "policyFor": "Tema — {name}",
         "dialogTitle": "Hva skjer med <em>disse svarene?</em>",
-        "dialogStats": "{pct}% godkjent uendret · siste {n} · ~{vol}/uke",
+        "dialogStats": "{pct} godkjent uendret av {n} vurderte · ca. {vol} per uke",
         "gateLabel": "Send ulest bare over",
         "gateHelp": "Under den skriver Munin utkast og venter på deg i stedet.",
         "cancel": "Avbryt",
@@ -2059,14 +2168,17 @@
         "savedDescription": "{name} → beskrivelse lagret",
         "saved_off": "{name} → alltid menneske",
         "saved_draft_only": "{name} → bare utkast",
-        "saved_auto": "{name} → sender selv over {pct}%",
+        "saved_auto": "{name} → sender selv over {pct}",
         "modeInherit": "Kanalens standard",
         "modeInheritBody": "Følg det kanalen til dette temaet er satt til. Ingen egen regel for temaet.",
-        "autoSendingNow": "sender ulest nå · {pct}%",
-        "autoDraftingUntil": "skriver utkast til {gate}% · nå {pct}%",
+        "autoSendingNow": "sender ulest nå · {pct}",
+        "autoDraftingUntil": "skriver utkast til {gate} · nå {pct}",
         "saved_inherit": "{name} → kanalens standard",
-        "policyAutoSending": "Sender selv · ≥{pct}%",
-        "policyAutoHolding": "Utkast inntil {pct}%"
+        "policyAutoSending": "Sender selv · ≥ {pct}",
+        "policyAutoHolding": "Utkast inntil {pct}",
+        "volumePerWeek": "ca. {count} per uke",
+        "volumeReviewed": "{n} vurdert",
+        "fewReviews": "for få vurdert til å si noe ennå"
       },
       "queue": {
         "eyebrow": "Samtaler",
@@ -2086,10 +2198,10 @@
         "backToQueue": "Køen",
         "replyTab": "Svar",
         "noteTab": "Internt notat",
-        "stateClosed": "lukket — skrivebeskyttet",
+        "stateClosed": "Lukket, kan bare leses",
         "reopen": "Gjenåpne",
-        "stateUnclaimed": "ledig",
-        "stateOwnedBy": "{name} har den",
+        "stateUnclaimed": "Ingen har tatt saken",
+        "stateOwnedBy": "{name} har saken",
         "claimYours": "din",
         "teammate": "en kollega",
         "actionFailed": {
@@ -2197,7 +2309,18 @@
         "discardDraftEdits": "Forkast",
         "showDraftNote": "Vis",
         "hideDraftNote": "Skjul",
-        "replyPlaceholderOrNote": "Skriv svaret til {name} – eller noen stikkord, og be om et utkast …"
+        "replyPlaceholderOrNote": "Skriv svaret til {name} – eller noen stikkord, og be om et utkast …",
+        "tabsLabel": "Samtalestatus",
+        "tabNeedsYou": "Trenger deg",
+        "tabInProgress": "Pågår",
+        "tabFinished": "Ferdig",
+        "tabEmptyNeedsYou": "Ingenting trenger deg akkurat nå.",
+        "tabEmptyInProgress": "Ingen samtaler pågår.",
+        "tabEmptyFinished": "Ingen ferdige samtaler ennå.",
+        "claimYou": "Du har saken",
+        "translationStalled": "Fikk ikke oversatt samtalen",
+        "retryTranslation": "Prøv igjen",
+        "searchLabel": "Søk i samtaler"
       }
     },
     "firstRun": {
@@ -2288,7 +2411,6 @@
       "offline": "frakoblet"
     },
     "settings": {
-      "backToOverview": "Tilbake til dashbordet",
       "groups": {
         "workspace": "Arbeidsområde",
         "access": "Tilgang",
@@ -2307,9 +2429,7 @@
       "errors": {
         "save": "Kunne ikke lagre organisasjonen."
       },
-      "orgSectionMeta": "Synlig for alle",
       "logoSectionTitle": "Logo",
-      "logoSectionMeta": "Synlig for alle",
       "logoLabel": "Organisasjonens logo",
       "logoHint": "PNG, JPEG, WebP eller SVG, inntil 2 MB. Et kvadratisk bilde fungerer best.",
       "logoEmpty": "Ingen logo er lastet opp ennå.",
@@ -2326,7 +2446,7 @@
     },
     "privacy": {
       "eyebrow": "Arbeidsområde · Personvern",
-      "title": "Hva Munin <em>beholder</em>",
+      "title": "Hva Munin <em>beholder</em>.",
       "subtitle": "Bestem hva Munin tar vare på når kunder sender mer enn du ba om.",
       "sectionTitle": "Fødselsnummer og tilsvarende",
       "detectorsHint": "Velg de kundene dine faktisk sender. Munin kjenner igjen alle uansett — her velger du hvilke som skal fjernes.",
@@ -2375,7 +2495,7 @@
     },
     "sendRules": {
       "eyebrow": "Arbeidsområde · Senderegler",
-      "title": "Når markedsføring <em>sendes</em>",
+      "title": "Når markedsføring <em>sendes</em>.",
       "subtitle": "Husregler for all markedsføring Munin sender ut — kampanjer, utsendelser og kundereiser.",
       "unconfiguredNote": "Ingen regler er satt ennå, så markedsføring går ut så snart den er godkjent eller forfaller — når som helst på døgnet, og så ofte det dukker opp.",
       "useRecommended": "Bruk de anbefalte reglene",
@@ -2480,7 +2600,9 @@
       },
       "inUse": "I bruk",
       "configure": "Sett opp",
-      "ownKeyBlurb": "Du eier nøkkelen og databehandleravtalen."
+      "ownKeyBlurb": "Du eier nøkkelen og databehandleravtalen.",
+      "keyStored": "nøkkel lagret",
+      "keyMissing": "ingen nøkkel ennå"
     },
     "apiKey": {
       "title": "API-nøkkel",
@@ -2698,7 +2820,8 @@
         "forbidden": "Bare en eier eller administrator i organisasjonen lenken ble laget for, kan koble til Slack, og den som starter installasjonen må også fullføre den.",
         "expired": "Installasjonslenken til Slack er utløpt. Koble til Slack på nytt for å få en ny.",
         "error": "Kunne ikke koble til Slack. Koble til Slack på nytt for å starte en ny installasjon."
-      }
+      },
+      "notConfiguredHint": "Slack-appen er ikke satt opp på denne serveren. Den som drifter Munin må først legge inn Slack-appens klient-ID og hemmeligheter."
     },
     "catalog": {
       "category": {
@@ -2743,6 +2866,9 @@
         "socialPublish": "Publiser innlegg",
         "socialAuthor": "Publiser i eget navn",
         "socialPage": "Publiser som side"
+      },
+      "name": {
+        "customMcp": "Egen MCP-server for selvbetjening"
       }
     },
     "field": {
@@ -2904,7 +3030,8 @@
       "nameHelp": "La stå tomt for å utelate et navn. AI-en snakker fortsatt i din merkevarestemme; den introduserer seg bare ikke ved navn.",
       "errors": {
         "save": "Kunne ikke lagre AI-navnet."
-      }
+      },
+      "nameUnset": "Ikke satt — AI-en introduserer seg ikke ved navn"
     }
   },
   "acceptInvite": {

@@ -13,7 +13,7 @@ interface PageShellProps {
 
 export function PageShell({ eyebrow, title, lede, actions, children, className }: PageShellProps) {
   return (
-    <div className={cn('space-y-10', className)}>
+    <div className={cn('space-y-9', className)}>
       <Hero eyebrow={eyebrow} title={title} lede={lede} actions={actions} />
       <div className="space-y-10">{children}</div>
     </div>
@@ -21,4 +21,4 @@ export function PageShell({ eyebrow, title, lede, actions, children, className }
 }
 
 export const nativeFieldClass =
-  'h-9 w-full min-w-0 rounded-input border-[1px] border-rule-soft bg-paper px-3 py-1.5 text-sm text-ink transition-colors duration-fast ease-munin outline-none focus-visible:border-cobalt focus-visible:ring-1 focus-visible:ring-cobalt disabled:opacity-50 dark:bg-card dark:text-foreground dark:border-rule-on-dark';
+  'h-10 w-full min-w-0 rounded-input border-[1px] border-rule-field bg-paper px-4 py-2 text-sm text-ink transition-[border-color,box-shadow] duration-fast ease-munin outline-none focus-visible:border-cobalt focus-visible:ring-[3px] focus-visible:ring-cobalt/25 disabled:opacity-50 dark:bg-card dark:text-foreground';

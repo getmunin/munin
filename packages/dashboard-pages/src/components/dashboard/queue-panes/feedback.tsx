@@ -57,17 +57,17 @@ export function FeedbackQueuePane({
 
       <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 md:px-7">
         <section className="space-y-2">
-          <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+          <p className="text-[13px] font-medium text-ink-label">
             {t('proposal')}
           </p>
-          <div className="border-[1px] border-ink bg-paper px-4 py-3 text-sm leading-relaxed dark:bg-card dark:border-rule-on-dark dark:text-foreground">
+          <div className="px-4 py-3 text-sm leading-relaxed dark:text-foreground rounded-card bg-card">
             <p className="whitespace-pre-wrap">{f.body}</p>
-            <p className="mt-3 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <p className="mt-3 text-[13px] font-medium text-ink-label">
               {t(attributionKey, { orgName: '—', userName: '—' })}
             </p>
-            <p className="mt-2 text-ink-mute text-xs">{t('feedbackApproveConfirm')}</p>
+            <p className="mt-2 text-ink-mute text-[13px]">{t('feedbackApproveConfirm')}</p>
             {f.forwardError && (
-              <p className="mt-2 text-xs text-destructive">{f.forwardError}</p>
+              <p className="mt-2 text-[13px] text-destructive">{f.forwardError}</p>
             )}
           </div>
         </section>

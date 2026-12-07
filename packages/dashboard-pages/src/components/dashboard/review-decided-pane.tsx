@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { cn } from '@getmunin/ui';
 import { Link } from '../../i18n-navigation';
 import { useRelative } from '../../lib/use-relative';
@@ -17,10 +17,11 @@ import {
 
 function DecisionRecord({ item }: { item: ReviewDecidedItem }) {
   const t = useTranslations('dashboard.console.review');
+  const format = useFormatter();
   const reason = splitDecisionReason(item.reason);
   const bad = item.outcome === 'failed';
   const label = bad ? 'text-alert-bad-ink' : 'text-ink-label dark:text-foreground/70';
-  const stamp = new Date(item.at).toLocaleString(undefined, {
+  const stamp = format.dateTime(new Date(item.at), {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
@@ -28,27 +29,25 @@ function DecisionRecord({ item }: { item: ReviewDecidedItem }) {
   return (
     <div
       className={cn(
-        'border-t-[3px] px-5 py-5 md:px-6 md:py-6',
-        bad
-          ? 'border-alert-bad-border bg-alert-bad'
-          : 'border-cobalt bg-cobalt/[0.055] dark:bg-cobalt/10',
+        'rounded-card px-5 py-5 md:px-6 md:py-6',
+        bad ? 'bg-alert-bad' : 'bg-paper-deep dark:bg-card',
       )}
     >
       <p className="max-w-[56ch] text-[16px] leading-[1.55] text-ink dark:text-foreground">
         {t(`decidedSummary.${item.kind}.${item.outcome}`)}
       </p>
       {reason ? (
-        <div className="mt-4 flex flex-col items-start gap-2 bg-ink/[0.05] px-4 py-3.5 dark:bg-ink/50">
+        <div className="mt-4 flex flex-col items-start gap-2 rounded-input bg-ink/[0.05] px-4 py-3.5 dark:bg-ink/50">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span
-              className={cn('font-mono text-[10px] font-medium uppercase tracking-eyebrow', label)}
+              className={cn('text-[13px] font-medium', label)}
             >
               {t('decisionReason')}
             </span>
             {reason.code ? (
               <code
                 className={cn(
-                  'border px-2 py-1 font-mono text-[11.5px] leading-none',
+                  'rounded-input border px-2 py-1 font-mono text-[13px] leading-none',
                   bad
                     ? 'border-alert-bad-border/60 text-alert-bad-ink'
                     : 'border-ink/20 text-ink-soft dark:border-rule-on-dark dark:text-foreground/80',
@@ -61,15 +60,15 @@ function DecisionRecord({ item }: { item: ReviewDecidedItem }) {
           <p
             className={
               reason.code
-                ? 'whitespace-pre-wrap break-words font-mono text-[12.5px] leading-[1.6] text-ink-soft dark:text-foreground/80'
-                : 'max-w-[62ch] whitespace-pre-wrap break-words text-[14px] leading-[1.6] text-ink-soft dark:text-foreground/80'
+                ? 'whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.6] text-ink-soft dark:text-foreground/80'
+                : 'max-w-[62ch] whitespace-pre-wrap break-words text-[14.5px] leading-[1.6] text-ink-soft dark:text-foreground/80'
             }
           >
             {reason.message}
           </p>
         </div>
       ) : null}
-      <div className="mt-4 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+      <div className="mt-4 text-[13px] font-medium text-ink-mute">
         {stamp}
       </div>
     </div>
@@ -87,7 +86,7 @@ export function ReviewDecidedPane({
   const age = useRelative();
 
   if (!item) {
-    return <section className="hidden min-h-0 flex-col bg-paper-deep md:flex dark:bg-secondary" />;
+    return <section className="hidden min-h-0 flex-col bg-paper md:flex dark:bg-background" />;
   }
 
   const decidedBy =
@@ -103,15 +102,15 @@ export function ReviewDecidedPane({
         <div className="flex flex-col gap-2.5">
           <div
             className={cn(
-              'font-mono text-[10px] font-medium uppercase tracking-eyebrow',
+              'text-[13px] font-medium',
               item.outcome === 'failed'
                 ? 'text-alert-bad-ink'
-                : 'text-cobalt dark:text-cobalt-soft',
+                : 'text-ink-label dark:text-foreground/80',
             )}
           >
             {decidedOutcomeLabel(item, t)}
           </div>
-          <h2 className="max-w-[42ch] font-serif text-[26px] font-normal leading-[1.2] text-ink md:text-[30px] dark:text-foreground">
+          <h2 className="max-w-[42ch] text-[24px] leading-[1.14] text-ink md:text-[28px] dark:text-foreground font-semibold tracking-title">
             {mergePair ? (
               <>
                 {mergePair[0]}
@@ -125,7 +124,7 @@ export function ReviewDecidedPane({
               decidedTitle(item, t)
             )}
           </h2>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-ink-mute">
             <span>{decidedBy}</span>
             <span aria-hidden>·</span>
             <span>{age(item.at)}</span>
@@ -134,7 +133,7 @@ export function ReviewDecidedPane({
                 <span aria-hidden>·</span>
                 <Link
                   href={`/dashboard/conversations/${conversationId}`}
-                  className="underline underline-offset-[3px] text-ink-soft transition-colors duration-fast hover:text-ink dark:text-foreground/70 dark:hover:text-foreground"
+                  className="text-cobalt underline-offset-[3px] hover:underline dark:text-cobalt-soft"
                 >
                   {t('sourceConversation')}
                 </Link>

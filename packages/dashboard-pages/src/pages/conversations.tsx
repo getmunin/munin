@@ -24,13 +24,26 @@ import { api } from '../api';
 import { ConversationRow } from '../components/dashboard/conversation-row';
 import { ConversationPane } from '../components/dashboard/conversation-pane';
 import { ConsoleSectionLabel } from '../components/console-section-label';
+import {
+  ConsoleSplitHandle,
+  useConsoleSplit,
+  ConsoleListHeader,
+  ConsolePillTabs,
+} from '../components/console-split';
 import { ConsoleListEmpty } from '../components/console-empty';
 import { ConsoleRowsSkeleton, ConsoleSplitSkeleton } from '../components/console-skeleton';
 import { ConversationsFirstRun, useFirstRunGate } from '../components/first-run';
 import { useProvideMobileBack } from '../shells/mobile-back';
 
-const FADE_FLOOR = 0.55;
-const SPLIT_GRID = 'md:grid-cols-[minmax(0,1.05fr)_minmax(0,1.4fr)]';
+const SPLIT_BREAKPOINT = '(min-width: 768px)';
+
+type QueueTab = 'needsYou' | 'inProgress' | 'finished';
+const QUEUE_TABS: readonly QueueTab[] = ['needsYou', 'inProgress', 'finished'];
+const TAB_EMPTY = {
+  needsYou: 'tabEmptyNeedsYou',
+  inProgress: 'tabEmptyInProgress',
+  finished: 'tabEmptyFinished',
+} as const satisfies Record<QueueTab, string>;
 
 export function ConversationsPage({ selectedId = null }: { selectedId?: string | null }) {
   const t = useTranslations('dashboard.console.queue');
@@ -46,7 +59,9 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [topics, setTopics] = useState<TopicOption[]>([]);
   const [search, setSearch] = useState('');
+  const [chosenTab, setChosenTab] = useState<QueueTab | null>(null);
   const queue = useConversationQueue(routeSelectedId, filters, search);
+  const split = useConsoleSplit();
   const gate = useFirstRunGate();
   const setup = gate.setup;
   const buildLoadFailedProps = useInboxLoadFailedProps();
@@ -66,27 +81,23 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
     };
   }, [filtersOpen, topics.length]);
 
-  const onListScroll = (e: React.UIEvent<HTMLElement>) => {
-    const el = e.currentTarget;
-    const max = el.scrollHeight - el.clientHeight;
-    const p = max > 0 ? Math.min(1, el.scrollTop / max) : 1;
-    el.style.setProperty('--qfade', String(FADE_FLOOR + (1 - FADE_FLOOR) * p));
-  };
-
   const sections = useMemo(() => {
     const parts = partitionQueue(queue.open, queue.finished, viewerUserId);
     return { ...parts, results: queue.results };
   }, [queue.open, queue.finished, queue.results, viewerUserId]);
 
   const shallowGo = useCallback(
-    (path: string) => {
+    (path: string, replace = false) => {
       const { pathname: full } = window.location;
       const cut = full.indexOf(toHref('/dashboard/conversations'));
       if (cut < 0) {
-        router.push(path);
+        if (replace) router.replace(path);
+        else router.push(path);
         return;
       }
-      window.history.pushState(null, '', full.slice(0, cut) + toHref(path));
+      const next = full.slice(0, cut) + toHref(path);
+      if (replace) window.history.replaceState(null, '', next);
+      else window.history.pushState(null, '', next);
     },
     [router, toHref],
   );
@@ -116,6 +127,47 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
   }, [routeSelectedId, selectedItem, goToQueue, t]);
   useProvideMobileBack(backAction);
 
+  const loaded = queue.hasLoadedOnce;
+  const searching = search.trim().length > 0;
+  const resultsMode = searching || queue.filtersActive;
+  const counts = resultsMode ? null : queue.counts;
+  const needsYouCount = counts ? counts.needsYou : sections.needsYou.length;
+  const inProgressCount = counts ? counts.inProgress : sections.inProgress.length;
+  const finishedCount = sections.finished.length;
+  const nothingToShow =
+    loaded &&
+    needsYouCount === 0 &&
+    inProgressCount === 0 &&
+    finishedCount === 0 &&
+    sections.results.length === 0;
+
+  const tabItems: Record<QueueTab, QueueItemDto[]> = {
+    needsYou: sections.needsYou,
+    inProgress: sections.inProgress,
+    finished: sections.finished,
+  };
+  const owningTab = routeSelectedId
+    ? QUEUE_TABS.find((key) => tabItems[key].some((item) => item.id === routeSelectedId))
+    : undefined;
+  const autoTab: QueueTab =
+    needsYouCount > 0
+      ? 'needsYou'
+      : inProgressCount > 0
+        ? 'inProgress'
+        : finishedCount > 0
+          ? 'finished'
+          : 'needsYou';
+  const tab = chosenTab ?? owningTab ?? autoTab;
+  const tabRows = tabItems[tab];
+
+  const firstInTab = tabRows[0]?.id ?? null;
+
+  useEffect(() => {
+    if (routeSelectedId || resultsMode || !loaded || !firstInTab) return;
+    if (!window.matchMedia(SPLIT_BREAKPOINT).matches) return;
+    shallowGo(`/dashboard/conversations/${firstInTab}`, true);
+  }, [routeSelectedId, resultsMode, loaded, firstInTab, shallowGo]);
+
   if (queue.loadError && !queue.hasLoadedOnce) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center px-4 py-12 md:px-10">
@@ -126,62 +178,45 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
     );
   }
 
-  if (gate.view === 'loading') return <ConsoleSplitSkeleton grid={SPLIT_GRID} />;
+  if (gate.view === 'loading') return <ConsoleSplitSkeleton grid={split.gridClassName} style={split.style} search />;
   if (gate.view === 'firstRun') return <ConversationsFirstRun setup={gate.setup} />;
 
   const select = (id: string) => shallowGo(`/dashboard/conversations/${id}`);
 
-  const renderRows = (items: QueueItemDto[], faded?: boolean) =>
+  const renderRows = (items: QueueItemDto[]) =>
     items.map((item) => (
       <ConversationRow
         key={item.id}
         item={item}
-        faded={faded && item.claim?.holderId !== viewerUserId}
         active={item.id === activeId}
         viewerUserId={viewerUserId}
         onSelect={() => select(item.id)}
       />
     ));
 
-  const loaded = queue.hasLoadedOnce;
-  const searching = search.trim().length > 0;
-  const counts = searching || queue.filtersActive ? null : queue.counts;
-  const needsYouCount = counts ? counts.needsYou : sections.needsYou.length;
-  const inProgressCount = counts ? counts.inProgress : sections.inProgress.length;
-  const dimInProgress = needsYouCount > 0;
-  const nothingToShow =
-    loaded &&
-    needsYouCount === 0 &&
-    inProgressCount === 0 &&
-    sections.finished.length === 0 &&
-    sections.results.length === 0;
+  const changeTab = (next: QueueTab) => {
+    setChosenTab(next);
+    const first = tabItems[next][0];
+    if (first && window.matchMedia(SPLIT_BREAKPOINT).matches) select(first.id);
+    else goToQueue();
+  };
 
   return (
-    <div className={cn('grid h-full min-h-0 grid-cols-1', SPLIT_GRID)}>
+    <div className={cn('grid h-full min-h-0 grid-cols-1', split.gridClassName)} style={split.style}>
       <section
-        onScroll={onListScroll}
         className={cn(
-          'flex min-h-0 flex-col border-r border-ink max-md:overflow-y-auto dark:border-rule-on-dark',
+          'relative flex min-h-0 flex-col border-r border-rule-soft max-md:overflow-y-auto dark:border-rule-on-dark',
           routeSelectedId ? 'max-md:hidden' : '',
         )}
       >
-        <header className="shrink-0 border-b border-rule-soft px-5 pb-3.5 pt-6 md:min-h-[146px] dark:border-rule-on-dark">
-          <div className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-cobalt dark:text-cobalt-soft">
-            {t('eyebrow')}
-          </div>
-          <h1 className="mb-2.5 mt-1 truncate font-serif text-[28px] font-normal leading-[1.05] tracking-tight text-ink md:text-3xl dark:text-foreground">
-            {t.rich('title', {
-              em: (chunks) => (
-                <em className="italic text-cobalt dark:text-cobalt-soft">{chunks}</em>
-              ),
-            })}
-          </h1>
+        <ConsoleListHeader title={t('eyebrow')}>
           <div className="flex items-stretch gap-2">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('searchPlaceholder')}
-              className="min-w-0 flex-1 rounded-input border border-rule-soft bg-paper px-2.5 py-2 text-base outline-none focus-visible:border-cobalt md:py-1.5 md:text-[12.5px] dark:border-rule-on-dark dark:bg-card"
+              aria-label={t('searchLabel')}
+              className="h-9 min-w-0 flex-1 rounded-full border border-rule-field bg-paper px-4 text-base outline-none placeholder:text-ink-mute focus-visible:border-cobalt focus-visible:ring-[3px] focus-visible:ring-cobalt/25 md:text-[14.5px] dark:border-rule-on-dark dark:bg-secondary"
             />
             <ConversationFiltersTrigger
               filters={filters}
@@ -195,11 +230,25 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
             onChange={setFilters}
             onClear={() => setFilters(DEFAULT_QUEUE_FILTERS)}
           />
-        </header>
+        </ConsoleListHeader>
+        {resultsMode ? (
+          <div className="shrink-0 border-b border-rule-soft dark:border-rule-on-dark" />
+        ) : (
+          <ConsolePillTabs
+            label={t('tabsLabel')}
+            value={tab}
+            onChange={changeTab}
+            tabs={[
+              { value: 'needsYou', label: t('tabNeedsYou'), count: needsYouCount },
+              { value: 'inProgress', label: t('tabInProgress'), count: inProgressCount },
+              { value: 'finished', label: t('tabFinished'), count: finishedCount },
+            ]}
+          />
+        )}
         {filtersOpen ? (
           <ConversationFiltersPanel filters={filters} topics={topics} onChange={setFilters} />
         ) : null}
-        <ul onScroll={onListScroll} className="pb-6 md:min-h-0 md:flex-1 md:overflow-y-auto">
+        <ul className="pb-6 md:min-h-0 md:flex-1 md:overflow-y-auto">
           {!loaded ? <ConsoleRowsSkeleton /> : null}
           {nothingToShow ? (
             <ConsoleListEmpty
@@ -219,7 +268,7 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
               }
             />
           ) : null}
-          {sections.results.length > 0 ? (
+          {resultsMode && sections.results.length > 0 ? (
             <>
               <ConsoleSectionLabel>
                 {t('filters.results', { count: sections.results.length })}
@@ -227,19 +276,22 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
               {renderRows(sections.results)}
             </>
           ) : null}
-          {needsYouCount > 0 ? (
-            <>
-              <ConsoleSectionLabel>{t('sectionNeedsYou', { count: needsYouCount })}</ConsoleSectionLabel>
-              {renderRows(sections.needsYou)}
-            </>
+          {!resultsMode && loaded && !nothingToShow ? (
+            tabRows.length > 0 ? (
+              renderRows(tabRows)
+            ) : (
+              <ConsoleListEmpty
+                tone={tab === 'needsYou' ? 'welcome' : 'quiet'}
+                title={
+                  tab === 'needsYou'
+                    ? t.rich('title', { em: (chunks) => <em className="not-italic">{chunks}</em> })
+                    : undefined
+                }
+                body={t(TAB_EMPTY[tab])}
+              />
+            )
           ) : null}
-          {inProgressCount > 0 ? (
-            <>
-              <ConsoleSectionLabel>{t('sectionInProgress', { count: inProgressCount })}</ConsoleSectionLabel>
-              {renderRows(sections.inProgress, dimInProgress)}
-            </>
-          ) : null}
-          {queue.hasMore ? (
+          {queue.hasMore && (resultsMode || tab !== 'finished') ? (
             <li className="flex justify-center border-b border-rule-soft px-5 py-3 dark:border-rule-on-dark">
               <Button
                 variant="outline"
@@ -251,13 +303,8 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
               </Button>
             </li>
           ) : null}
-          {sections.finished.length > 0 ? (
-            <>
-              <ConsoleSectionLabel>{t('sectionFinished', { count: sections.finished.length })}</ConsoleSectionLabel>
-              {renderRows(sections.finished, true)}
-            </>
-          ) : null}
         </ul>
+        <ConsoleSplitHandle split={split} />
       </section>
 
       <div

@@ -34,7 +34,7 @@ export function SendTestMessage({ onSent }: { onSent: () => void | Promise<void>
       >
         {pending ? t('sendingTest') : t('sendTest')}
       </Button>
-      <span className="max-w-[46ch] text-[13.5px] leading-relaxed text-ink-mute">
+      <span className="max-w-[46ch] text-[13px] leading-relaxed text-ink-mute">
         {t('sendTestHint')}
       </span>
     </div>

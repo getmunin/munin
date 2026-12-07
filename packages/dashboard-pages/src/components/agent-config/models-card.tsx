@@ -93,15 +93,15 @@ export function ModelsCard({
 
   const body = <div className="space-y-4">
         {!credentialed ? (
-          <p className="text-sm text-muted-foreground">{t('models.needKey')}</p>
+          <p className="text-[14.5px] text-ink-mute">{t('models.needKey')}</p>
         ) : models?.supported ? (
           <>
             <div className="space-y-1.5">
               <SettingsLabel htmlFor="fastModel">{t('models.fast')}</SettingsLabel>
-              <p className="text-xs text-muted-foreground">{t('models.fastHint')}</p>
+              <p className="text-[13px] leading-[1.45] text-ink-mute">{t('models.fastHint')}</p>
               <NativeSelect
                 id="fastModel"
-                wrapperClassName={SETTINGS_MEASURE_FIELD}
+                wrapperClassName={headless ? undefined : SETTINGS_MEASURE_FIELD}
                 value={effectiveFast}
                 onChange={(e) => setFastModel(e.target.value)}
               >
@@ -114,10 +114,10 @@ export function ModelsCard({
             </div>
             <div className="space-y-1.5">
               <SettingsLabel htmlFor="smartModel">{t('models.smart')}</SettingsLabel>
-              <p className="text-xs text-muted-foreground">{t('models.smartUseHint')}</p>
+              <p className="text-[13px] leading-[1.45] text-ink-mute">{t('models.smartUseHint')}</p>
               <NativeSelect
                 id="smartModel"
-                wrapperClassName={SETTINGS_MEASURE_FIELD}
+                wrapperClassName={headless ? undefined : SETTINGS_MEASURE_FIELD}
                 value={effectiveSmart}
                 onChange={(e) => setSmartModel(e.target.value)}
               >
@@ -132,13 +132,13 @@ export function ModelsCard({
           </>
         ) : models && !models.supported ? (
           <>
-            <p className="text-sm text-muted-foreground">{t('models.unsupported')}</p>
+            <p className="text-[14.5px] text-ink-mute">{t('models.unsupported')}</p>
             <div className="space-y-1.5">
               <SettingsLabel htmlFor="fastModelText">{t('models.fast')}</SettingsLabel>
-              <p className="text-xs text-muted-foreground">{t('models.fastHint')}</p>
+              <p className="text-[13px] leading-[1.45] text-ink-mute">{t('models.fastHint')}</p>
               <Input
                 id="fastModelText"
-                className={SETTINGS_MEASURE_FIELD}
+                className={headless ? undefined : SETTINGS_MEASURE_FIELD}
                 value={fastModel}
                 onChange={(e) => setFastModel(e.target.value)}
                 placeholder="provider/model-name"
@@ -146,10 +146,10 @@ export function ModelsCard({
             </div>
             <div className="space-y-1.5">
               <SettingsLabel htmlFor="smartModelText">{t('models.smart')}</SettingsLabel>
-              <p className="text-xs text-muted-foreground">{t('models.smartUseHint')}</p>
+              <p className="text-[13px] leading-[1.45] text-ink-mute">{t('models.smartUseHint')}</p>
               <Input
                 id="smartModelText"
-                className={SETTINGS_MEASURE_FIELD}
+                className={headless ? undefined : SETTINGS_MEASURE_FIELD}
                 value={smartModel}
                 onChange={(e) => setSmartModel(e.target.value)}
                 placeholder={t('models.smartSameAsFast')}
@@ -157,9 +157,9 @@ export function ModelsCard({
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">{tCommon('loading')}</p>
+          <p className="text-[14.5px] text-ink-mute">{tCommon('loading')}</p>
         )}
-        <div className="flex items-center gap-3">
+        <div className={headless ? 'flex items-center justify-end gap-3' : 'flex items-center gap-3'}>
           <SaveButton
             dirty={canSave || saving}
             saving={saving}
@@ -168,9 +168,13 @@ export function ModelsCard({
             savingLabel={label + '…'}
           />
           {extraActions}
-          {message && <span className="text-sm text-muted-foreground">{message}</span>}
+          {message && <span className="text-[13px] text-ink-mute">{message}</span>}
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <p className="text-[14.5px] text-destructive" role="alert">
+            {error}
+          </p>
+        )}
       </div>;
 
   if (headless) return body;

@@ -44,7 +44,7 @@ export function MoreActionsSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="md:hidden">
-        <SheetTitle className="px-5 pb-2 pt-5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+        <SheetTitle className="px-5 pb-2 pt-5 text-[13px] font-medium text-ink-label">
           {tCommon('moreActions')}
         </SheetTitle>
         <div className="flex flex-col pb-2">
@@ -57,7 +57,7 @@ export function MoreActionsSheet({
                 onOpenChange(false);
                 action.run();
               }}
-              className="border-t-[1px] border-rule-soft px-5 py-4 text-left text-[15px] text-ink disabled:opacity-50 dark:border-rule-on-dark dark:text-foreground"
+              className="border-t-[1px] border-rule-soft px-5 py-4 text-left text-[14.5px] text-ink disabled:opacity-50 dark:border-rule-on-dark dark:text-foreground"
             >
               {action.label}
             </button>

@@ -53,4 +53,9 @@ describe('readOutreachEvidence', () => {
       { label: 'Verified', value: 'true' },
     ]);
   });
+
+  it('leaves out the references a journey stamps on its sends', () => {
+    expect(readOutreachEvidence({ nodeId: 'ask', version: 1, journeyId: 'jrn_1' })).toBeNull();
+    expect(readOutreachEvidence({ journeyId: 'jrn_1', reasoning: 'Asked two hours after the ticket closed.' })?.chips).toEqual([]);
+  });
 });

@@ -6,7 +6,6 @@ import { ArrowLeft } from 'lucide-react';
 import {
   Button,
   Pill,
-  SectionHead,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -17,17 +16,21 @@ import {
   TabsTrigger,
   cn,
 } from '@getmunin/ui';
+import { JourneySpecSchema, journeyNodeEdges } from '@getmunin/types';
 import { api } from '../api';
 import { ConsoleHero } from '../components/console-hero';
-import { Link } from '../i18n-navigation';
+import { Link, useRouter } from '../i18n-navigation';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
 import { Skeleton } from '../components/skeleton';
 import { EmptyCallout } from '../components/empty-callout';
+import { StatTile, StatTileGrid } from '../components/stat-tile';
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
-import { JourneyGraph } from '../components/journeys/journey-graph';
+import { graphCounts, orderReportSteps } from '../lib/journey-step-order';
+import { JourneyGraph, useJourneyLabels } from '../components/journeys/journey-graph';
+import { capitalize, humanize } from '../components/journeys/journey-labels';
 import { PublishDialog } from '../components/journeys/publish-dialog';
 import { TemplateChangesDialog } from '../components/journeys/template-changes-dialog';
 import { DraftEditor } from '../components/journeys/draft-editor';
@@ -48,6 +51,7 @@ import type {
   TemplateChangesDto,
   TraceDto,
 } from '../components/journeys/journey-types';
+import { useDocumentTitleDetail } from '../components/document-title';
 
 export function JourneysPage({
   selectedId,
@@ -67,6 +71,7 @@ export function JourneysPage({
 
 function JourneyList() {
   const t = useTranslations('dashboard.journeys');
+  const router = useRouter();
   const format = useFormatter();
   const now = useNow();
   const [items, setItems] = useState<JourneyDto[] | null>(null);
@@ -92,40 +97,47 @@ function JourneyList() {
     <div className="flex min-h-full flex-col">
       <ConsoleHero eyebrow={t('eyebrow')} title={t.rich('title', { em: (c) => <em>{c}</em> })} lede={t('subtitle')} />
       <section className="flex-1 space-y-4 px-5 pb-10 pt-1 md:px-8">
-        <SectionHead title={t('listTitle')} divider={false} />
         {items !== null && items.length === 0 ? (
           <EmptyCallout title={t('emptyTitle')} body={t('emptyBody')} />
         ) : (
-          <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
+          <div className="-mx-5 overflow-x-auto px-2 md:-mx-3 md:px-0">
             <table className="w-full">
               <thead>
                 <tr className="border-b-[1px] border-rule-soft text-left dark:border-rule-on-dark">
-                  <Th>{t('table.name')}</Th>
+                  <Th className="pl-3">{t('table.name')}</Th>
                   <Th>{t('table.status')}</Th>
                   <Th className="hidden md:table-cell">{t('table.versions')}</Th>
-                  <Th>{t('table.updated')}</Th>
+                  <Th className="pr-3">{t('table.updated')}</Th>
                 </tr>
               </thead>
               <tbody aria-busy={items === null}>
                 {items === null && <JourneyRowsSkeleton />}
                 {items?.map((j) => (
-                  <tr key={j.id} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                    <td className="py-4 pr-4">
+                  <tr
+                    key={j.id}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('a')) return;
+                      if (window.getSelection()?.toString()) return;
+                      router.push(`/dashboard/journeys/${j.id}`);
+                    }}
+                    className="group/row cursor-pointer border-b-[1px] border-rule-soft transition-colors duration-fast ease-munin hover:bg-paper-deep dark:border-rule-on-dark dark:hover:bg-secondary"
+                  >
+                    <td className="py-4 pl-3 pr-4">
                       <Link
                         href={`/dashboard/journeys/${j.id}`}
-                        className="text-sm font-medium text-ink hover:text-cobalt dark:text-foreground"
+                        className="text-base font-medium text-ink decoration-ink-mute/60 underline-offset-4 group-hover/row:underline dark:text-foreground"
                       >
                         {j.name}
                       </Link>
-                      {j.description && <div className="mt-0.5 text-xs text-ink-mute">{j.description}</div>}
+                      {j.description && <div className="mt-0.5 text-[14.5px] leading-[1.5] text-ink-mute">{j.description}</div>}
                     </td>
                     <td className="py-4 pr-4">
                       <StatusPill status={j.status} />
                     </td>
-                    <td className="hidden py-4 pr-4 font-mono text-xs text-ink-mute md:table-cell">
-                      {versionLabel(t, j.liveVersion, j.draftVersion)}
+                    <td className="hidden whitespace-nowrap py-4 pr-4 text-[13px] tabular-nums text-ink-mute md:table-cell">
+                      {j.liveVersion ? heroVersionLabel(t, j.liveVersion, j.draftVersion) : j.draftVersion ? `v${j.draftVersion}` : '—'}
                     </td>
-                    <td className="py-4 pr-4 font-mono text-xs text-ink-mute">
+                    <td className="whitespace-nowrap py-4 pr-3 text-[13px] text-ink-mute">
                       {format.relativeTime(new Date(j.updatedAt), now)}
                     </td>
                   </tr>
@@ -151,6 +163,7 @@ function JourneyDetail({
   const t = useTranslations('dashboard.journeys');
   const translate = useTranslateError();
   const [journey, setJourney] = useState<JourneyDetailDto | null>(null);
+  useDocumentTitleDetail(journey?.name);
   const [versions, setVersions] = useState<JourneyVersionSummaryDto[]>([]);
   const [enrollments, setEnrollments] = useState<EnrollmentDto[]>([]);
   const [report, setReport] = useState<JourneyReportDto | null>(null);
@@ -298,7 +311,7 @@ function JourneyDetail({
   if (!journey) return <JourneyDetailSkeleton />;
 
   const shown = graphOf === 'live' ? journey.live : journey.draft;
-  const counts = report ? Object.fromEntries(report.nodes.map((n) => [n.nodeId, n.arrived])) : undefined;
+  const counts = report && journey.live ? graphCounts(journey.live.spec, report.nodes) : undefined;
   const editable = journey.status !== 'archived' ? (journey.draft ?? journey.live) : null;
 
   return (
@@ -311,7 +324,7 @@ function JourneyDetail({
             {journey.description ?? t('detailSubtitle')}
             <span className="mt-3 flex flex-wrap items-center gap-2.5">
               <StatusPill status={journey.status} />
-              <span className="font-mono text-[11px] text-ink-mute">
+              <span className="font-mono text-[13px] text-ink-mute">
                 {heroVersionLabel(t, journey.liveVersion, journey.draftVersion)}
               </span>
             </span>
@@ -319,6 +332,19 @@ function JourneyDetail({
         }
         actions={
           <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            {editable && (
+              <Button
+                size="sm"
+                variant={editing ? 'secondary' : 'outline'}
+                onClick={() => {
+                  if (editing) void load();
+                  else setTab('graph');
+                  setEditing(!editing);
+                }}
+              >
+                {t(editing ? 'doneEditing' : 'editDraft')}
+              </Button>
+            )}
             {journey.status === 'live' && (
               <Button variant="outline" size="sm" pending={busy} onClick={() => void lifecycle('pause')}>
                 {t('pause')}
@@ -349,7 +375,7 @@ function JourneyDetail({
             <p className="text-ink dark:text-foreground">
               {approval.title} · {approval.contactName ?? approval.contactId ?? '—'}
             </p>
-            {approval.instructions && <p className="text-xs text-ink-mute">{approval.instructions}</p>}
+            {approval.instructions && <p className="text-[13px] text-ink-mute">{approval.instructions}</p>}
           </div>
           <Button variant="outline" size="sm" pending={busy} onClick={() => void decide(approval.id, 'reject')}>
             {t('reject')}
@@ -418,20 +444,7 @@ function JourneyDetail({
                       })}
                     </Button>
                   ))}
-                  {editable && <span aria-hidden className="mx-1 h-4 w-px bg-rule-soft dark:bg-rule-on-dark" />}
                 </>
-              )}
-              {editable && (
-                <Button
-                  size="sm"
-                  variant={editing ? 'accent' : 'ghost'}
-                  onClick={() => {
-                    if (editing) void load();
-                    setEditing(!editing);
-                  }}
-                >
-                  {t(editing ? 'doneEditing' : 'editDraft')}
-                </Button>
               )}
           </div>
         </div>
@@ -456,7 +469,7 @@ function JourneyDetail({
             <EmptyCallout title={t('noVersionTitle')} body={t('noVersionBody')} />
           )}
           {shown?.validation && !shown.validation.valid && (
-            <ul className="mt-3 list-disc space-y-0.5 pl-5 text-xs text-destructive">
+            <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[13px] text-destructive">
               {shown.validation.errors.map((e, i) => (
                 <li key={`${e.code}-${i}`}>
                   {e.nodeId && <code>{e.nodeId}</code>} {e.message}
@@ -476,7 +489,7 @@ function JourneyDetail({
           )}
         </TabsPanel>
 
-        <TabsPanel value="report">{report && <ReportView report={report} reviewStats={reviewStats} agentStats={agentStats} />}</TabsPanel>
+        <TabsPanel value="report">{report && <ReportView report={report} reviewStats={reviewStats} agentStats={agentStats} spec={(journey.live ?? journey.draft)?.spec} />}</TabsPanel>
 
         <TabsPanel value="versions">
           <VersionList
@@ -543,15 +556,19 @@ function EnrollmentTable({ enrollments, onOpen }: { enrollments: EnrollmentDto[]
               className="cursor-pointer border-b-[1px] border-rule-soft hover:bg-paper-deep/50 dark:border-rule-on-dark"
               onClick={() => onOpen(e.id)}
             >
-              <td className="py-3 pr-4 font-mono text-xs text-ink dark:text-foreground">
+              <td className="py-3 pr-4 text-base font-medium text-ink dark:text-foreground">
                 {e.contactName ?? e.contactEmail ?? e.companyName ?? e.contactId ?? e.companyId ?? e.endUserId}
                 {e.holdout && <span className="ml-2 text-ink-mute">{t('holdout')}</span>}
               </td>
-              <td className="py-3 pr-4 font-mono text-xs text-ink-mute">{labels.state(e.state)}</td>
-              <td className="py-3 pr-4 font-mono text-xs text-ink-mute">
-                {e.exitReason ? labels.reason(e.exitReason) : (e.currentNode ?? '—')}
+              <td className="py-3 pr-4 text-[14.5px] text-ink-mute">{capitalize(labels.state(e.state))}</td>
+              <td className="py-3 pr-4 text-[14.5px] text-ink-mute">
+                {e.exitReason
+                  ? capitalize(labels.reason(e.exitReason))
+                  : e.currentNode
+                    ? capitalize(humanize(e.currentNode))
+                    : '—'}
               </td>
-              <td className="py-3 pr-4 font-mono text-xs text-ink-mute">
+              <td className="whitespace-nowrap py-3 pr-4 text-[13px] text-ink-mute">
                 {format.relativeTime(new Date(e.enteredAt), now)}
               </td>
             </tr>
@@ -585,21 +602,21 @@ function TraceSheet({ enrollmentId, onClose }: { enrollmentId: string | null; on
           <SheetTitle>{t('title')}</SheetTitle>
         </SheetHeader>
         {!trace ? (
-          <p className="p-4 font-mono text-xs text-ink-mute">{t('loading')}</p>
+          <p className="p-4 text-[14.5px] text-ink-mute">{t('loading')}</p>
         ) : (
           <ol className="space-y-3 p-4">
             {trace.steps.map((s, i) => (
               <li key={`${s.nodeId}-${s.visit}-${i}`} className="border-l-2 border-rule-soft pl-3 dark:border-rule-on-dark">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-xs text-ink dark:text-foreground">
+                  <span className="font-mono text-[14.5px] font-medium text-ink dark:text-foreground">
                     {s.nodeId}
                     <span className="ml-2 text-ink-label">{s.nodeType}</span>
                   </span>
-                  <span className="font-mono text-[10px] text-ink-mute">
+                  <span className="font-mono text-[13px] text-ink-mute">
                     {format.dateTime(new Date(s.startedAt), { dateStyle: 'short', timeStyle: 'short' })}
                   </span>
                 </div>
-                <div className="mt-0.5 text-xs text-ink-mute">
+                <div className="mt-0.5 text-[14.5px] text-ink-mute">
                   {s.status}
                   {s.edgeTaken && ` → ${s.edgeTaken}`}
                   {s.reason && ` · ${s.reason}`}
@@ -609,7 +626,7 @@ function TraceSheet({ enrollmentId, onClose }: { enrollmentId: string | null; on
               </li>
             ))}
             {trace.openWaits.map((w, i) => (
-              <li key={`wait-${i}`} className="border-l-2 border-cobalt pl-3 text-xs text-ink-mute">
+              <li key={`wait-${i}`} className="rounded-input bg-paper-deep px-3 py-2 text-[14.5px] text-ink-mute dark:bg-card">
                 {t('waiting', {
                   kind: w.kind,
                   until:
@@ -621,12 +638,12 @@ function TraceSheet({ enrollmentId, onClose }: { enrollmentId: string | null; on
               </li>
             ))}
             {trace.enrollment.lastError && (
-              <li className="border-l-2 border-destructive pl-3 text-xs text-destructive">
+              <li className="rounded-input bg-alert-bad px-3 py-2 text-[14.5px] text-alert-bad-ink">
                 {t('lastError', { count: trace.enrollment.stepErrors ?? 1, error: trace.enrollment.lastError })}
               </li>
             )}
             {trace.enrollment.exitReason && (
-              <li className="pl-3 font-mono text-xs text-ink dark:text-foreground">
+              <li className="pl-3 text-[14.5px] text-ink dark:text-foreground">
                 {t('ended', { reason: labels.reason(trace.enrollment.exitReason) })}
               </li>
             )}
@@ -641,58 +658,92 @@ function ReportView({
   report,
   reviewStats,
   agentStats,
+  spec,
 }: {
   report: JourneyReportDto;
   reviewStats: NodeReviewStatsDto[];
   agentStats: AgentNodeStatsDto[];
+  spec: unknown;
 }) {
   const labels = useRunLabels();
   const t = useTranslations('dashboard.journeys.report');
-  const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toFixed(1)} %`);
+  const format = useFormatter();
+  const graph = useJourneyLabels();
+  const parsed = JourneySpecSchema.safeParse(spec);
+  const specNodes = new Map(parsed.success ? parsed.data.nodes.map((n) => [n.id, n]) : []);
+  const hasGoal = parsed.success
+    ? Boolean(parsed.data.goal) || parsed.data.nodes.some((n) => n.type === 'goal')
+    : treatedHasConversions(report);
+  const step = (id: string, kind?: string) => {
+    const node = specNodes.get(id);
+    const type = node?.type ?? kind;
+    return {
+      name: node ? graph.stepName(node) : capitalize(humanize(id)),
+      kind: type ? capitalize(graph.labels.type(type)) : undefined,
+    };
+  };
+  const statusName = (status: string) =>
+    t.has(`msgStatus.${status}`) ? t(`msgStatus.${status}` as never) : humanize(status);
+  const pct = (v: number | null) =>
+    v === null
+      ? '—'
+      : format.number(v, { style: 'percent', maximumFractionDigits: 1 });
   const { treated, holdout, lift } = report.goal;
   const waiting = report.nodes.reduce((sum, n) => sum + n.waitingNow, 0);
-  const terminal = (type: string) => (type === 'exit' || type === 'goal' ? 1 : 0);
-  const steps = [...report.nodes].sort((a, b) => terminal(a.nodeType) - terminal(b.nodeType) || b.arrived - a.arrived);
+  const steps = orderReportSteps(spec, report.nodes);
   const maxArrived = Math.max(1, ...steps.map((n) => n.arrived));
   const exits = Object.entries(report.enrollments.exitReasons).sort((a, b) => b[1] - a[1]);
   const maxExit = Math.max(1, ...exits.map(([, n]) => n));
   const integrityIssues = report.integrity.duplicateSends + report.integrity.enrollmentsWithoutTrace;
-  const pathsOf = (edges: Record<string, number>) =>
+  const pathsOf = (edges: Record<string, number>, name: (key: string) => string = graph.edgeName) =>
     Object.entries(edges)
-      .map(([edge, n]) => `${edge} ${n}`)
+      .map(([edge, n]) => `${name(edge)} ${format.number(n)}`)
       .join(' · ');
+
+  const hasHoldout = holdout.entered > 0;
+  const endsHere = (nodeId: string, edge: string) => {
+    const node = specNodes.get(nodeId);
+    if (!node || node.type === 'exit') return false;
+    const known = journeyNodeEdges(node).map((e) => e.label);
+    if (known.includes(edge)) return false;
+    return !(node.type === 'message' && known.includes('next'));
+  };
+  const stepPaths = (nodeId: string, edges: Record<string, number>) =>
+    pathsOf(edges, (edge) => (endsHere(nodeId, edge) ? t('endedHere') : graph.edgeName(edge)));
 
   return (
     <div className="space-y-12">
-      <div className="grid grid-cols-2 border-l-[1px] border-t-[1px] border-rule-soft lg:grid-cols-4 dark:border-rule-on-dark">
-        <ReportTile label={t('people')} value={String(report.enrollments.total)} note={t('waitingNow', { count: waiting })} />
-        <ReportTile
+      <StatTileGrid columns={hasHoldout ? 4 : 3}>
+        <StatTile label={t('people')} value={String(report.enrollments.total)} note={t('waitingNow', { count: waiting })} />
+        <StatTile
           label={t('goal')}
-          value={pct(treated.rate)}
-          note={t('converted', { converted: treated.converted, entered: treated.entered })}
+          value={hasGoal ? pct(treated.rate) : '—'}
+          note={hasGoal ? t('converted', { converted: treated.converted, entered: treated.entered }) : t('noGoal')}
         />
-        <ReportTile
-          label={t('holdout')}
-          value={holdout.entered > 0 ? pct(holdout.rate) : '—'}
-          note={
-            holdout.entered > 0
-              ? t('converted', { converted: holdout.converted, entered: holdout.entered })
-              : t('noHoldout')
-          }
-        />
-        <ReportTile
-          label={t('lift')}
-          value={lift === null ? '—' : `${lift > 0 ? '+' : ''}${(lift * 100).toFixed(1)} %`}
-          note={lift === null ? t('liftNeedsHoldout') : t('liftNote')}
-          accent={lift !== null && lift > 0}
-        />
-      </div>
+        {hasHoldout ? (
+          <>
+            <StatTile
+              label={t('holdout')}
+              value={pct(holdout.rate)}
+              note={t('converted', { converted: holdout.converted, entered: holdout.entered })}
+            />
+            <StatTile
+              label={t('lift')}
+              value={lift === null ? '—' : `${lift > 0 ? '+' : lift < 0 ? '−' : ''}${pct(Math.abs(lift))}`}
+              valueTone={lift === null || lift === 0 ? 'neutral' : lift > 0 ? 'good' : 'bad'}
+              note={lift === null ? t('liftNeedsHoldout') : t('liftNote')}
+            />
+          </>
+        ) : (
+          <StatTile label={t('lift')} value="—" note={t('noHoldoutLift')} />
+        )}
+      </StatTileGrid>
 
       <section>
         <ReportHead title={t('nodes')} />
         <ReportTable>
           <thead>
-            <tr className="border-b-[1px] border-ink text-left dark:border-rule-on-dark">
+            <tr className="border-b-[1px] border-rule-soft text-left dark:border-rule-on-dark">
               <Th className="w-[34%]">{t('node')}</Th>
               <Th className="w-[26%]">{t('arrived')}</Th>
               <Th className="w-24 text-right">{t('waiting')}</Th>
@@ -701,17 +752,17 @@ function ReportView({
           </thead>
           <tbody>
             {steps.map((n) => {
-              const paths = [pathsOf(n.edges), report.messages[n.nodeId] ? pathsOf(report.messages[n.nodeId]!) : '']
+              const paths = [stepPaths(n.nodeId, n.edges), report.messages[n.nodeId] ? pathsOf(report.messages[n.nodeId]!, statusName) : '']
                 .filter(Boolean)
                 .join(' · ');
               return (
                 <tr key={n.nodeId} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                  <StepCell id={n.nodeId} kind={n.nodeType} />
+                  <StepCell {...step(n.nodeId, n.nodeType)} />
                   <td className="py-3.5 pr-4">
                     <CountBar value={n.arrived} max={maxArrived} />
                   </td>
                   <NumCell value={n.waitingNow} />
-                  <td className="py-3.5 pl-6 pr-4 font-mono text-xs text-ink-mute">{paths || '—'}</td>
+                  <td className="py-3.5 pl-6 pr-4 text-[13px] text-ink-mute">{paths || '—'}</td>
                 </tr>
               );
             })}
@@ -724,7 +775,7 @@ function ReportView({
           <ReportHead title={t('agents')} range={t('range')} />
           <ReportTable>
             <thead>
-              <tr className="border-b-[1px] border-ink text-left dark:border-rule-on-dark">
+              <tr className="border-b-[1px] border-rule-soft text-left dark:border-rule-on-dark">
                 <Th className="w-[34%]">{t('node')}</Th>
                 <Th className="w-24 text-right">{t('agentRuns')}</Th>
                 <Th className="w-28 text-right">{t('fallbackRate')}</Th>
@@ -735,11 +786,11 @@ function ReportView({
             <tbody>
               {agentStats.map((s) => (
                 <tr key={s.nodeId} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                  <StepCell id={s.nodeId} kind={s.kind} />
+                  <StepCell {...step(s.nodeId)} />
                   <NumCell value={s.runs} />
                   <NumCell value={pct(s.fallbackRate)} />
                   <NumCell value={s.avgTokens ?? '—'} />
-                  <td className="py-3.5 pl-6 pr-4 font-mono text-xs text-ink-mute">
+                  <td className="py-3.5 pl-6 pr-4 text-[13px] text-ink-mute">
                     {s.review
                       ? t('draftOutcome', { edited: pct(s.review.editRate), rejected: pct(s.review.rejectionRate) })
                       : pathsOf(s.edges) || '—'}
@@ -756,7 +807,7 @@ function ReportView({
           <ReportHead title={t('reviews')} range={t('range')} />
           <ReportTable>
             <thead>
-              <tr className="border-b-[1px] border-ink text-left dark:border-rule-on-dark">
+              <tr className="border-b-[1px] border-rule-soft text-left dark:border-rule-on-dark">
                 <Th className="w-[34%]">{t('node')}</Th>
                 <Th className="w-32 text-right">{t('unedited')}</Th>
                 <Th className="w-24 text-right">{t('edited')}</Th>
@@ -768,7 +819,7 @@ function ReportView({
             <tbody>
               {reviewStats.map((s) => (
                 <tr key={s.nodeId} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                  <StepCell id={s.nodeId} />
+                  <StepCell {...step(s.nodeId)} />
                   <NumCell value={s.approvedUnedited} />
                   <NumCell value={s.edited} />
                   <NumCell value={s.dismissed} />
@@ -789,13 +840,13 @@ function ReportView({
           {exits.length === 0 ? (
             <p className="text-sm text-ink-mute">{t('noExits')}</p>
           ) : (
-            <dl className="border-t-[1px] border-ink dark:border-rule-on-dark">
+            <dl className="border-t-[1px] border-rule-soft dark:border-rule-on-dark">
               {exits.map(([reason, n]) => (
                 <div
                   key={reason}
                   className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-4 border-b-[1px] border-rule-soft py-3 dark:border-rule-on-dark"
                 >
-                  <dt className="truncate text-sm text-ink dark:text-foreground">{labels.reason(reason)}</dt>
+                  <dt className="truncate text-sm text-ink dark:text-foreground">{capitalize(labels.reason(reason))}</dt>
                   <dd>
                     <CountBar value={n} max={maxExit} />
                   </dd>
@@ -807,12 +858,12 @@ function ReportView({
         <section>
           <ReportHead title={t('integrity')} />
           {integrityIssues === 0 ? (
-            <p className="flex items-center gap-2.5 border-b-[1px] border-t-[1px] border-b-rule-soft border-t-ink py-3 text-sm text-ink-soft dark:border-rule-on-dark dark:text-foreground/80">
-              <span aria-hidden className="size-2 shrink-0 rounded-full bg-cobalt dark:bg-cobalt-soft" />
+            <p className="flex items-center gap-2.5 border-b-[1px] border-t-[1px] border-b-rule-soft border-t-rule-soft py-3 text-sm text-ink-soft dark:border-rule-on-dark dark:text-foreground/80">
+              <span aria-hidden className="size-2 shrink-0 rounded-full bg-success" />
               {t('integrityOk')}
             </p>
           ) : (
-            <dl className="border-t-[1px] border-ink dark:border-rule-on-dark">
+            <dl className="border-t-[1px] border-rule-soft dark:border-rule-on-dark">
               {(
                 [
                   ['duplicateSends', report.integrity.duplicateSends],
@@ -835,26 +886,9 @@ function ReportView({
   );
 }
 
-function ReportTile({ label, value, note, accent }: { label: string; value: string; note: string; accent?: boolean }) {
-  return (
-    <div className="flex min-h-[132px] flex-col gap-3 border-b-[1px] border-r-[1px] border-rule-soft p-5 dark:border-rule-on-dark">
-      <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">{label}</p>
-      <p
-        className={cn(
-          'font-serif text-4xl font-normal leading-none tracking-tight',
-          accent ? 'text-cobalt dark:text-cobalt-soft' : 'text-ink dark:text-foreground',
-        )}
-      >
-        {value}
-      </p>
-      <p className="mt-auto text-xs text-ink-mute">{note}</p>
-    </div>
-  );
-}
-
 function ReportHead({ title, range }: { title: string; range?: string }) {
   return (
-    <h3 className="mb-4 font-serif text-xl font-normal leading-tight tracking-tight text-ink dark:text-foreground">
+    <h3 className="mb-4 text-[22px] leading-tight tracking-title text-ink dark:text-foreground font-semibold">
       {title}
       {range && <span className="text-ink-mute"> · {range}</span>}
     </h3>
@@ -869,28 +903,32 @@ function ReportTable({ children }: { children: ReactNode }) {
   );
 }
 
-function StepCell({ id, kind }: { id: string; kind?: string }) {
+function StepCell({ name, kind }: { name: string; kind?: string }) {
   return (
-    <td className="truncate py-3.5 pr-4">
-      <span className="font-mono text-xs text-ink dark:text-foreground">{id}</span>
-      {kind && (
-        <span className="ml-2 font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">{kind}</span>
-      )}
+    <td className="py-3 pr-4">
+      <span className="block truncate text-[14.5px] text-ink dark:text-foreground" title={name}>
+        {name}
+      </span>
+      {kind && <span className="block truncate text-[13px] text-ink-mute">{kind}</span>}
     </td>
   );
 }
 
+function treatedHasConversions(report: JourneyReportDto): boolean {
+  return report.goal.treated.converted > 0;
+}
+
 function NumCell({ value }: { value: ReactNode }) {
-  return <td className="py-3.5 pr-4 text-right font-mono text-xs tabular-nums text-ink dark:text-foreground">{value}</td>;
+  return <td className="py-3.5 pr-4 text-right font-mono text-[13px] tabular-nums text-ink dark:text-foreground">{value}</td>;
 }
 
 function CountBar({ value, max }: { value: number; max: number }) {
   return (
     <span className="flex items-center gap-3">
-      <span className="w-8 shrink-0 text-right font-mono text-xs tabular-nums text-ink dark:text-foreground">{value}</span>
+      <span className="w-8 shrink-0 text-right font-mono text-[13px] tabular-nums text-ink dark:text-foreground">{value}</span>
       <span aria-hidden className="h-1.5 flex-1 bg-ink/10 dark:bg-foreground/10">
         <span
-          className="block h-full bg-cobalt dark:bg-cobalt-soft"
+          className="block h-full bg-ink dark:bg-foreground"
           style={{ width: `${Math.round((value / max) * 100)}%` }}
         />
       </span>
@@ -916,23 +954,25 @@ function VersionList({
     <ol className="divide-y divide-rule-soft border-b border-rule-soft dark:divide-rule-on-dark dark:border-rule-on-dark">
       {versions.map((v) => {
         const isLive = v.number === liveVersion;
-        const summary = v.changeSummary ? uniqueLines(v.changeSummary) : [];
+        const summary = (v.changeSummary ? uniqueLines(v.changeSummary) : []).map((line) =>
+          line === 'Created' ? t('created') : line,
+        );
         return (
           <li key={v.number} className="py-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <span className="font-mono text-sm text-ink dark:text-foreground">v{v.number}</span>
+              <span className="text-base font-medium text-ink dark:text-foreground">v{v.number}</span>
               {isLive && <Pill tone="live">{tStatus('live')}</Pill>}
               {v.publishedAt ? (
-                <span className="font-mono text-[11px] text-ink-mute">
+                <span className="text-[13px] text-ink-mute">
                   {t('published', { at: format.dateTime(new Date(v.publishedAt), { dateStyle: 'medium' }) })}
                 </span>
               ) : v.publishRequestedAt ? (
                 <Pill tone="review">{t('awaiting')}</Pill>
               ) : (
-                <span className="font-mono text-[11px] text-ink-mute">{t('draft')}</span>
+                <span className="text-[13px] text-ink-mute">{t('draft')}</span>
               )}
               {v.validation && !v.validation.valid && (
-                <span className="font-mono text-[11px] text-destructive">{t('errors', { count: v.validation.errors.length })}</span>
+                <span className="text-[13px] text-destructive">{t('errors', { count: v.validation.errors.length })}</span>
               )}
               {!v.publishedAt && (
                 <Button size="sm" variant="outline" className="ml-auto" onClick={() => onPublish(v.number)}>
@@ -947,15 +987,15 @@ function VersionList({
             </div>
             {v.proposal?.hypothesis ? (
               <div className="mt-3 max-w-prose space-y-1.5">
-                <p className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">{t('proposed')}</p>
+                <p className="text-[13px] text-ink-label font-medium">{t('proposed')}</p>
                 <p className="text-sm text-ink dark:text-foreground">{v.proposal.hypothesis}</p>
                 {v.proposal.rationale && (
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-ink-mute">{v.proposal.rationale}</p>
+                  <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink-mute">{v.proposal.rationale}</p>
                 )}
               </div>
             ) : (
               summary.length > 0 && (
-                <p className="mt-2 max-w-prose font-mono text-[11px] leading-relaxed text-ink-mute">{summary.join(' · ')}</p>
+                <p className="mt-2 max-w-prose text-[13px] leading-relaxed text-ink-mute">{summary.join(' · ')}</p>
               )
             )}
           </li>
@@ -981,7 +1021,7 @@ function BackToJourneys({ label }: { label: string }) {
   return (
     <Link
       href="/dashboard/journeys"
-      className="group inline-flex items-center gap-2.5 text-[10px] text-ink-soft transition-colors duration-fast ease-munin hover:text-cobalt dark:text-foreground/80 dark:hover:text-cobalt-soft"
+      className="group inline-flex items-center gap-2.5 text-[13px] text-ink-soft transition-colors duration-fast ease-munin hover:text-cobalt dark:text-foreground/80 dark:hover:text-cobalt-soft"
     >
       <ArrowLeft
         aria-hidden
@@ -997,7 +1037,7 @@ function JourneyRowsSkeleton() {
     <>
       {Array.from({ length: 5 }).map((_, i) => (
         <tr key={i} aria-hidden className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-          <td className="py-4 pr-4">
+          <td className="py-4 pl-3 pr-4">
             <Skeleton className={cn('h-3.5', i % 2 === 0 ? 'w-48' : 'w-36')} />
             <Skeleton className={cn('mt-2 h-3', i % 2 === 0 ? 'w-64' : 'w-52')} />
           </td>
@@ -1007,7 +1047,7 @@ function JourneyRowsSkeleton() {
           <td className="hidden py-4 pr-4 md:table-cell">
             <Skeleton className="h-3 w-20" />
           </td>
-          <td className="py-4 pr-4">
+          <td className="py-4 pr-3">
             <Skeleton className="h-3 w-16" />
           </td>
         </tr>
@@ -1024,7 +1064,7 @@ function JourneyDetailSkeleton() {
       <span className="sr-only">{t('loading')}</span>
       <header className="flex flex-col justify-between gap-6 px-5 pb-5 pt-8 md:flex-row md:items-end md:px-8">
         <div className="min-w-0 flex-1 space-y-2.5">
-          <div className="font-mono text-[11px] font-medium uppercase tracking-eyebrow">
+          <div className="text-[13px] font-medium">
             <BackToJourneys label={tJourneys('back')} />
           </div>
           <Skeleton className="h-9 w-2/3" />
@@ -1048,21 +1088,10 @@ function JourneyDetailSkeleton() {
 function StatusPill({ status }: { status: JourneyStatus }) {
   const t = useTranslations('dashboard.journeys.status');
   return (
-    <Pill tone={status === 'live' ? 'live' : status === 'paused' ? 'review' : 'draft'} pulse={status === 'live'}>
+    <Pill tone={status === 'live' ? 'live' : status === 'paused' ? 'warning' : 'draft'} pulse={status === 'live'}>
       {t(status)}
     </Pill>
   );
-}
-
-function versionLabel(
-  t: ReturnType<typeof useTranslations<'dashboard.journeys'>>,
-  live: number | null,
-  draft: number | null,
-): string {
-  const parts: string[] = [];
-  if (live) parts.push(t('liveVersion', { version: live }));
-  if (draft) parts.push(t('draftVersion', { version: draft }));
-  return parts.join(' · ') || '—';
 }
 
 function heroVersionLabel(
@@ -1080,7 +1109,7 @@ function Th({ children, className }: { children?: ReactNode; className?: string 
   return (
     <th
       className={cn(
-        'pb-3 pr-4 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label',
+        'py-3.5 pr-4 text-[13px] font-medium text-ink-label',
         className,
       )}
     >

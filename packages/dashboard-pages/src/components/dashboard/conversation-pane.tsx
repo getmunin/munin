@@ -32,6 +32,8 @@ import { customerIdentity } from './inbox-helpers';
 import { formatPhoneNumber } from '../../lib/format-phone';
 import { LoadFailed } from '../load-failed';
 import { TestConversationBanner } from './test-conversation-banner';
+import { ContactLine } from './contact-line';
+import { ChannelIcon } from './channel-icon';
 import { FailureBlockRegion, failureSummary } from './failure-block';
 import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
 import {
@@ -336,8 +338,8 @@ export function ConversationPane({
 
   if (!selectedId) {
     return (
-      <section className="hidden min-h-0 flex-col items-start bg-paper-deep p-8 md:flex dark:bg-secondary">
-        <span className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-ink-label">
+      <section className="hidden min-h-0 flex-col items-start bg-paper p-8 md:flex dark:bg-background">
+        <span className="text-[13px] font-medium text-ink-label">
           {t('selectEmpty')}
         </span>
       </section>
@@ -347,7 +349,7 @@ export function ConversationPane({
   if (!detail) {
     const detailError = controller.detailErrors[selectedId];
     return (
-      <section className="flex min-h-0 flex-col bg-paper-deep dark:bg-secondary">
+      <section className="flex min-h-0 flex-col bg-paper dark:bg-background">
         {detailError ? (
           <div className="flex flex-1 flex-col justify-center px-8" role="alert">
             <LoadFailed
@@ -484,7 +486,7 @@ export function ConversationPane({
   );
 
   const gateCaption = (text: string) => (
-    <span className="min-w-0 font-mono text-[10px] font-medium uppercase tracking-meta leading-relaxed text-ink-mute md:order-last">
+    <span className="min-w-0 text-[13px] font-medium leading-relaxed text-ink-mute md:order-last">
       {text}
     </span>
   );
@@ -495,7 +497,7 @@ export function ConversationPane({
 
   const agentLiveCaption =
     drafting || streaming ? (
-      <span className="flex min-w-0 items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-meta text-cobalt dark:text-cobalt-soft">
+      <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-ink-mute">
         <span aria-hidden className="size-1.5 shrink-0 animate-pulse rounded-full bg-current" />
         <span className="truncate">{t('draftingPending')}</span>
       </span>
@@ -533,13 +535,25 @@ export function ConversationPane({
         type="button"
         aria-pressed={showOriginal}
         onClick={() => setShowOriginal((v) => !v)}
-        className="shrink-0 uppercase underline underline-offset-[3px] text-ink-soft transition-colors duration-fast hover:text-ink dark:text-foreground/70 dark:hover:text-foreground"
+        className="shrink-0 underline underline-offset-[3px] text-ink-soft transition-colors duration-fast hover:text-ink dark:text-foreground/70 dark:hover:text-foreground"
       >
         {showOriginal ? t('showTranslation') : t('showOriginal')}
       </button>
     </span>
   ) : translatingThread ? (
     <span>{detail.customerLanguage ? t('translating') : t('detectingLanguage')}</span>
+  ) : controller.translationStalled[detail.id] ? (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="truncate">{t('translationStalled')}</span>
+      <span aria-hidden>·</span>
+      <button
+        type="button"
+        onClick={() => controller.retryTranslation(detail)}
+        className="shrink-0 underline underline-offset-[3px] text-ink-soft transition-colors duration-fast hover:text-ink dark:text-foreground/70 dark:hover:text-foreground"
+      >
+        {t('retryTranslation')}
+      </button>
+    </span>
   ) : null;
 
   const composerState = !isOpen
@@ -554,7 +568,7 @@ export function ConversationPane({
     <button
       type="button"
       onClick={onClick}
-      className="hidden shrink-0 font-mono text-[10px] font-medium uppercase tracking-meta underline underline-offset-[3px] text-ink-soft transition-colors duration-fast hover:text-ink md:inline dark:text-foreground/70 dark:hover:text-foreground"
+      className="hidden shrink-0 text-[13px] font-medium underline underline-offset-[3px] text-ink-soft transition-colors duration-fast hover:text-ink md:inline dark:text-foreground/70 dark:hover:text-foreground"
     >
       {label}
     </button>
@@ -620,30 +634,26 @@ export function ConversationPane({
   ) : null;
 
   return (
-    <section className="flex min-h-0 flex-col bg-paper-deep dark:bg-secondary">
+    <section className="flex min-h-0 flex-col bg-paper dark:bg-background">
       <div ref={scrollAreaRef} className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto">
         <header className="shrink-0 border-b border-rule-soft px-5 pb-3 pt-4 max-md:hidden md:px-7 md:pt-5 dark:border-rule-on-dark">
           <div className="flex min-w-0 items-center gap-3">
             {channelType ? (
-              <Pill tone="ink" marker="none" fill="solid" className="shrink-0">
-                {channelType}
-              </Pill>
+              <ChannelIcon
+                channelType={channelType}
+                size="lg"
+              />
             ) : null}
-            <h2 className="min-w-0 truncate font-serif text-2xl font-normal leading-tight tracking-tight text-ink md:text-[32px] dark:text-foreground">
+            <h2 className="min-w-0 truncate text-[24px] leading-[1.14] tracking-title text-ink md:text-[28px] dark:text-foreground font-semibold">
               {subject ?? customer}
             </h2>
           </div>
-          {detail.subject || customerEmail ? (
-            <div className="mt-0.5 truncate text-[15px] text-ink md:text-[17px] dark:text-foreground">
-              {detail.subject ? customer : null}
-              {customerEmail ? (
-                <span className={cn('text-ink-mute', detail.subject ? 'ml-1.5' : '')}>
-                  {`<${customerEmail}>`}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+          <ContactLine
+            name={detail.subject ? customer : null}
+            address={customerEmail}
+            className="mt-0.5"
+          />
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-medium text-ink-mute">
             {metaParts.map((part, i) => (
               <span key={`${i}-${part}`} className="flex min-w-0 items-center gap-2">
                 {i > 0 ? <span aria-hidden>·</span> : null}
@@ -665,7 +675,7 @@ export function ConversationPane({
 
         <div ref={bodyRef} className="flex flex-col gap-4 px-5 py-5 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-7">
         {translationStatus ? (
-          <div className="flex min-w-0 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute md:hidden">
+          <div className="flex min-w-0 text-[13px] font-medium text-ink-mute md:hidden">
             {translationStatus}
           </div>
         ) : null}
@@ -705,7 +715,7 @@ export function ConversationPane({
         </div>
       </div>
 
-      <footer className="shrink-0 border-t border-ink bg-paper dark:border-rule-on-dark dark:bg-background">
+      <footer className="shrink-0 border-t border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-background">
         {!expanded ? (
           <div className="md:hidden">
             {errBanner}
@@ -772,13 +782,13 @@ export function ConversationPane({
           )}
         >
         {expanded ? (
-          <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-ink bg-bone px-5 md:hidden dark:border-rule-on-dark dark:bg-background">
+          <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-rule-soft bg-bone px-5 md:hidden dark:border-rule-on-dark dark:bg-background">
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-medium leading-tight text-ink dark:text-foreground">
                 {composerTitle}
               </span>
               {composerMeta ? (
-                <span className="truncate font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+                <span className="truncate text-[13px] font-medium text-ink-mute">
                   {composerMeta}
                 </span>
               ) : null}
@@ -786,7 +796,7 @@ export function ConversationPane({
             <button
               type="button"
               onClick={() => setExpanded(false)}
-              className="ml-auto flex shrink-0 items-center gap-2.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label"
+              className="ml-auto flex shrink-0 items-center gap-2.5 text-[13px] font-medium text-ink-label"
             >
               {tCommon('close')}
               <X aria-hidden className="size-4 text-ink dark:text-foreground" />
@@ -797,8 +807,9 @@ export function ConversationPane({
           <button
             type="button"
             onClick={() => setTab('reply')}
+            aria-pressed={tab === 'reply'}
             className={cn(
-              'border-b-2 py-2.5 font-mono text-[10px] font-medium uppercase tracking-meta',
+              'border-b-2 py-2.5 text-[13px] font-medium',
               tab === 'reply'
                 ? 'border-cobalt text-ink dark:border-cobalt-soft dark:text-foreground'
                 : 'border-transparent text-ink-mute',
@@ -809,8 +820,9 @@ export function ConversationPane({
           <button
             type="button"
             onClick={() => setTab('note')}
+            aria-pressed={tab === 'note'}
             className={cn(
-              'border-b-2 py-2.5 font-mono text-[10px] font-medium uppercase tracking-meta',
+              'border-b-2 py-2.5 text-[13px] font-medium',
               tab === 'note'
                 ? 'border-cobalt text-ink dark:border-cobalt-soft dark:text-foreground'
                 : 'border-transparent text-ink-mute',
@@ -837,7 +849,7 @@ export function ConversationPane({
                     >
                       <img src={p.previewUrl} alt={p.name} className="h-16 w-16 object-cover" />
                       {p.status !== 'ready' && (
-                        <span className="absolute inset-0 flex items-center justify-center bg-paper/80 px-1 text-center text-[10px] text-ink-mute">
+                        <span className="absolute inset-0 flex items-center justify-center bg-paper/80 px-1 text-center text-[13px] text-ink-mute">
                           {p.status === 'uploading' ? tAtt('uploading') : tAtt('uploadFailed')}
                         </span>
                       )}
@@ -1040,7 +1052,7 @@ export function ConversationPane({
               onChange={(e) => setNoteDraft(e.target.value)}
               rows={4}
               placeholder={t('notePlaceholder')}
-              className="w-full resize-none rounded-input border border-amber-200 bg-amber-50 px-3.5 py-3 text-base leading-relaxed outline-none focus-visible:border-amber-500 focus-visible:ring-1 focus-visible:ring-amber-500 max-md:min-h-0 max-md:flex-1 md:text-sm dark:border-amber-500/30 dark:bg-amber-500/10"
+              className="w-full resize-none rounded-input border border-warning/30 bg-warning-tint px-3.5 py-3 text-base leading-relaxed outline-none focus-visible:border-warning focus-visible:ring-[3px] focus-visible:ring-warning/25 max-md:min-h-0 max-md:flex-1 md:text-sm"
             />
             <div className="flex flex-col items-stretch gap-2.5 md:flex-row md:items-center">
               <Button
@@ -1059,7 +1071,7 @@ export function ConversationPane({
               >
                 {t('addNote')}
               </Button>
-              <span className="min-w-0 truncate font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+              <span className="min-w-0 truncate text-[13px] font-medium text-ink-mute">
                 {t('noteHint')}
               </span>
             </div>

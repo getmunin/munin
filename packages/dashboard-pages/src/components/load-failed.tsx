@@ -59,7 +59,7 @@ export function LoadFailed({
       )}
     >
       <div className="space-y-3">
-        <div className="flex items-center gap-2 font-mono uppercase tracking-eyebrow text-[11px] font-medium text-alert-bad-ink">
+        <div className="flex items-center gap-2 text-[13px] font-medium text-alert-bad-ink">
           <span
             aria-hidden
             className="size-1.5 shrink-0 rounded-full bg-alert-bad-border"
@@ -69,9 +69,9 @@ export function LoadFailed({
 
         <Heading
           className={cn(
-            'font-serif font-normal text-ink dark:text-foreground leading-[1.05] tracking-tight',
-            '[&_em]:italic [&_em]:text-alert-bad-ink',
-            isInbox ? 'text-[56px]' : isPane ? 'text-2xl' : 'text-4xl md:text-5xl',
+            'text-ink dark:text-foreground leading-[1.05] tracking-tight font-semibold',
+            '[&_em]:text-alert-bad-ink',
+            isInbox ? 'text-[40px]' : isPane ? 'text-[22px]' : 'text-[30px] md:text-[36px]',
           )}
         >
           {heading}
@@ -89,16 +89,16 @@ export function LoadFailed({
 
       <dl
         className={cn(
-          'grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 border-[1px] border-rule-soft dark:border-rule-on-dark bg-paper-deep dark:bg-secondary p-4',
+          'grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 border-[1px] border-rule-soft dark:border-rule-on-dark bg-paper-deep dark:bg-secondary p-4 rounded-card',
           isInbox ? 'max-w-[520px]' : isPane ? 'max-w-full' : 'max-w-[480px]',
         )}
       >
         {detailRows.map(({ k, v }) => (
           <div key={k} className="contents">
-            <dt className="font-mono text-[11px] text-ink-mute dark:text-foreground/60 pt-0.5">
+            <dt className="font-mono text-[13px] text-ink-mute dark:text-foreground/60 pt-0.5">
               {k}
             </dt>
-            <dd className="font-mono text-[12px] text-ink dark:text-foreground break-words">
+            <dd className="font-mono text-[13px] text-ink dark:text-foreground break-words">
               {v}
             </dd>
           </div>
@@ -110,7 +110,7 @@ export function LoadFailed({
           {retrying ? retryingLabel : retryLabel}
         </Button>
         {autoRetryHint && (
-          <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+          <span className="text-[13px] font-medium text-ink-label">
             {autoRetryHint}
           </span>
         )}

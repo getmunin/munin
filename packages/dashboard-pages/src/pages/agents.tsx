@@ -1,17 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
-import { TableSkeleton } from '../components/skeleton';
-import { EmptyCallout } from '../components/empty-callout';
+import {
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRowAction,
+  SettingsRows,
+  SettingsSection,
+  SettingsTable,
+  SettingsTableActions,
+  SettingsTableCell,
+  SettingsTableRow,
+  SettingsTableSkeleton,
+  type SettingsTableColumn,
+} from '../components/settings/scaffold';
 import { useLoadGate } from '../lib/use-load-gate';
+import { CopyField } from '../components/copy-field';
+import { mcpEndpoint } from '../components/first-run/first-run-links';
+import { useSetupState } from '../components/first-run/use-setup-state';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { useConfirm } from '../components/confirm-dialog';
 import { ClientGlyph } from '../components/client-glyph';
-import { Button, Hero, SectionHead, cn } from '@getmunin/ui';
+import { Pill } from '@getmunin/ui';
 
 interface TokenDto {
   id: string;
@@ -31,10 +47,16 @@ interface TokenDto {
 
 type TokenStatus = 'active' | 'revoked' | 'expired';
 
+const HIDE_BELOW_MD = 'hidden md:table-cell';
+const HIDE_BELOW_LG = 'hidden lg:table-cell';
+
 export function AgentsPage() {
   const t = useTranslations('dashboard.agents');
+  const tCommon = useTranslations('common');
+  const setup = useSetupState();
   const translate = useTranslateError();
   const format = useFormatter();
+  const confirm = useConfirm();
   const [tokens, setTokens] = useState<TokenDto[] | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
@@ -51,6 +73,14 @@ export function AgentsPage() {
   }, [tryLoad]);
 
   async function revoke(id: string) {
+    const ok = await confirm({
+      title: t('revokeConfirmTitle'),
+      message: t('revokeConfirm'),
+      confirmLabel: t('revoke'),
+      cancelLabel: tCommon('cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     setRevokingId(id);
     try {
       await api(`/v1/tokens/${id}`, { method: 'DELETE' });
@@ -71,84 +101,61 @@ export function AgentsPage() {
     );
   }
 
+  const dateOf = (iso: string) =>
+    format.dateTime(new Date(iso), { month: 'short', day: 'numeric', year: 'numeric' });
+
+  const columns: SettingsTableColumn[] = [
+    { key: 'token', label: t('tableToken') },
+    { key: 'status', label: t('tableStatus') },
+    { key: 'issued', label: t('tableIssued'), className: HIDE_BELOW_LG },
+    { key: 'lastUsed', label: t('tableLastUsed'), className: HIDE_BELOW_MD },
+    { key: 'expires', label: t('tableExpires'), className: HIDE_BELOW_LG },
+    { key: 'actions', align: 'right' },
+  ];
+
   return (
-    <>
-      <Hero
+    <SettingsColumn full>
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <section className="space-y-4">
-        <SectionHead
-          title={tokens ? t('agentsTitleCount', { count: tokens.length }) : t('agentsTitle')}
-          divider={false}
-        />
-
+      <SettingsSection
+        title={t('agentsTitle')}
+        description={
+          tokens && tokens.length > 0 ? t('agentsCount', { count: tokens.length }) : undefined
+        }
+      >
         {tokens === null ? (
-          <TableSkeleton
-            columns={[
-              { grow: 3, bar: 'w-3/4' },
-              { grow: 2, bar: 'w-1/2' },
-              { grow: 1.5, bar: 'w-12' },
-              { grow: 2, bar: 'w-3/4' },
-              { grow: 2, bar: 'w-3/4' },
-              { grow: 2, bar: 'w-3/4' },
-              { grow: 1, bar: 'w-10', right: true },
-            ]}
-          />
+          <SettingsTableSkeleton columns={columns} leading="circle" />
         ) : tokens.length === 0 ? (
-          <EmptyCallout title={t('emptyTitle')} body={t('emptyBody')} />
+          <SettingsRows>
+            <SettingsEmptyRow>
+              <span className="block font-medium text-ink dark:text-foreground">{t('emptyTitle')}</span>
+              {t('emptyBody')}
+              <CopyField value={mcpEndpoint(setup)} className="mt-4 max-w-[460px]" />
+            </SettingsEmptyRow>
+          </SettingsRows>
         ) : (
-          <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
-          <table className="w-full table-fixed">
-            <thead>
-              <tr className="border-b-[1px] border-rule-soft dark:border-rule-on-dark text-left">
-                <Th className="w-[40%]">{t('tableToken')}</Th>
-                <Th className="w-[10%]">{t('tableStatus')}</Th>
-                <Th className="hidden md:table-cell w-[14%]">{t('tableIssued')}</Th>
-                <Th className="hidden md:table-cell w-[14%]">{t('tableLastUsed')}</Th>
-                <Th className="hidden md:table-cell w-[14%]">{t('tableExpires')}</Th>
-                <Th className="text-right w-[8%]" />
-              </tr>
-            </thead>
-            <tbody>
-              {tokens.map((token) => {
-                const status: TokenStatus =
-                  token.revokedAt !== null
-                    ? 'revoked'
-                    : token.expiresAt !== null && new Date(token.expiresAt) < new Date()
-                      ? 'expired'
-                      : 'active';
-                const primaryName = token.origin ?? '—';
-                const issued = format.dateTime(new Date(token.createdAt), {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                });
-                const lastUsed = token.lastUsedAt
-                  ? format.dateTime(new Date(token.lastUsedAt), {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })
-                  : '—';
-                const expires = token.expiresAt
-                  ? format.dateTime(new Date(token.expiresAt), {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })
-                  : '—';
-                return (
-                  <tr
-                    key={token.id}
-                    className="border-b-[1px] border-rule-soft dark:border-rule-on-dark align-middle"
-                  >
-                    <td className="py-4 pr-4 align-top">
-                      <div className="flex items-center gap-2 text-sm font-medium text-ink dark:text-foreground">
+          <SettingsTable columns={columns}>
+            {tokens.map((token) => {
+              const status: TokenStatus =
+                token.revokedAt !== null
+                  ? 'revoked'
+                  : token.expiresAt !== null && new Date(token.expiresAt) < new Date()
+                    ? 'expired'
+                    : 'active';
+              const primaryName = token.origin ?? '—';
+              return (
+                <SettingsTableRow key={token.id}>
+                  <SettingsTableCell>
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-paper-deep dark:bg-secondary">
                         <ClientGlyph iconUrl={token.iconUrl} name={primaryName} />
-                        <span>
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-base font-medium text-ink break-words dark:text-foreground">
                           {primaryName}
                           {token.user && (
                             <span
@@ -158,73 +165,46 @@ export function AgentsPage() {
                               · {token.user.name ?? token.user.email}
                             </span>
                           )}
-                        </span>
+                        </div>
+                        <div className="mt-0.5 font-mono text-[13px] text-ink-mute break-words">
+                          {token.scopes.length > 0 ? token.scopes.join(' ') : t('noScopes')}
+                        </div>
                       </div>
-                      <div className="mt-1 font-mono text-[11px] leading-relaxed text-ink-mute break-words">
-                        {token.scopes.length > 0 ? token.scopes.join(' ') : t('noScopes')}
-                      </div>
-                    </td>
-                    <td className="py-4 pr-4">
-                      <StatusChip status={status} t={t} />
-                    </td>
-                    <td className="hidden md:table-cell py-4 pr-4 font-mono text-xs text-ink-mute">{issued}</td>
-                    <td className="hidden md:table-cell py-4 pr-4 font-mono text-xs text-ink-mute">{lastUsed}</td>
-                    <td className="hidden md:table-cell py-4 pr-4 font-mono text-xs text-ink-mute">{expires}</td>
-                    <td className="py-4 text-right">
-                      {status === 'active' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          pending={revokingId === token.id}
+                    </div>
+                  </SettingsTableCell>
+                  <SettingsTableCell>
+                    <Pill tone={status === 'active' ? 'live' : 'draft'}>
+                      {t(`status.${status}`)}
+                    </Pill>
+                  </SettingsTableCell>
+                  <SettingsTableCell tone="meta" className={HIDE_BELOW_LG}>
+                    {dateOf(token.createdAt)}
+                  </SettingsTableCell>
+                  <SettingsTableCell tone="meta" className={HIDE_BELOW_MD}>
+                    {token.lastUsedAt ? dateOf(token.lastUsedAt) : '—'}
+                  </SettingsTableCell>
+                  <SettingsTableCell tone="meta" className={HIDE_BELOW_LG}>
+                    {token.expiresAt ? dateOf(token.expiresAt) : '—'}
+                  </SettingsTableCell>
+                  <SettingsTableCell align="right">
+                    {status === 'active' ? (
+                      <SettingsTableActions>
+                        <SettingsRowAction
+                          disabled={revokingId === token.id}
                           onClick={() => void revoke(token.id)}
                         >
                           {t('revoke')}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </div>
+                        </SettingsRowAction>
+                      </SettingsTableActions>
+                    ) : null}
+                  </SettingsTableCell>
+                </SettingsTableRow>
+              );
+            })}
+          </SettingsTable>
         )}
-      </section>
-    </>
+      </SettingsSection>
+    </SettingsColumn>
   );
 }
 
-function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return (
-    <th
-      className={cn(
-        'pb-3 pr-4 font-mono text-[10px] uppercase tracking-eyebrow text-ink-label font-medium',
-        className,
-      )}
-    >
-      {children}
-    </th>
-  );
-}
-
-function StatusChip({
-  status,
-  t,
-}: {
-  status: TokenStatus;
-  t: ReturnType<typeof useTranslations<'dashboard.agents'>>;
-}) {
-  const label = t(`status.${status}`);
-  return (
-    <span
-      className={cn(
-        'inline-block px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow',
-        status === 'active'
-          ? 'bg-cobalt/15 text-cobalt-deep dark:bg-cobalt-soft/20 dark:text-cobalt-soft'
-          : 'border-[1px] border-rule-soft dark:border-rule-on-dark text-ink-mute',
-      )}
-    >
-      {label}
-    </span>
-  );
-}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formFromRules,
+  initialForm,
   recommendedForm,
   rulesFromForm,
   sameRules,
@@ -20,6 +21,13 @@ const unconfigured: SendRulesDto = {
 };
 
 describe('send rules form', () => {
+  it('starts an org with no rules in the browser time zone and keeps a saved zone once configured', () => {
+    expect(initialForm(unconfigured, 'Europe/Oslo').timezone).toBe('Europe/Oslo');
+    expect(initialForm({ ...unconfigured, configured: true, timezone: 'America/New_York' }, 'Europe/Oslo').timezone).toBe(
+      'America/New_York',
+    );
+  });
+
   it('round-trips rules through the form unchanged', () => {
     const rules = {
       timezone: 'Europe/Oslo',

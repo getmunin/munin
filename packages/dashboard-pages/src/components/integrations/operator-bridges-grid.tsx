@@ -2,14 +2,29 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenuItem, DropdownMenuSeparator, Input, Label, SectionHead } from '@getmunin/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from '@getmunin/ui';
 import { api } from '../../api';
 import { notify } from '../../lib/notify';
 import { useTranslateError } from '../../i18n/translate-error';
 import { useConfirm } from '../confirm-dialog';
-import { CardGridSkeleton } from '../skeleton';
-import { CardGrid, CardMenu, StatusLine } from '../card-kit';
-import { IntegrationCard } from './integration-card';
+import { SettingsRowAction, SettingsRows, SettingsSection } from '../settings/scaffold';
+import {
+  IntegrationLoadError,
+  IntegrationMoreActions,
+  IntegrationRow,
+  IntegrationRowsSkeleton,
+  IntegrationStatusPill,
+} from './integration-card';
 import { NativeSelect } from '../native-select';
 import { dialogLabelClass } from '../../lib/dialog-style';
 
@@ -126,22 +141,22 @@ export function OperatorBridgesSection() {
     }
   }
 
-  const heading = <SectionHead title={tb('title')} subtitle={tb('subtitle')} actions={status ? tConn('connectedCount', { count: status.connected ? 1 : 0 }) : undefined} />;
+  const meta = status?.connected ? tConn('connectedCount', { count: 1 }) : undefined;
 
   if (loadError) {
     return (
-      <section className="space-y-4">
-        {heading}
-        <p className="text-sm text-destructive">{loadError}</p>
-      </section>
+      <SettingsSection title={tb('title')} description={tb('subtitle')}>
+        <IntegrationLoadError message={loadError} />
+      </SettingsSection>
     );
   }
   if (!status) {
     return (
-      <section className="space-y-4">
-        {heading}
-        <CardGridSkeleton count={1} />
-      </section>
+      <SettingsSection title={tb('title')} description={tb('subtitle')}>
+        <SettingsRows>
+          <IntegrationRowsSkeleton count={1} />
+        </SettingsRows>
+      </SettingsSection>
     );
   }
 
@@ -149,58 +164,57 @@ export function OperatorBridgesSection() {
   const hasDefaultRoute = status.integration?.routes.some((r) => r.purpose === 'default') ?? false;
 
   return (
-    <section className="space-y-4">
-      {heading}
-      <CardGrid>
-        <IntegrationCard
+    <SettingsSection title={tb('title')} description={tb('subtitle')} meta={meta}>
+      <SettingsRows>
+        <IntegrationRow
           vendor="slack"
           name="Slack"
           instance={status.connected ? workspace : undefined}
-          meta={
-            !status.appConfigured ? (
-              <StatusLine tone="inactive" label={t('notConfiguredShort')} />
-            ) : status.connected ? (
-              <StatusLine tone="active" label={tConn('statusActive')} />
-            ) : undefined
-          }
           description={tc('description.slack')}
-          menu={
-            status.appConfigured && status.connected ? (
-              <CardMenu label={tConn('moreMenu')} disabled={busy}>
-                <DropdownMenuItem
-                  disabled={busy || !hasDefaultRoute}
-                  onClick={() => void sendTest()}
-                >
-                  {t('sendTest')}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => void disconnect()}
-                >
-                  {tConn('delete')}
-                </DropdownMenuItem>
-              </CardMenu>
+          facts={[
+            status.appConfigured && status.connected && tConn('statusActive'),
+            !status.appConfigured && t('notConfiguredHint'),
+          ]}
+          badge={
+            !status.appConfigured ? (
+              <IntegrationStatusPill tone="neutral" label={t('notConfiguredShort')} />
             ) : undefined
           }
-          footer={
-            !status.appConfigured ? (
-              <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" disabled>
+          action={
+            !status.appConfigured ? undefined : !status.connected ? (
+              <SettingsRowAction onClick={connect} disabled={busy}>
                 {tConn('connect')}
-              </Button>
-            ) : !status.connected ? (
-              <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={connect} disabled={busy}>
-                {tConn('connect')}
-              </Button>
+              </SettingsRowAction>
             ) : (
-              <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setConfiguring(true)}>
-                {t('configure')}
-              </Button>
+              <>
+                <SettingsRowAction onClick={() => setConfiguring(true)}>
+                  {t('configure')}
+                </SettingsRowAction>
+                <IntegrationMoreActions
+                  title={workspace ? `Slack · ${workspace}` : 'Slack'}
+                  description={tc('description.slack')}
+                  disabled={busy}
+                  actions={[
+                    {
+                      key: 'test',
+                      label: t('sendTest'),
+                      disabled: busy || !hasDefaultRoute,
+                      onSelect: () => void sendTest(),
+                    },
+                    {
+                      key: 'disconnect',
+                      label: t('disconnect'),
+                      destructive: true,
+                      disabled: busy,
+                      onSelect: () => void disconnect(),
+                    },
+                  ]}
+                />
+              </>
             )
           }
         />
-      </CardGrid>
+      </SettingsRows>
 
       {configuring && (
         <SlackConfigureDialog
@@ -209,7 +223,7 @@ export function OperatorBridgesSection() {
           onChanged={() => void refresh()}
         />
       )}
-    </section>
+    </SettingsSection>
   );
 }
 
@@ -295,11 +309,11 @@ function SlackConfigureDialog({
             {channelsFailed ? (
               <>
                 <Input id="slackChannelId" value={channelId} onChange={(e) => setChannelId(e.target.value)} placeholder="C0123456789" />
-                <p className="text-xs text-muted-foreground">{t('channelsLoadFailed')}</p>
-                <p className="text-xs text-muted-foreground">{t('channelHint')}</p>
+                <p className="text-[13px] text-ink-mute">{t('channelsLoadFailed')}</p>
+                <p className="text-[13px] text-ink-mute">{t('channelHint')}</p>
               </>
             ) : channels !== null && channels.length === 0 && !channelId ? (
-              <p className="text-sm text-muted-foreground">{t('channelsNoneInvited')}</p>
+              <p className="text-[14.5px] text-ink-mute">{t('channelsNoneInvited')}</p>
             ) : (
               <>
                 <NativeSelect
@@ -322,18 +336,18 @@ function SlackConfigureDialog({
                     </option>
                   ))}
                 </NativeSelect>
-                <p className="text-xs text-muted-foreground">{t('channelListHint')}</p>
+                <p className="text-[13px] text-ink-mute">{t('channelListHint')}</p>
               </>
             )}
           </div>
           {sharedChannelId !== null && sharedChannelId === channelId.trim() && (
-            <p className="text-sm text-amber-600">{t('sharedChannel')}</p>
+            <p className="text-[14.5px] text-warning">{t('sharedChannel')}</p>
           )}
-          {botMissing && <p className="text-sm text-amber-600">{t('inviteBot')}</p>}
+          {botMissing && <p className="text-[14.5px] text-warning">{t('inviteBot')}</p>}
           {status.deliveries.failedLastDay > 0 && (
-            <p className="text-sm text-amber-600">{t('failedDeliveries', { count: status.deliveries.failedLastDay })}</p>
+            <p className="text-[14.5px] text-warning">{t('failedDeliveries', { count: status.deliveries.failedLastDay })}</p>
           )}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p className="text-[14.5px] text-destructive">{error}</p>}
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>

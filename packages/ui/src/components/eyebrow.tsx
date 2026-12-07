@@ -4,18 +4,18 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../cn';
 
 const eyebrowVariants = cva(
-  'block font-mono uppercase tracking-eyebrow',
+  'block font-medium',
   {
     variants: {
       tone: {
         accent: 'text-cobalt dark:text-cobalt-soft',
-        muted: 'text-ink-label',
+        muted: 'text-ink-mute',
         ink: 'text-ink dark:text-foreground',
       },
       size: {
-        default: 'text-[11px]',
-        sm: 'text-[10px]',
-        lg: 'text-xs',
+        default: 'text-[13px]',
+        sm: 'text-[13px]',
+        lg: 'text-[14.5px]',
       },
     },
     defaultVariants: { tone: 'muted', size: 'default' },

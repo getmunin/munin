@@ -3,9 +3,9 @@
 import { useTranslations } from 'next-intl';
 import { cn } from '@getmunin/ui';
 import { useRelative } from '../../lib/use-relative';
-import { RowCode } from './queue-panes/shared';
+import { QueueKindIcon } from './queue-kind-icon';
 import { QueueRow, RowTime } from './queue-row';
-import { queueCodeKey, type QueueItem } from './queue-panes/types';
+import type { QueueItem } from './queue-panes/types';
 import type { ReviewGroup } from './review-queue';
 
 export function ReviewRow({
@@ -17,14 +17,14 @@ export function ReviewRow({
   active: boolean;
   onSelect: () => void;
 }) {
-  const t = useTranslations('dashboard.console.review');
   const age = useRelative();
 
   return (
     <QueueRow
       active={active}
       onSelect={onSelect}
-      code={<RowCode kind={item.kind}>{t(queueCodeKey(item.kind))}</RowCode>}
+      codeWidth="icon"
+      code={<QueueKindIcon kind={item.kind} />}
       title={item.title}
       meta={item.snippet}
       trailing={<RowTime>{age(item.createdAt)}</RowTime>}
@@ -49,7 +49,8 @@ export function ReviewGroupRow({
     <QueueRow
       active={active}
       onSelect={onSelect}
-      code={<RowCode kind="cms">{t(queueCodeKey('cms'))}</RowCode>}
+      codeWidth="icon"
+      code={<QueueKindIcon kind="cms" />}
       title={group.lead.title}
       meta={
         <span className="flex items-center gap-1.5">
@@ -66,7 +67,7 @@ export function ReviewGroupRow({
                 key={tr.id}
                 aria-hidden
                 className={cn(
-                  'border-[1px] px-1 font-mono text-[10px] uppercase leading-[1.5] tracking-meta',
+                  'border-[1px] px-1 text-[13px] leading-[1.5] font-medium',
                   tr.status === 'published'
                     ? 'border-verdigris bg-verdigris-tint text-verdigris dark:border-verdigris-soft dark:bg-transparent dark:text-verdigris-soft'
                     : tr.status === 'scheduled'

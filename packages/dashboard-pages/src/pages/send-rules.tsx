@@ -1,8 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslations } from 'next-intl';
-import { Button, Checkbox, Hero, Input } from '@getmunin/ui';
+import { Button, Checkbox, Input } from '@getmunin/ui';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
@@ -10,12 +18,12 @@ import { NativeSelect } from '../components/native-select';
 import { Skeleton } from '../components/skeleton';
 import {
   CheckboxRow,
-  RowGroup,
-  RowGroupItem,
   SaveButton,
   SettingsColumn,
   SettingsFieldNote,
   SettingsLabel,
+  SettingsPageHeader,
+  SettingsRows,
   SettingsSection,
   SETTINGS_MEASURE_FIELD,
 } from '../components/settings/scaffold';
@@ -24,6 +32,7 @@ import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import {
   WEEKDAYS,
   formFromRules,
+  initialForm,
   recommendedForm,
   rulesFromForm,
   sameRules,
@@ -80,7 +89,7 @@ export function SendRulesPage() {
   const load = useCallback(async () => {
     const data = await api<SendRulesDto>('/v1/outreach/send-rules');
     setLoaded(data);
-    setForm(formFromRules(data, data.recommended));
+    setForm(initialForm(data, browserTimeZone()));
   }, []);
 
   const { loadError, hasLoadedOnce, retrying, tryLoad, retry } = useLoadGate(load);
@@ -138,29 +147,28 @@ export function SendRulesPage() {
 
   return (
     <SettingsColumn>
-      <Hero
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
       {loaded === null || form === null ? (
         <SettingsSection title={t('timingTitle')}>
-          <div role="status" aria-busy="true" className="space-y-4">
+          <div role="status" aria-busy="true" className="space-y-2 py-[22px]">
             <span className="sr-only">{tCommon('loading')}</span>
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-24" />
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
           </div>
         </SettingsSection>
       ) : (
-        <form className="space-y-10" onSubmit={(e) => void submit(e)}>
+        <form className="[&>*+*]:mt-14" onSubmit={(e) => void submit(e)}>
           {loaded.configured ? null : (
             <div className="flex max-w-[560px] flex-col items-start gap-3">
-              <p className="flex items-start gap-2.5 text-[12.5px] leading-[1.45] text-ink dark:text-foreground">
+              <p className="flex items-start gap-2.5 text-[14.5px] leading-[1.5] text-ink dark:text-foreground">
                 <span
                   aria-hidden
-                  className="mt-[5px] size-[7px] shrink-0 rounded-full bg-amber-500 dark:bg-amber-400"
+                  className="mt-[7px] size-[7px] shrink-0 rounded-full bg-warning"
                 />
                 {t('unconfiguredNote')}
               </p>
@@ -176,92 +184,91 @@ export function SendRulesPage() {
             </div>
           )}
 
-          <SettingsSection title={t('timingTitle')} help={t('timingHint')}>
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <SettingsLabel htmlFor="send-rules-timezone">{t('timezoneLabel')}</SettingsLabel>
-                <NativeSelect
-                  id="send-rules-timezone"
-                  value={form.timezone}
-                  onChange={(e) => patch({ timezone: e.target.value })}
+          <SettingsSection title={t('timingTitle')} description={t('timingHint')}>
+            <SettingsRows>
+              <FieldRow>
+                <div className="space-y-2">
+                  <SettingsLabel htmlFor="send-rules-timezone">{t('timezoneLabel')}</SettingsLabel>
+                  <NativeSelect
+                    id="send-rules-timezone"
+                    value={form.timezone}
+                    onChange={(e) => patch({ timezone: e.target.value })}
+                    disabled={saving}
+                    wrapperClassName={SETTINGS_MEASURE_FIELD}
+                  >
+                    {zones.map((zone) => (
+                      <option key={zone} value={zone}>
+                        {zone}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <SettingsFieldNote>{t('timezoneHint')}</SettingsFieldNote>
+                </div>
+              </FieldRow>
+              <FieldRow>
+                <CheckboxRow
+                  checked={form.quietEnabled}
+                  onChange={() => patch({ quietEnabled: !form.quietEnabled })}
                   disabled={saving}
-                  wrapperClassName={SETTINGS_MEASURE_FIELD}
-                >
-                  {zones.map((zone) => (
-                    <option key={zone} value={zone}>
-                      {zone}
-                    </option>
-                  ))}
-                </NativeSelect>
-                <SettingsFieldNote>{t('timezoneHint')}</SettingsFieldNote>
-              </div>
-
-              <RowGroup>
-                <RowGroupItem>
-                  <CheckboxRow
-                    checked={form.quietEnabled}
-                    onChange={() => patch({ quietEnabled: !form.quietEnabled })}
-                    disabled={saving}
-                    title={t('quietTitle')}
-                    description={t('quietHint')}
-                  />
-                  {form.quietEnabled ? (
-                    <div className="flex flex-wrap items-end gap-3 pl-[26px] pt-3">
-                      <div className="space-y-1">
-                        <SettingsLabel htmlFor="send-rules-quiet-from">{t('quietFrom')}</SettingsLabel>
-                        <Input
-                          id="send-rules-quiet-from"
-                          type="time"
-                          value={form.quietFrom}
-                          onChange={(e) => patch({ quietFrom: e.target.value })}
-                          disabled={saving}
-                          className="w-[120px]"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <SettingsLabel htmlFor="send-rules-quiet-to">{t('quietTo')}</SettingsLabel>
-                        <Input
-                          id="send-rules-quiet-to"
-                          type="time"
-                          value={form.quietTo}
-                          onChange={(e) => patch({ quietTo: e.target.value })}
-                          disabled={saving}
-                          className="w-[120px]"
-                        />
-                      </div>
+                  title={t('quietTitle')}
+                  description={t('quietHint')}
+                />
+                {form.quietEnabled ? (
+                  <div className="flex flex-wrap items-end gap-3 pl-[26px] pt-4">
+                    <div className="space-y-1.5">
+                      <SettingsLabel htmlFor="send-rules-quiet-from">{t('quietFrom')}</SettingsLabel>
+                      <Input
+                        id="send-rules-quiet-from"
+                        type="time"
+                        value={form.quietFrom}
+                        onChange={(e) => patch({ quietFrom: e.target.value })}
+                        disabled={saving}
+                        className="w-[120px]"
+                      />
                     </div>
-                  ) : null}
-                </RowGroupItem>
-                <RowGroupItem>
-                  <CheckboxRow
-                    checked={form.daysEnabled}
-                    onChange={() => patch({ daysEnabled: !form.daysEnabled })}
-                    disabled={saving}
-                    title={t('daysTitle')}
-                    description={t('daysHint')}
-                  />
-                  {form.daysEnabled ? (
-                    <fieldset className="flex flex-wrap gap-x-4 gap-y-2 pl-[26px] pt-3">
-                      <legend className="sr-only">{t('daysTitle')}</legend>
-                      {WEEKDAYS.map((day) => (
-                        <WeekdayCheckbox
-                          key={day}
-                          checked={form.days.includes(day)}
-                          onChange={() => toggleDay(day)}
-                          disabled={saving}
-                          label={t(`days.${day}`)}
-                        />
-                      ))}
-                    </fieldset>
-                  ) : null}
-                </RowGroupItem>
-              </RowGroup>
-            </div>
+                    <div className="space-y-1.5">
+                      <SettingsLabel htmlFor="send-rules-quiet-to">{t('quietTo')}</SettingsLabel>
+                      <Input
+                        id="send-rules-quiet-to"
+                        type="time"
+                        value={form.quietTo}
+                        onChange={(e) => patch({ quietTo: e.target.value })}
+                        disabled={saving}
+                        className="w-[120px]"
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </FieldRow>
+              <FieldRow>
+                <CheckboxRow
+                  checked={form.daysEnabled}
+                  onChange={() => patch({ daysEnabled: !form.daysEnabled })}
+                  disabled={saving}
+                  title={t('daysTitle')}
+                  description={t('daysHint')}
+                />
+                {form.daysEnabled ? (
+                  <fieldset className="flex flex-wrap gap-x-4 gap-y-2 pl-[26px] pt-4">
+                    <legend className="sr-only">{t('daysTitle')}</legend>
+                    {WEEKDAYS.map((day) => (
+                      <WeekdayCheckbox
+                        key={day}
+                        checked={form.days.includes(day)}
+                        onChange={() => toggleDay(day)}
+                        disabled={saving}
+                        label={t(`days.${day}`)}
+                      />
+                    ))}
+                  </fieldset>
+                ) : null}
+              </FieldRow>
+            </SettingsRows>
           </SettingsSection>
 
-          <SettingsSection title={t('frequencyTitle')} help={t('frequencyHint')}>
-            <RowGroup>
-              <RowGroupItem>
+          <SettingsSection title={t('frequencyTitle')} description={t('frequencyHint')}>
+            <SettingsRows>
+              <FieldRow>
                 <CheckboxRow
                   checked={form.capEnabled}
                   onChange={() => patch({ capEnabled: !form.capEnabled })}
@@ -270,7 +277,7 @@ export function SendRulesPage() {
                   description={t('capHint')}
                 />
                 {form.capEnabled ? (
-                  <div className="space-y-1 pl-[26px] pt-3">
+                  <div className="space-y-1.5 pl-[26px] pt-4">
                     <SettingsLabel htmlFor="send-rules-cap">{t('capLabel')}</SettingsLabel>
                     <Input
                       id="send-rules-cap"
@@ -286,8 +293,8 @@ export function SendRulesPage() {
                     />
                   </div>
                 ) : null}
-              </RowGroupItem>
-              <RowGroupItem>
+              </FieldRow>
+              <FieldRow>
                 <div className="space-y-2">
                   <SettingsLabel htmlFor="send-rules-cooldown">{t('cooldownLabel')}</SettingsLabel>
                   <Input
@@ -304,34 +311,38 @@ export function SendRulesPage() {
                   />
                   <SettingsFieldNote>{t('cooldownHint')}</SettingsFieldNote>
                 </div>
-              </RowGroupItem>
-            </RowGroup>
-          </SettingsSection>
+              </FieldRow>
+            </SettingsRows>
 
-          <div className="space-y-4">
-            <SettingsFieldNote>{t('scopeNote')}</SettingsFieldNote>
-            {error ? (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            ) : null}
-            <div className="flex items-center gap-3">
-              <SaveButton
-                type="submit"
-                dirty={dirty || (!!parsed && 'error' in parsed)}
-                saving={saving}
-                label={tCommon('save')}
-                savingLabel={tCommon('saving')}
-              />
-              {savedAt && !dirty && !error ? (
-                <span key={savedAt} className="text-sm text-ink-mute">
-                  {tCommon('saved')}
-                </span>
+            <div className="mt-6 space-y-4">
+              <SettingsFieldNote>{t('scopeNote')}</SettingsFieldNote>
+              {error ? (
+                <p className="text-[14.5px] text-destructive" role="alert">
+                  {error}
+                </p>
               ) : null}
+              <div className="flex items-center gap-3">
+                <SaveButton
+                  type="submit"
+                  dirty={dirty || (!!parsed && 'error' in parsed)}
+                  saving={saving}
+                  label={tCommon('save')}
+                  savingLabel={tCommon('saving')}
+                />
+                {savedAt && !dirty && !error ? (
+                  <span key={savedAt} className="text-[13px] text-ink-mute">
+                    {tCommon('saved')}
+                  </span>
+                ) : null}
+              </div>
             </div>
-          </div>
+          </SettingsSection>
         </form>
       )}
     </SettingsColumn>
   );
+}
+
+function FieldRow({ children }: { children: ReactNode }) {
+  return <div className="py-[22px]">{children}</div>;
 }

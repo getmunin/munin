@@ -4,35 +4,41 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '../cn';
 
 const pillVariants = cva(
-  'inline-flex items-center gap-1.5 px-[5px] py-[2px] font-mono text-[10px] leading-none uppercase tracking-eyebrow font-medium border-[1px] border-[color-mix(in_srgb,currentColor_55%,transparent)] whitespace-nowrap',
+  'inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[13px] leading-none font-medium whitespace-nowrap',
   {
     variants: {
       marker: {
-        dot: "before:content-[''] before:size-[5px] before:rounded-full before:bg-current",
+        dot: "before:content-[''] before:size-[6px] before:rounded-full before:bg-current",
         none: '',
       },
       fill: {
         none: '',
         solid:
-          'bg-ink !text-paper border-ink dark:bg-foreground dark:!text-background dark:border-foreground',
+          'bg-ink !text-paper dark:bg-foreground dark:!text-background',
       },
       tone: {
-        live: 'text-cobalt dark:text-cobalt-soft',
-        draft: 'text-ink-mute',
-        ink: 'text-ink dark:text-foreground',
-        conv: 'text-ink dark:text-foreground',
-        kb: 'text-ink dark:text-foreground',
-        crm: 'text-ink dark:text-foreground',
-        out: 'text-ink dark:text-foreground',
-        cms: 'text-ink dark:text-foreground',
-        feedback: 'text-ink dark:text-foreground',
-        review: 'text-cobalt dark:text-cobalt-soft',
+        live: 'bg-success-tint text-success',
+        draft: 'bg-ink/[0.06] text-ink-mute dark:bg-white/[0.08]',
+        ink: 'bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground',
+        conv: 'bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground',
+        kb: 'bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground',
+        crm: 'bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground',
+        out: 'bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground',
+        cms: 'bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground',
+        feedback: 'bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground',
+        review: 'bg-cobalt-tint text-cobalt dark:text-cobalt-soft',
+        success: 'bg-success-tint text-success',
+        warning: 'bg-warning-tint text-warning',
+        danger: 'bg-alert-bad text-alert-bad-ink',
       },
       pulse: {
         true: 'before:animate-pulse',
         false: '',
       },
     },
+    compoundVariants: [
+      { fill: 'solid', class: 'bg-ink dark:bg-foreground' },
+    ],
     defaultVariants: { tone: 'ink', pulse: false, marker: 'dot', fill: 'none' },
   },
 );

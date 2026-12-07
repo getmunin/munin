@@ -3,12 +3,13 @@
 import Image from 'next/image';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, LogOut, Menu, MoreHorizontal } from 'lucide-react';
+import { ArrowLeft, LogOut, Menu, Settings } from 'lucide-react';
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Sheet,
   SheetContent,
@@ -25,16 +26,21 @@ import { Link, usePathname, useRouter } from '../i18n-navigation';
 import { useRealtime, type RealtimeEventRow } from '../realtime';
 import {
   consoleGroupsForRole,
+  consoleGroupsForSetup,
   isConsoleItemActive,
   OSS_CONSOLE_GROUPS,
   type ConsoleBadge,
   type ConsoleNavGroup,
+  type ConsoleNavItem,
 } from '../nav/console-groups';
 import type { QueueCounts } from '../components/dashboard/conversation-queue';
 import type { InboxQueueResponse } from '../components/dashboard/inbox-types';
 import { countReviewDecisions } from '../components/dashboard/review-queue';
+import { useSetupState } from '../components/first-run';
 import { BrandHead, BrandMark } from './brand-head';
 import { MobileBackProvider, useMobileBackAction } from './mobile-back';
+import { DocumentTitleDetailContext, useDocumentTitle } from '../components/document-title';
+import { documentTitle } from '../lib/document-title';
 
 interface ConsoleBadges {
   queue: number;
@@ -42,6 +48,14 @@ interface ConsoleBadges {
 }
 
 const EMPTY_BADGES: ConsoleBadges = { queue: 0, review: 0 };
+
+const FULL_BLEED_PREFIXES = ['/dashboard/conversations', '/dashboard/review'];
+
+function isFullBleed(pathname: string): boolean {
+  return FULL_BLEED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 const REFRESH_PREFIXES = [
   'conversation.',
@@ -93,6 +107,53 @@ function badgeValue(badge: ConsoleBadge | undefined, badges: ConsoleBadges): num
   return badge ? badges[badge] : 0;
 }
 
+function NavCount({ count }: { count: number }) {
+  return (
+    <span className="inline-flex min-w-[20px] shrink-0 items-center justify-center rounded-full bg-cobalt px-1.5 font-mono text-[11px] leading-[18px] text-paper dark:bg-cobalt-soft dark:text-ink">
+      {count}
+    </span>
+  );
+}
+
+function TopNav({
+  items,
+  badges,
+}: {
+  items: ConsoleNavItem[];
+  badges: ConsoleBadges;
+}) {
+  const tNav = useTranslations('nav');
+  const pathname = usePathname();
+
+  return (
+    <nav aria-label={tNav('primary')} className="hidden min-w-0 lg:block">
+      <ul className="flex items-center gap-1">
+        {items.map((item) => {
+          const active = isConsoleItemActive(pathname, item.href);
+          const count = badgeValue(item.badge, badges);
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[14.5px] transition-colors duration-fast ease-munin',
+                  active
+                    ? 'font-semibold text-ink dark:text-foreground'
+                    : 'text-ink-mute hover:bg-paper-deep hover:text-ink dark:hover:bg-white/[0.08] dark:hover:text-foreground',
+                )}
+              >
+                {tNav(item.labelKey)}
+                {count > 0 ? <NavCount count={count} /> : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
 function NavList({
   groups,
   badges,
@@ -107,7 +168,7 @@ function NavList({
 
   return (
     <nav>
-      <ul className="space-y-px">
+      <ul className="space-y-0.5 px-3">
         {groups
           .flatMap((group) => group.items)
           .map((item) => {
@@ -120,22 +181,14 @@ function NavList({
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex items-center justify-between gap-2 border-l-[3px] py-2 pl-[17px] pr-5 text-[14.5px] transition-colors duration-fast ease-munin',
+                    'flex items-center justify-between gap-2 rounded-full px-4 py-2.5 text-[14.5px] transition-colors duration-fast ease-munin',
                     active
-                      ? 'border-cobalt bg-paper text-ink dark:border-cobalt-soft dark:bg-card dark:text-foreground'
-                      : 'border-transparent text-ink-soft hover:text-ink dark:text-foreground/70 dark:hover:text-foreground',
+                      ? 'bg-paper-deep font-semibold text-ink dark:bg-white/[0.08] dark:text-foreground'
+                      : 'text-ink-soft hover:bg-paper-deep hover:text-ink dark:text-foreground/70 dark:hover:bg-white/[0.08] dark:hover:text-foreground',
                   )}
                 >
                   <span className="truncate">{tNav(item.labelKey)}</span>
-                  {count > 0 ? (
-                    <span className="font-mono text-[10px] text-cobalt dark:text-cobalt-soft">
-                      {count}
-                    </span>
-                  ) : item.trailingArrow ? (
-                    <span aria-hidden className="font-mono text-base leading-none text-ink-mute">
-                      →
-                    </span>
-                  ) : null}
+                  {count > 0 ? <NavCount count={count} /> : null}
                 </Link>
               </li>
             );
@@ -145,7 +198,7 @@ function NavList({
   );
 }
 
-function UserFooter({
+function UserMenu({
   name,
   email,
   onSignOut,
@@ -156,31 +209,61 @@ function UserFooter({
 }) {
   const tNav = useTranslations('nav');
   const tCommon = useTranslations('common');
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={tNav('openUserMenu')}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-[13px] font-medium text-paper outline-none transition-transform duration-fast ease-munin focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97] dark:bg-foreground dark:text-background"
+          />
+        }
+      >
+        {initialsOf(name ?? null, email ?? '?')}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <div className="px-2 py-2">
+          {name ? (
+            <p className="truncate text-[14.5px] font-medium text-ink dark:text-foreground">{name}</p>
+          ) : null}
+          {email ? <p className="truncate text-[13px] text-ink-mute">{email}</p> : null}
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={onSignOut}>
+          <LogOut aria-hidden className="size-4" />
+          {tCommon('signOut')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SheetUserFooter({
+  name,
+  email,
+  onSignOut,
+}: {
+  name: string | null | undefined;
+  email: string | null | undefined;
+  onSignOut: () => void;
+}) {
+  const tCommon = useTranslations('common');
   const label = name ?? email ?? '';
 
   return (
-    <div className="flex shrink-0 items-center gap-2.5 border-t border-rule-soft px-4 py-3.5 dark:border-rule-on-dark">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink font-mono text-[10px] text-paper dark:bg-foreground dark:text-background">
+    <div className="flex shrink-0 items-center gap-3 border-t border-rule-soft px-5 py-4 dark:border-rule-on-dark">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-[13px] font-medium text-paper dark:bg-foreground dark:text-background">
         {initialsOf(name ?? null, email ?? '?')}
       </span>
-      <span className="min-w-0 flex-1 truncate text-[15px] text-ink dark:text-foreground">
+      <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink dark:text-foreground">
         {label}
       </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button variant="ghost" size="icon-sm" aria-label={tNav('openUserMenu')} />
-          }
-        >
-          <MoreHorizontal className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="top">
-          <DropdownMenuItem onClick={onSignOut}>
-            <LogOut aria-hidden className="size-3.5" />
-            {tCommon('signOut')}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button variant="ghost" size="sm" onClick={onSignOut}>
+        <LogOut aria-hidden />
+        {tCommon('signOut')}
+      </Button>
     </div>
   );
 }
@@ -214,8 +297,10 @@ function ConsoleShellInner({
   const { data: session } = authClient.useSession();
   const { role, loading: roleLoading } = useActiveRole();
   const { badges } = useConsoleData(isOwnerOrAdmin(role), roleLoading);
+  const waitingTotal = badges.queue + badges.review;
   const backAction = useMobileBackAction();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [titleDetail, setTitleDetail] = useState<string | null>(null);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -227,7 +312,12 @@ function ConsoleShellInner({
     }
   }, [roleLoading, role, pathname, router]);
 
-  const groups = consoleGroupsForRole(OSS_CONSOLE_GROUPS, isOwnerOrAdmin(role));
+  const setup = useSetupState();
+  const groups = consoleGroupsForSetup(
+    consoleGroupsForRole(OSS_CONSOLE_GROUPS, isOwnerOrAdmin(role)),
+    !setup.loading && setup.isFirstRun,
+  );
+  const width = isFullBleed(pathname) ? 'max-w-none' : 'max-w-[1440px]';
   const activeItem = groups
     .flatMap((g) => g.items)
     .find((item) => isConsoleItemActive(pathname, item.href));
@@ -240,38 +330,29 @@ function ConsoleShellInner({
     })();
   };
 
-  return (
-    <div className="grid h-full min-h-0 grid-cols-1 md:grid-cols-[280px_minmax(0,1fr)]">
-      <aside className="hidden min-h-0 flex-col border-r border-ink bg-bone md:flex dark:border-rule-on-dark dark:bg-secondary">
-        <div className="flex items-center gap-3 px-5 pb-4 pt-5">
-          <BrandHead
-            brand={brand}
-            brandHref={brandHref}
-            logoSrc={logoSrc}
-            logoSize={44}
-            logoClassName="size-11"
-            headSlot={headSlot}
-            brandClassName="text-[15px] font-medium text-ink dark:text-foreground"
-          />
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto py-3">
-          <NavList groups={groups} badges={badges} />
-        </div>
-        <UserFooter
-          name={session?.user?.name}
-          email={session?.user?.email}
-          onSignOut={signOut}
-        />
-      </aside>
+  const sectionLabel = activeItem ? tNav(activeItem.labelKey) : null;
+  useDocumentTitle(documentTitle([titleDetail, sectionLabel, brand], 'Munin'));
 
-      <div className="flex min-h-0 min-w-0 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-ink bg-bone px-4 md:hidden dark:border-rule-on-dark dark:bg-background">
+  const allItems = groups.flatMap((g) => g.items);
+  const primaryItems = allItems.filter((item) => !item.trailingArrow);
+  const utilityItems = allItems.filter((item) => item.trailingArrow);
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      <a
+        href="#main-content"
+        className="fixed left-4 top-3 z-50 -translate-y-[200%] rounded-full bg-ink px-4 py-2 text-[14.5px] font-medium text-paper outline-none focus:translate-y-0 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background dark:bg-foreground dark:text-background"
+      >
+        {tNav('skipToContent')}
+      </a>
+      <header className="z-30 shrink-0 border-b border-rule-soft bg-background dark:border-rule-on-dark">
+        <div className={cn('mx-auto flex h-[62px] w-full items-center gap-3 px-5 md:gap-4 md:px-8', width)}>
           {backAction ? (
             <button
               type="button"
               onClick={backAction.onBack}
               aria-label={backAction.label}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left md:hidden"
             >
               <ArrowLeft aria-hidden className="size-4 shrink-0 text-ink dark:text-foreground" />
               {backAction.title ? (
@@ -280,50 +361,92 @@ function ConsoleShellInner({
                     {backAction.title}
                   </span>
                   {backAction.meta ? (
-                    <span className="truncate font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+                    <span className="truncate text-[13px] font-medium text-ink-mute">
                       {backAction.meta}
                     </span>
                   ) : null}
                 </span>
               ) : (
-                <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
-                  {backAction.label}
-                </span>
+                <span className="text-[13px] font-medium text-ink-label">{backAction.label}</span>
               )}
             </button>
-          ) : (
-            <>
-              <BrandHead
-                brand={brand}
-                brandHref={brandHref}
-                logoSrc={logoSrc}
-                logoSize={26}
-                logoClassName="size-[26px]"
-                headSlot={headSlot}
-                brandClassName="text-sm font-medium text-ink dark:text-foreground"
-              />
-              <button
-                type="button"
-                onClick={() => setMenuOpen(true)}
-                aria-label={tNav('openMenu')}
-                className="ml-auto flex items-center gap-2.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label"
-              >
-                {activeItem ? <span>{tNav(activeItem.labelKey)}</span> : null}
-                <Menu aria-hidden className="size-4 text-ink dark:text-foreground" />
-              </button>
-            </>
-          )}
-        </header>
+          ) : null}
+          <div
+            className={cn(
+              'flex h-10 min-w-0 shrink items-center gap-2.5 rounded-full bg-paper-deep py-1 pl-1.5 pr-3 md:shrink-0 md:pr-4 dark:bg-white/[0.06]',
+              backAction ? 'hidden md:flex' : 'flex',
+            )}
+          >
+            <BrandHead
+              brand={brand}
+              brandHref={brandHref}
+              logoSrc={logoSrc}
+              logoSize={28}
+              logoClassName="size-7"
+              headSlot={headSlot}
+              brandClassName="max-w-[200px] text-[14.5px] font-semibold text-ink dark:text-foreground"
+            />
+          </div>
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip bg-paper dark:bg-background">
-          {children}
-        </main>
-      </div>
+          <TopNav items={primaryItems} badges={badges} />
+
+          <div className="ml-auto flex min-w-0 items-center gap-1.5">
+            {utilityItems.map((item) => {
+              const active = isConsoleItemActive(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'hidden h-9 items-center gap-2 whitespace-nowrap rounded-full px-3 text-[14.5px] transition-colors duration-fast ease-munin lg:flex',
+                    active
+                      ? 'font-semibold text-ink dark:text-foreground'
+                      : 'text-ink-mute hover:bg-paper-deep hover:text-ink dark:hover:bg-white/[0.08] dark:hover:text-foreground',
+                  )}
+                >
+                  <Settings aria-hidden className="size-4" />
+                  {tNav(item.labelKey)}
+                </Link>
+              );
+            })}
+            <div className="hidden lg:block">
+              <UserMenu
+                name={session?.user?.name}
+                email={session?.user?.email}
+                onSignOut={signOut}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label={
+                waitingTotal > 0 ? tNav('openMenuWaiting', { count: waitingTotal }) : tNav('openMenu')
+              }
+              className="flex h-9 min-w-0 items-center gap-2 rounded-full px-2.5 text-[14.5px] font-medium text-ink hover:bg-paper-deep lg:hidden dark:text-foreground dark:hover:bg-white/[0.08]"
+            >
+              {activeItem ? <span className="truncate">{tNav(activeItem.labelKey)}</span> : null}
+              {waitingTotal > 0 ? <NavCount count={waitingTotal} /> : null}
+              <Menu aria-hidden className="size-5 shrink-0 text-ink dark:text-foreground" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-clip bg-background outline-none"
+      >
+        <DocumentTitleDetailContext.Provider value={setTitleDetail}>
+          <div className={cn('mx-auto h-full w-full', width)}>{children}</div>
+        </DocumentTitleDetailContext.Provider>
+      </main>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="max-w-[320px] border-0 p-0">
-          <div className="flex h-full flex-col bg-bone dark:bg-secondary">
-            <div className="flex items-center gap-2.5 px-5 pb-2 pt-5 font-sans text-[15px] font-medium tracking-normal text-ink dark:text-foreground">
+          <div className="flex h-full flex-col bg-background">
+            <div className="flex items-center gap-2.5 px-5 pb-4 pt-5 font-sans text-[14.5px] font-semibold tracking-normal text-ink dark:text-foreground">
               <BrandMark href={brandHref} label={brand}>
                 <Image src={logoSrc} alt="" aria-hidden width={26} height={26} className={cn('block size-[26px] shrink-0 object-contain', logoDarkClass(logoSrc))} />
               </BrandMark>
@@ -333,7 +456,7 @@ function ConsoleShellInner({
                   <div className="min-w-0">{headSlot}</div>
                 </>
               ) : (
-                <SheetTitle className="min-w-0 truncate font-sans text-[15px] font-medium tracking-normal">
+                <SheetTitle className="min-w-0 truncate font-sans text-[14.5px] font-semibold tracking-normal">
                   {brand}
                 </SheetTitle>
               )}
@@ -341,7 +464,7 @@ function ConsoleShellInner({
             <div className="min-h-0 flex-1 overflow-y-auto py-2">
               <NavList groups={groups} badges={badges} onNavigate={() => setMenuOpen(false)} />
             </div>
-            <UserFooter
+            <SheetUserFooter
               name={session?.user?.name}
               email={session?.user?.email}
               onSignOut={signOut}

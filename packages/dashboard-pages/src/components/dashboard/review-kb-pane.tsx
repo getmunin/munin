@@ -49,7 +49,7 @@ export function ReviewKbPane({
   );
 
   if (!item) {
-    return <section className="hidden min-h-0 flex-col bg-paper-deep md:flex dark:bg-secondary" />;
+    return <section className="hidden min-h-0 flex-col bg-paper md:flex dark:bg-background" />;
   }
 
   const space = item.raw.proposedTargetSpaceSlug ?? DEFAULT_CURATION_TARGET_SPACE;
@@ -59,15 +59,15 @@ export function ReviewKbPane({
     <section className="flex min-h-0 flex-col overflow-y-auto bg-paper dark:bg-background">
       <div className="flex flex-1 flex-col gap-5 px-5 pb-8 pt-6 md:px-7">
         <div className="flex flex-col gap-2.5">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-cobalt dark:text-cobalt-soft">
+          <div className="text-[13px] font-medium text-ink-mute">
             {isRevision
               ? t('kindRevisionOf', { title: item.raw.revisesDocumentTitle ?? item.title })
               : t('kindNew')}
           </div>
-          <h2 className="max-w-[42ch] font-serif text-[26px] font-normal leading-[1.2] text-ink md:text-[30px] dark:text-foreground">
+          <h2 className="max-w-[42ch] text-[24px] leading-[1.14] text-ink md:text-[28px] dark:text-foreground font-semibold tracking-title">
             {item.title}
           </h2>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-ink-mute">
             <span>{space}</span>
             <span aria-hidden>·</span>
             <span>{age(item.createdAt)}</span>
@@ -88,19 +88,19 @@ export function ReviewKbPane({
         <div className="flex flex-col gap-5 border-t border-rule-soft pt-5 dark:border-rule-on-dark">
           {passage ? (
             <div className="flex flex-col gap-2.5">
-              <div className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+              <div className="text-[13px] font-medium text-ink-label">
                 {t('changedPassage')}
               </div>
               <p className="max-w-[62ch] text-[14.5px] leading-relaxed text-ink-soft dark:text-foreground/70">
                 {passage.before}
               </p>
               <div className="flex items-center gap-3">
-                <span aria-hidden className="font-mono text-[13px] text-cobalt dark:text-cobalt-soft">
+                <span aria-hidden className="font-mono text-[13px] text-ink-mute">
                   →
                 </span>
                 <span aria-hidden className="h-px flex-1 bg-rule-soft dark:bg-rule-on-dark" />
               </div>
-              <p className="max-w-[58ch] font-serif text-lg leading-[1.45] text-ink dark:text-foreground">
+              <p className="max-w-[58ch] text-lg leading-[1.45] text-ink dark:text-foreground font-semibold tracking-tight">
                 {passage.after}
               </p>
             </div>
@@ -108,11 +108,11 @@ export function ReviewKbPane({
 
           <div className="flex flex-col gap-[11px]">
             {passage ? (
-              <div className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+              <div className="text-[13px] font-medium text-ink-label">
                 {t('bodyLabelRevision')}
               </div>
             ) : null}
-            <div className="max-w-[62ch] text-[15px] leading-[1.65] text-ink dark:text-foreground">
+            <div className="max-w-[62ch] text-[14.5px] leading-[1.65] text-ink dark:text-foreground">
               <Markdown>{stripLeadingHeading(item.raw.body)}</Markdown>
             </div>
           </div>

@@ -1,17 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Button, BodyDiff, Pill, cn } from '@getmunin/ui';
 import { diffLines } from '@getmunin/types';
 import { useRelative } from '../../lib/use-relative';
 import { Markdown, ModulePill, toDateTimeLocalValue, useCmdEnter } from './queue-panes/shared';
 import { readOutreachEvidence, type OutreachProposalDto } from './queue-panes/types';
+import { describeEvidenceChip, describeKbRef } from './queue-panes/outreach-evidence-chips';
 import type { QueueActionError } from './inbox-types';
 import { QueueActionErrorBanner } from './queue-action-error';
 import { MoreActionsSheet, MoreActionsTrigger } from './pane-more-actions';
 import { MetaArrow } from './meta-arrow';
 import { PaneNotice } from './pane-notice';
+import { ContactLine } from './contact-line';
 
 export type OutreachQueueItem = {
   id: string;
@@ -127,6 +129,15 @@ export function ReviewOutreachPane({
   }, []);
 
   const parsedEvidence = useMemo(() => readOutreachEvidence(evidence), [evidence]);
+  const evidenceField = (field: string) =>
+    t.has(`evidenceField.${field}`) ? t(`evidenceField.${field}` as never) : field.replace(/[_-]+/g, ' ');
+  const evidenceText = (chip: { label: string; value: string }) => {
+    const parts = describeEvidenceChip(chip);
+    const fact = parts.field ? t('evidenceFact', { field: evidenceField(parts.field), value: parts.value }) : parts.value;
+    if (parts.group) return t(parts.group === 'contact' ? 'evidenceContact' : 'evidenceCompany', { fact });
+    if (parts.field) return fact.charAt(0).toUpperCase() + fact.slice(1);
+    return t('evidenceLabelled', { label: parts.label, value: parts.value });
+  };
   const stamp = (d: Date) =>
     format.dateTime(d, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const timeOnly = (d: Date) => format.dateTime(d, { hour: '2-digit', minute: '2-digit' });
@@ -161,17 +172,17 @@ export function ReviewOutreachPane({
         <header className="flex flex-col gap-2.5 max-md:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <ModulePill kind="outreach">{t('eyebrow')}</ModulePill>
-            <Pill tone="ink" marker="none" fill="solid">
+            <Pill tone="ink" marker="none">
               {t(`channel_${channelType}` as 'channel_email')}
             </Pill>
-            <Pill tone="draft" marker="none">
+            <Pill tone="ink" marker="none">
               {kindLabel}
             </Pill>
-            <span className="ml-auto font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+            <span className="ml-auto text-[13px] font-medium text-ink-mute">
               {(proposal.journey?.name ?? proposal.campaign?.name) ?? t('campaignUnknown')} · {age(item.createdAt)}
             </span>
           </div>
-          <h2 className="font-serif text-[26px] font-normal leading-[1.1] tracking-tight text-ink md:text-[29px] dark:text-foreground">
+          <h2 className="text-[24px] leading-[1.14] tracking-title text-ink md:text-[28px] dark:text-foreground font-semibold">
             {contactName ?? t('contactUnknown')}
             {companyName ? (
               <>
@@ -182,11 +193,7 @@ export function ReviewOutreachPane({
               </>
             ) : null}
           </h2>
-          {destination ? (
-            <span className="font-mono text-[10.5px] tracking-meta text-ink dark:text-foreground">
-              {destination}
-            </span>
-          ) : null}
+          {isEmail ? null : <ContactLine address={destination} />}
         </header>
 
         {destination ? null : <PaneNotice>{t(isEmail ? 'noEmail' : 'noPhone')}</PaneNotice>}
@@ -207,7 +214,7 @@ export function ReviewOutreachPane({
                 <button
                   type="button"
                   onClick={revealDiff}
-                  className="inline-flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-cobalt underline-offset-[3px] hover:underline dark:text-cobalt-soft"
+                  className="inline-flex items-center gap-1 text-[13px] font-medium text-cobalt underline-offset-[3px] hover:underline dark:text-cobalt-soft"
                 >
                   {t('seeDiff')}
                   <MetaArrow />
@@ -236,23 +243,23 @@ export function ReviewOutreachPane({
           </PaneNotice>
         ) : null}
 
-        <div className="border border-ink dark:border-rule-on-dark">
+        <div className="overflow-hidden rounded-card border border-rule-soft dark:border-rule-on-dark">
           {isEmail ? (
             <div className="grid grid-cols-[54px_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-rule-soft bg-paper-deep px-4 py-3 dark:border-rule-on-dark dark:bg-secondary">
               <EnvelopeLabel>{t('from')}</EnvelopeLabel>
-              <span className="text-[12.5px] text-ink dark:text-foreground">
+              <span className="text-[13px] text-ink dark:text-foreground">
                 {[proposal.delivery?.senderName, proposal.delivery?.sender]
                   .filter(Boolean)
                   .join(' · ') || t('senderUnknown')}
               </span>
               <EnvelopeLabel>{t('to')}</EnvelopeLabel>
-              <span className="text-[12.5px] text-ink dark:text-foreground">
+              <span className="text-[13px] text-ink dark:text-foreground">
                 {[contactName, destination].filter(Boolean).join(' · ') || t('contactUnknown')}
               </span>
               {shownSubject ? (
                 <>
                   <EnvelopeLabel>{t('subject')}</EnvelopeLabel>
-                  <span className="text-[12.5px] font-medium text-ink dark:text-foreground">
+                  <span className="text-[13px] font-medium text-ink dark:text-foreground">
                     {shownSubject}
                   </span>
                 </>
@@ -261,11 +268,11 @@ export function ReviewOutreachPane({
           ) : (
             <div className="flex items-center gap-3 border-b border-rule-soft bg-paper-deep px-4 py-2.5 dark:border-rule-on-dark dark:bg-secondary">
               <EnvelopeLabel>{isVoice ? t('callsFrom') : t('textsFrom')}</EnvelopeLabel>
-              <span className="text-[12.5px] text-ink dark:text-foreground">
+              <span className="text-[13px] text-ink dark:text-foreground">
                 {proposal.delivery?.sender ?? t('senderUnknown')}
               </span>
               {!isVoice ? (
-                <span className="ml-auto font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+                <span className="ml-auto text-[13px] font-medium text-ink-mute">
                   {t('smsSegments', { count: segments, chars: shownBody.length })}
                 </span>
               ) : null}
@@ -283,30 +290,23 @@ export function ReviewOutreachPane({
           ) : (
             <div className="flex flex-col gap-3 bg-bone px-5 py-5 text-[14.5px] leading-[1.7] text-ink dark:bg-secondary dark:text-foreground">
               {preview ? (
-                <span className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+                <span className="text-[13px] font-medium text-ink-mute">
                   {t('mergeFilled')}
                 </span>
               ) : null}
               <Markdown>{shownBody}</Markdown>
               {appendsCta || appendsUnsubscribe ? (
-                <div className="mt-1 flex flex-col gap-2 border-t border-dashed border-ink-mute pt-3">
-                  <span className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
-                    {t('appendedOnSend')}
-                  </span>
+                <div className="mt-1 flex flex-col gap-1 rounded-input bg-ink/[0.04] px-4 py-3 text-[13px] leading-[1.5] dark:bg-white/[0.05]">
+                  <span className="font-medium text-ink-soft dark:text-foreground/70">{t('appendedOnSend')}</span>
                   {appendsCta ? (
-                    <span className="break-all font-mono text-[12.5px] text-ink-soft dark:text-foreground/70">
+                    <span className="break-all text-ink-soft dark:text-foreground/70">
                       {ctaUrl ?? t('ctaUrlUnknown')}
                     </span>
                   ) : null}
                   {appendsUnsubscribe ? (
-                    <>
-                      <span aria-hidden className="font-mono text-[12.5px] text-ink-mute">
-                        ---
-                      </span>
-                      <span className="text-[13px] text-ink-soft underline underline-offset-[3px] dark:text-foreground/70">
-                        {t('unsubscribeWord')}
-                      </span>
-                    </>
+                    <span className="text-ink-soft underline underline-offset-[3px] dark:text-foreground/70">
+                      {t('unsubscribeWord')}
+                    </span>
                   ) : null}
                 </div>
               ) : null}
@@ -320,7 +320,7 @@ export function ReviewOutreachPane({
               type="button"
               onClick={() => setDiffOpen((open) => !open)}
               aria-expanded={diffOpen}
-              className="flex items-baseline justify-between gap-4 border-t border-rule-soft pt-3 text-left font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label transition-colors duration-fast hover:text-ink dark:border-rule-on-dark dark:hover:text-foreground"
+              className="flex items-baseline justify-between gap-4 border-t border-rule-soft pt-3 text-left text-[13px] font-medium text-ink-label transition-colors duration-fast hover:text-ink dark:border-rule-on-dark dark:hover:text-foreground"
             >
               <span>{t('diffSummary', { count: editCount })}</span>
               <span className="shrink-0 text-cobalt dark:text-cobalt-soft">
@@ -339,35 +339,30 @@ export function ReviewOutreachPane({
         ) : null}
 
         {parsedEvidence ? (
-          <div className="flex flex-col gap-2.5 border-t border-ink pt-4 dark:border-rule-on-dark">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+          <div className="flex flex-col gap-2.5 border-t border-rule-soft pt-4 dark:border-rule-on-dark">
+            <span className="text-[13px] font-medium text-ink-label">
               {t('whyThis')}
             </span>
             {parsedEvidence.prose.map((line) => (
               <p
                 key={line}
-                className="max-w-[62ch] text-[14px] leading-relaxed text-ink dark:text-foreground"
+                className="max-w-[62ch] text-[14.5px] leading-relaxed text-ink dark:text-foreground"
               >
                 {line}
               </p>
             ))}
             {parsedEvidence.kbRefs.length > 0 || parsedEvidence.chips.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
-                {parsedEvidence.kbRefs.map((ref) => (
-                  <span
-                    key={ref}
-                    className="border border-rule-soft px-2 py-[3px] font-mono text-[10px] tracking-meta text-ink-soft dark:border-rule-on-dark dark:text-foreground/70"
-                  >
-                    {t('kbChip', { id: ref.replace(/^kb:\/\//, '') })}
-                  </span>
-                ))}
+                {parsedEvidence.kbRefs.map((ref) => {
+                  const title = describeKbRef(ref);
+                  return (
+                    <EvidenceChip key={ref} title={ref}>
+                      {title ? t('evidenceArticle', { title }) : t('evidenceArticleUntitled')}
+                    </EvidenceChip>
+                  );
+                })}
                 {parsedEvidence.chips.map((chip) => (
-                  <span
-                    key={`${chip.label}-${chip.value}`}
-                    className="border border-rule-soft px-2 py-[3px] font-mono text-[10px] tracking-meta text-ink-soft dark:border-rule-on-dark dark:text-foreground/70"
-                  >
-                    {chip.label} = {chip.value}
-                  </span>
+                  <EvidenceChip key={`${chip.label}-${chip.value}`}>{evidenceText(chip)}</EvidenceChip>
                 ))}
               </div>
             ) : null}
@@ -375,11 +370,11 @@ export function ReviewOutreachPane({
         ) : null}
 
         {!editing ? (
-          <div className="flex flex-col gap-2.5 border-t border-ink pt-4 dark:border-rule-on-dark">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+          <div className="flex flex-col gap-2.5 border-t border-rule-soft pt-4 dark:border-rule-on-dark">
+            <span className="text-[13px] font-medium text-ink-label">
               {t('whenItGoes')}
             </span>
-            <div className="flex flex-col border border-rule-soft dark:border-rule-on-dark">
+            <div className="flex flex-col overflow-hidden rounded-card border border-rule-soft dark:border-rule-on-dark">
               {proposedSendAt ? (
                 <SendOption
                   selected={choice === 'proposed'}
@@ -413,7 +408,7 @@ export function ReviewOutreachPane({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule-soft pt-3 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute dark:border-rule-on-dark">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule-soft pt-3 text-[13px] font-medium text-ink-mute dark:border-rule-on-dark">
           <span>
             {proposal.proposedByActorType === 'user' ? t('draftedByUser') : t('draftedByAgent')} ·{' '}
             {age(item.createdAt)}
@@ -452,7 +447,7 @@ export function ReviewOutreachPane({
               <Button variant="ghost" onClick={cancelEdit} className="max-md:h-11 max-md:flex-1">
                 {t('cancel')}
               </Button>
-              <span className="hidden font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute md:ml-auto md:inline">
+              <span className="hidden text-[13px] font-medium text-ink-mute md:ml-auto md:inline">
                 {t('shortcutSave')}
               </span>
             </>
@@ -483,7 +478,7 @@ export function ReviewOutreachPane({
               >
                 {t('dismiss')}
               </Button>
-              <span className="hidden font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute md:ml-auto md:inline">
+              <span className="hidden text-[13px] font-medium text-ink-mute md:ml-auto md:inline">
                 {t('shortcutApprove')}
               </span>
             </>
@@ -509,7 +504,7 @@ function approveLabel(
 
 function EnvelopeLabel({ children }: { children: string }) {
   return (
-    <span className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">{children}</span>
+    <span className="text-[13px] font-medium text-ink-mute">{children}</span>
   );
 }
 
@@ -539,7 +534,7 @@ function SendOption({
       />
       <span
         className={cn(
-          'min-w-0 flex-1 text-[13.5px] leading-snug text-ink dark:text-foreground',
+          'min-w-0 flex-1 text-[13px] leading-snug text-ink dark:text-foreground',
           !selected && 'text-ink-soft dark:text-foreground/70',
         )}
       >
@@ -573,4 +568,15 @@ function tomorrow(): Date {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   return d;
+}
+
+function EvidenceChip({ children, title }: { children: ReactNode; title?: string }) {
+  return (
+    <span
+      title={title}
+      className="rounded-full bg-ink/[0.06] px-3 py-1 text-[13px] text-ink-soft dark:bg-white/[0.08] dark:text-foreground/80"
+    >
+      {children}
+    </span>
+  );
 }

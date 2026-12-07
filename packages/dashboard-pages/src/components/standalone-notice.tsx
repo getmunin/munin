@@ -25,14 +25,14 @@ export function StandaloneNotice({
       <div className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-6">
         <Image src={logoSrc} alt="Munin" width={40} height={40} className={cn('block', logoDarkClass(logoSrc))} priority />
         <Eyebrow tone="muted">{eyebrow}</Eyebrow>
-        <h1 className="font-serif text-4xl md:text-5xl leading-[1.05] font-normal tracking-tight text-ink dark:text-foreground">
+        <h1 className="text-[30px] md:text-[36px] leading-[1.1] tracking-display text-ink dark:text-foreground font-semibold">
           {title}
         </h1>
         <p className="max-w-xl text-base leading-[1.5] text-ink-soft dark:text-foreground/80">
           {lede}
         </p>
         {footnote ? (
-          <p className="font-mono text-[11px] text-ink-soft dark:text-foreground/80">{footnote}</p>
+          <p className="font-mono text-[13px] text-ink-soft dark:text-foreground/80">{footnote}</p>
         ) : null}
         {action ? <div className="pt-2">{action}</div> : null}
       </div>
@@ -41,5 +41,5 @@ export function StandaloneNotice({
 }
 
 export function noticeEmphasis(chunks: ReactNode): ReactNode {
-  return <em className="font-serif italic text-cobalt dark:text-cobalt-soft">{chunks}</em>;
+  return <em className="not-italic">{chunks}</em>;
 }

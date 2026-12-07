@@ -25,10 +25,10 @@ export interface TopicOption {
 }
 
 const LABEL_CLASS =
-  'font-mono text-[10px] font-medium uppercase tracking-meta text-ink-label';
+  'text-[13px] font-medium text-ink-label';
 const FIELD_CLASS = 'h-10 w-full text-sm';
 const MONO_ACTION_CLASS =
-  'shrink-0 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute transition-colors duration-fast hover:text-ink dark:hover:text-foreground';
+  'shrink-0 text-[13px] font-medium text-ink-mute transition-colors duration-fast hover:text-ink dark:hover:text-foreground';
 
 export function ConversationFiltersTrigger({
   filters,
@@ -49,10 +49,10 @@ export function ConversationFiltersTrigger({
       aria-label={t('label')}
       title={t('label')}
       className={cn(
-        'flex w-[42px] shrink-0 items-center justify-center rounded-input border transition-colors duration-fast md:w-[38px]',
+        'flex size-9 shrink-0 items-center justify-center rounded-full transition-colors duration-fast',
         highlight
-          ? 'border-cobalt text-cobalt dark:border-cobalt-soft dark:text-cobalt-soft'
-          : 'border-rule-soft text-ink-mute hover:text-ink dark:border-rule-on-dark dark:hover:text-foreground',
+          ? 'bg-cobalt-tint text-cobalt dark:text-cobalt-soft'
+          : 'bg-paper-deep text-ink-mute hover:bg-paper-deeper hover:text-ink dark:bg-secondary dark:hover:text-foreground',
       )}
     >
       <Funnel aria-hidden className="size-4" />
@@ -114,13 +114,13 @@ export function ConversationFiltersReceipt({
 
   return (
     <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2">
-      <span className="shrink-0 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+      <span className="shrink-0 text-[13px] font-medium text-ink-mute">
         {t('showing')}
       </span>
       {tokens.map((token) => (
         <span
           key={token.key}
-          className="inline-flex items-center gap-2 bg-ink px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-meta text-paper dark:bg-foreground dark:text-background"
+          className="inline-flex items-center gap-2 rounded-full bg-cobalt-tint px-3 py-1 text-[13px] font-medium text-cobalt dark:text-cobalt-soft"
         >
           {token.dimension} · {token.value}
           <button
@@ -154,7 +154,7 @@ export function ConversationFiltersPanel({
     onChange({ ...filters, [key]: value });
 
   return (
-    <div className="shrink-0 border-b border-ink bg-paper-deep px-5 py-4 dark:border-rule-on-dark dark:bg-secondary">
+    <div className="shrink-0 border-b border-rule-soft bg-paper-deep px-5 py-4 dark:border-rule-on-dark dark:bg-secondary">
       <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
           <span className={LABEL_CLASS}>{t('status')}</span>

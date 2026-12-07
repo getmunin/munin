@@ -54,21 +54,21 @@ describe('ApiKeysPage scope picker', () => {
     vi.clearAllMocks();
   });
 
-  it('mints a full-access key by default', async () => {
+  it('mints a full-access key only when full access is turned on', async () => {
     renderWithProviders(<ApiKeysPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Mint API key' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'test-key' } });
+    fireEvent.click(screen.getByText('Full access'));
     fireEvent.click(screen.getByRole('button', { name: /Mint key/ }));
 
     await waitFor(() => expect(postedScopes()).toEqual(['*']));
   });
 
-  it('mints a scoped key when full access is turned off', async () => {
+  it('mints a scoped key from the default picker', async () => {
     renderWithProviders(<ApiKeysPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Mint API key' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'test-key' } });
 
-    fireEvent.click(screen.getByText('Full access'));
     fireEvent.click(screen.getAllByText('Read')[0]!);
     fireEvent.click(screen.getAllByText('Write')[1]!);
 
@@ -82,12 +82,10 @@ describe('ApiKeysPage scope picker', () => {
     });
   });
 
-  it('disables minting when no scope is selected', async () => {
+  it('disables minting until a scope is selected', async () => {
     renderWithProviders(<ApiKeysPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Mint API key' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'test-key' } });
-
-    fireEvent.click(screen.getByText('Full access'));
 
     expect(screen.getByRole('button', { name: /Mint key/ }).hasAttribute('disabled')).toBe(true);
   });

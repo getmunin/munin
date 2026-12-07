@@ -46,7 +46,7 @@ function BodyDiff({
   return (
     <div
       className={cn(
-        "border-[1px] border-ink bg-paper text-[13px] leading-relaxed dark:border-rule-on-dark dark:bg-card",
+        "border-[1px] border-rule-soft bg-paper text-[13px] leading-relaxed dark:border-rule-on-dark dark:bg-card rounded-sm",
         wrap ? "overflow-x-hidden" : "overflow-x-auto",
         className,
       )}

@@ -11,6 +11,7 @@ import { describeRef, refIdFromHref, refUrlTransform, remarkRefTokens } from './
 import type { CmsRefExpanded, QueueItem } from './types';
 import { QueueActionErrorBanner } from '../queue-action-error';
 import type { QueueActionError } from '../inbox-types';
+import { QUEUE_KIND_ICONS } from '../queue-kind-icon';
 
 
 export const MD_COMPONENTS: Components = {
@@ -21,12 +22,12 @@ export const MD_COMPONENTS: Components = {
   strong: ({ children }) => (
     <strong className="font-semibold text-ink dark:text-foreground">{children}</strong>
   ),
-  em: ({ children }) => <em className="italic">{children}</em>,
-  h1: ({ children }) => <p className="mb-2 font-serif text-base font-medium">{children}</p>,
-  h2: ({ children }) => <p className="mb-2 font-serif text-base font-medium">{children}</p>,
-  h3: ({ children }) => <p className="mb-2 font-serif text-base font-medium">{children}</p>,
+  em: ({ children }) => <em className="not-italic">{children}</em>,
+  h1: ({ children }) => <p className="mb-2 text-base font-medium tracking-tight">{children}</p>,
+  h2: ({ children }) => <p className="mb-2 text-base font-medium tracking-tight">{children}</p>,
+  h3: ({ children }) => <p className="mb-2 text-base font-medium tracking-tight">{children}</p>,
   code: ({ children }) => (
-    <code className="font-mono text-xs bg-paper-deep px-1 py-0.5 dark:bg-secondary">
+    <code className="font-mono text-[13px] bg-paper-deep px-1 py-0.5 dark:bg-secondary">
       {children}
     </code>
   ),
@@ -45,12 +46,12 @@ export const MD_COMPONENTS: Components = {
     </div>
   ),
   th: ({ children }) => (
-    <th className="border-[1px] border-rule-soft px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label dark:border-rule-on-dark">
+    <th className="border-[1px] border-rule-soft px-2 py-1 text-[13px] font-medium text-ink-label dark:border-rule-on-dark rounded-sm">
       {children}
     </th>
   ),
   td: ({ children }) => (
-    <td className="border-[1px] border-rule-soft px-2 py-1 align-top dark:border-rule-on-dark">
+    <td className="border-[1px] border-rule-soft px-2 py-1 align-top dark:border-rule-on-dark rounded-sm">
       {children}
     </td>
   ),
@@ -133,7 +134,7 @@ function EntryRefChip({
       <span>{linkText}</span>
       <span
         className={cn(
-          'font-mono text-[10px] uppercase tracking-eyebrow',
+          'text-[13px] font-medium',
           ref.resolved && !ref.localeFallback
             ? 'text-ink-mute dark:text-foreground/60'
             : 'text-destructive',
@@ -180,7 +181,7 @@ export function PreviewStage({
             <span className="size-2.5 rounded-full bg-ink/15 dark:bg-foreground/20" />
             <span className="size-2.5 rounded-full bg-ink/15 dark:bg-foreground/20" />
           </span>
-          <span className="min-w-0 flex-1 truncate rounded-[4px] border-[1px] border-rule-soft bg-paper px-2.5 py-1 font-mono text-[11px] text-ink-mute dark:border-rule-on-dark dark:bg-background">
+          <span className="min-w-0 flex-1 truncate rounded-[4px] border-[1px] border-rule-soft bg-paper px-2.5 py-1 font-mono text-[13px] text-ink-mute dark:border-rule-on-dark dark:bg-background">
             {address}
           </span>
         </div>
@@ -207,7 +208,7 @@ export function ViewTab({
       onClick={onSelect}
       aria-current={active ? 'true' : undefined}
       className={cn(
-        '-mb-px flex items-center gap-1.5 border-b-2 py-3 font-mono text-[10px] font-medium uppercase tracking-eyebrow transition-colors duration-fast',
+        '-mb-px flex items-center gap-1.5 border-b-2 py-3 text-[13px] font-medium transition-colors duration-fast',
         active
           ? 'border-cobalt text-ink dark:border-cobalt-soft dark:text-foreground'
           : 'border-transparent text-ink-mute hover:text-ink dark:hover:text-foreground',
@@ -279,10 +280,10 @@ export function PaneLoadFailed({
       className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center"
       role="alert"
     >
-      <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-destructive">
+      <p className="text-[13px] font-medium text-destructive">
         {eyebrow}
       </p>
-      <h3 className="font-serif text-xl leading-tight text-ink dark:text-foreground">{title}</h3>
+      <h3 className="text-[22px] leading-tight tracking-title text-ink dark:text-foreground font-semibold">{title}</h3>
       <p className="text-sm text-ink-mute">{reason}</p>
       <Button
         type="button"
@@ -332,11 +333,11 @@ export function PaneHeader({
             <ModulePill kind={kind}>{pillLabel}</ModulePill>
             {rightExtra}
           </div>
-          <h2 className="font-serif text-2xl leading-tight font-normal tracking-tight text-ink dark:text-foreground">
+          <h2 className="text-[24px] leading-[1.14] tracking-title text-ink md:text-[28px] dark:text-foreground font-semibold">
             {title}
           </h2>
           {meta && (
-            <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <p className="text-[13px] font-medium text-ink-label">
               {meta}
             </p>
           )}
@@ -346,7 +347,7 @@ export function PaneHeader({
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 whitespace-nowrap font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label hover:text-ink dark:hover:text-foreground"
+            className="shrink-0 whitespace-nowrap text-[13px] font-medium text-ink-label hover:text-ink dark:hover:text-foreground"
             aria-label={closeLabel}
           >
             {closeLabel}
@@ -354,49 +355,6 @@ export function PaneHeader({
         ) : null}
       </div>
     </div>
-  );
-}
-
-const MODULE_GLYPHS: Record<QueueItem['kind'], React.ReactNode> = {
-  cms: <rect x="1.4" y="1.4" width="7.2" height="7.2" />,
-  outreach: <circle cx="5" cy="5" r="3.9" />,
-  broadcast: (
-    <>
-      <circle cx="5" cy="5" r="1.7" />
-      <circle cx="5" cy="5" r="3.9" fill="none" stroke="currentColor" strokeWidth="1.2" />
-    </>
-  ),
-  kb: <circle cx="5" cy="5" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.5" />,
-  crm: <path d="M5 0.7 9.3 5 5 9.3 0.7 5Z" />,
-  feedback: <path d="M5 0.9 9.4 8.7 0.6 8.7Z" />,
-  social: (
-    <rect
-      x="1.6"
-      y="1.6"
-      width="6.8"
-      height="6.8"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-    />
-  ),
-};
-
-export function ModuleGlyph({
-  kind,
-  className,
-}: {
-  kind: QueueItem['kind'];
-  className?: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 10 10"
-      className={cn('size-2 shrink-0 fill-current', className)}
-      aria-hidden
-    >
-      {MODULE_GLYPHS[kind]}
-    </svg>
   );
 }
 
@@ -411,35 +369,19 @@ export function ModulePill({
 }) {
   return (
     <Pill tone="ink" marker="none" className={className}>
-      <ModuleGlyph kind={kind} className="size-[7px]" />
+      <ModuleIcon kind={kind} />
       {children}
     </Pill>
   );
 }
 
-export function RowCode({
-  kind,
-  className,
-  children,
-}: {
-  kind: QueueItem['kind'];
-  className?: string;
-  children: string;
-}) {
-  return (
-    <span className={cn('flex shrink-0', className)}>
-      <ModulePill kind={kind}>{children}</ModulePill>
-    </span>
-  );
-}
-
 export function ScheduledNotice({ headline, detail }: { headline: string; detail: string }) {
   return (
-    <section className="border-l-2 border-cobalt px-3 py-2 dark:border-cobalt-soft">
-      <p className="font-serif text-base leading-snug text-cobalt dark:text-cobalt-soft">
+    <section className="rounded-input bg-paper-deep px-4 py-3 dark:bg-card">
+      <p className="text-base font-medium leading-snug text-ink dark:text-foreground">
         {headline}
       </p>
-      <p className="mt-1 text-xs text-ink-mute">{detail}</p>
+      <p className="mt-1 text-[13px] text-ink-mute">{detail}</p>
     </section>
   );
 }
@@ -460,7 +402,7 @@ export function ScheduledFooter({
       <Button variant="outline" onClick={onCancel} disabled={disabled}>
         {cancelLabel}
       </Button>
-      <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+      <span className="text-[13px] font-medium text-ink-label">
         {note}
       </span>
     </div>
@@ -543,7 +485,7 @@ export function PaneFooter({
         {extra}
       </div>
       {shortcut && (
-        <span className="hidden font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label md:inline">
+        <span className="hidden text-[13px] font-medium text-ink-label md:inline">
           {shortcut}
         </span>
       )}
@@ -557,4 +499,9 @@ export function PaneFooter({
     </div>
     </div>
   );
+}
+
+function ModuleIcon({ kind }: { kind: QueueItem['kind'] }) {
+  const Icon = QUEUE_KIND_ICONS[kind];
+  return <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={2} />;
 }

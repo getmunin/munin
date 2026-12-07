@@ -272,7 +272,7 @@ export function CmsQueuePane({
 
   const languageStrip = group ? (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+      <span className="mr-1.5 text-[13px] font-medium text-ink-label">
         {t('cmsLanguages')}
       </span>
       {group.translations.map((tr) => {
@@ -285,7 +285,7 @@ export function CmsQueuePane({
             aria-pressed={open}
             title={t(`cmsLanguageStatus.${tr.status}`, { locale: tr.locale.toUpperCase() })}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-[2px] border-[1px] px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-meta transition-colors duration-fast',
+              'inline-flex items-center gap-1.5 rounded-[2px] border-[1px] px-2.5 py-1 text-[13px] font-medium transition-colors duration-fast',
               open
                 ? 'border-ink bg-ink text-paper dark:border-foreground dark:bg-foreground dark:text-background'
                 : 'border-rule-soft text-ink hover:border-ink dark:border-rule-on-dark dark:text-foreground dark:hover:border-foreground',
@@ -306,7 +306,7 @@ export function CmsQueuePane({
             />
             {tr.locale}
             {tr.id === group.yoursId ? (
-              <span className="text-[10px] normal-case tracking-normal opacity-70">
+              <span className="text-[13px] normal-case tracking-normal opacity-70">
                 {t('cmsLanguageYours')}
               </span>
             ) : null}
@@ -425,7 +425,7 @@ export function CmsQueuePane({
                       href={previewUrl}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="ml-auto inline-flex items-center gap-1 py-3 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-cobalt hover:underline dark:text-cobalt-soft"
+                      className="ml-auto inline-flex items-center gap-1 py-3 text-[13px] font-medium text-cobalt hover:underline dark:text-cobalt-soft"
                     >
                       {t('cmsOpenPreview')}
                       <MetaArrow glyph="↗" />
@@ -451,7 +451,7 @@ export function CmsQueuePane({
                 <PreviewStage address={t('cmsPreviewAddress', { path: previewPath(previewUrl) })}>
                   {previewState !== 'ready' ? (
                     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-paper dark:bg-background">
-                      <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                      <span className="text-[13px] font-medium text-ink-label">
                         {t('cmsPreviewLoading')}
                       </span>
                     </div>
@@ -502,7 +502,7 @@ export function CmsQueuePane({
                         <button
                           type="button"
                           onClick={retryPreview}
-                          className="inline-flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-cobalt hover:underline dark:text-cobalt-soft"
+                          className="inline-flex items-center gap-1 text-[13px] font-medium text-cobalt hover:underline dark:text-cobalt-soft"
                         >
                           {tCommon('retry')}
                           <MetaArrow glyph="⟳" />
@@ -705,7 +705,7 @@ export function CmsQueuePane({
               }}
             >
               <label className="flex flex-col gap-1.5">
-                <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                <span className="text-[13px] font-medium text-ink-label">
                   {t('cmsScheduleLabel')}
                 </span>
                 <input
@@ -720,7 +720,7 @@ export function CmsQueuePane({
                 />
               </label>
               {scheduleError && (
-                <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-destructive">
+                <span className="text-[13px] font-medium text-destructive">
                   {scheduleError}
                 </span>
               )}
@@ -812,7 +812,7 @@ function CompareView({
     );
   }
   const referenceDetail = reference.detail;
-  const labelClass = 'font-mono text-[10px] font-medium uppercase tracking-eyebrow';
+  const labelClass = 'text-[13px] font-medium';
   const columns = 'grid grid-cols-1 gap-x-7 gap-y-2 sm:grid-cols-2';
   const rows = fields.filter(
     (field) => !isEmpty(referenceDetail.data[field.name]) || !isEmpty(openData[field.name]),
@@ -898,14 +898,14 @@ function FieldSection({
     <section className="space-y-2">
       <p
         className={cn(
-          'font-mono text-[10px] font-medium uppercase tracking-eyebrow',
+          'text-[13px] font-medium',
           error ? 'text-destructive' : 'text-ink-mute',
         )}
       >
         {humanizeFieldName(field.name)}
       </p>
       {editing && field.description && (
-        <p className="font-sans text-xs text-ink-mute">{field.description}</p>
+        <p className="font-sans text-[13px] text-ink-mute">{field.description}</p>
       )}
       {editing ? (
         <FieldEditor
@@ -1135,7 +1135,7 @@ function FieldEditor({
       );
     default:
       return (
-        <pre className="w-full overflow-x-auto rounded-input border-[1px] border-rule-soft bg-paper-deep px-3 py-2 font-mono text-xs text-ink-mute dark:border-rule-on-dark dark:bg-secondary">
+        <pre className="w-full overflow-x-auto rounded-input border-[1px] border-rule-soft bg-paper-deep px-3 py-2 font-mono text-[13px] text-ink-mute dark:border-rule-on-dark dark:bg-secondary">
           {JSON.stringify(value, null, 2)}
         </pre>
       );
@@ -1218,7 +1218,7 @@ export function FieldViewer({
     default:
       return (
         <ValueBox>
-          <pre className="w-full overflow-x-auto font-mono text-xs text-ink-mute">
+          <pre className="w-full overflow-x-auto font-mono text-[13px] text-ink-mute">
             {JSON.stringify(value, null, 2)}
           </pre>
         </ValueBox>
@@ -1228,7 +1228,7 @@ export function FieldViewer({
 
 function ValueBox({ children }: { children: React.ReactNode }) {
   return (
-    <div className="border-[1px] border-ink bg-paper px-4 py-3 font-sans text-sm leading-relaxed text-ink dark:bg-card dark:border-rule-on-dark dark:text-foreground">
+    <div className="px-4 py-3 font-sans text-sm leading-relaxed text-ink dark:text-foreground rounded-card bg-card">
       {children}
     </div>
   );
@@ -1252,9 +1252,9 @@ function BlockCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-3 border-[1px] border-rule-soft bg-paper-deep/50 p-3 dark:border-rule-on-dark dark:bg-secondary/40">
+    <div className="space-y-3 border-[1px] border-rule-soft bg-paper-deep/50 p-3 dark:border-rule-on-dark dark:bg-secondary/40 rounded-md">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+        <span className="text-[13px] font-medium text-ink-label">
           {label}
         </span>
         {controls}
@@ -1270,7 +1270,7 @@ function BlockProp({ children }: { children: React.ReactNode }) {
 
 function BlockPropLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">{children}</p>
+    <p className="text-[13px] font-medium text-ink-label">{children}</p>
   );
 }
 
@@ -1298,7 +1298,7 @@ function BlocksViewer({
         if (!block || !bt) {
           return (
             <BlockCard key={key} label={block?.type ?? 'block'}>
-              <pre className="w-full overflow-x-auto font-mono text-xs text-ink-mute">
+              <pre className="w-full overflow-x-auto font-mono text-[13px] text-ink-mute">
                 {JSON.stringify(block?.props ?? raw, null, 2)}
               </pre>
             </BlockCard>
@@ -1438,7 +1438,7 @@ function ListEditor({
 
   if (!itemDef) {
     return (
-      <pre className="w-full overflow-x-auto rounded-input border-[1px] border-rule-soft bg-paper-deep px-3 py-2 font-mono text-xs text-ink-mute dark:border-rule-on-dark dark:bg-secondary">
+      <pre className="w-full overflow-x-auto rounded-input border-[1px] border-rule-soft bg-paper-deep px-3 py-2 font-mono text-[13px] text-ink-mute dark:border-rule-on-dark dark:bg-secondary">
         {JSON.stringify(value, null, 2)}
       </pre>
     );
@@ -1585,7 +1585,7 @@ function BlocksEditor({
         if (!block || !bt) {
           return (
             <BlockCard key={key} label={block?.type ?? 'block'} controls={controls}>
-              <pre className="w-full overflow-x-auto font-mono text-xs text-ink-mute">
+              <pre className="w-full overflow-x-auto font-mono text-[13px] text-ink-mute">
                 {JSON.stringify(block?.props ?? raw, null, 2)}
               </pre>
             </BlockCard>
@@ -1597,7 +1597,7 @@ function BlocksEditor({
               <BlockProp key={pf.name}>
                 <BlockPropLabel>{humanizeFieldName(pf.name)}</BlockPropLabel>
                 {pf.description && (
-                  <p className="font-sans text-xs text-ink-mute">{pf.description}</p>
+                  <p className="font-sans text-[13px] text-ink-mute">{pf.description}</p>
                 )}
                 <FieldEditor
                   field={pf}
@@ -1631,7 +1631,7 @@ function BlocksEditor({
                 <span className="flex flex-col">
                   <span>{blockTypeLabel(bt)}</span>
                   {bt.description && (
-                    <span className="text-xs text-ink-mute">{bt.description}</span>
+                    <span className="text-[13px] text-ink-mute">{bt.description}</span>
                   )}
                 </span>
               </DropdownMenuItem>
@@ -1676,14 +1676,14 @@ function AssetFigure({
   aspectLabel: string;
 }) {
   return (
-    <figure className="border-[1px] border-ink bg-paper dark:border-rule-on-dark dark:bg-card">
+    <figure className="border-[1px] border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-card rounded-sm">
       <div className="relative aspect-[16/9] w-full overflow-hidden">
         <img
           src={asset.publicUrl}
           alt={asset.altText ?? ''}
           className="size-full object-cover"
         />
-        <span className="absolute right-2 bottom-2 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label bg-paper/85 px-1.5 py-0.5 dark:bg-card/85">
+        <span className="absolute right-2 bottom-2 text-[13px] font-medium text-ink-label bg-paper/85 px-1.5 py-0.5 dark:bg-card/85">
           {aspectLabel}
         </span>
       </div>
@@ -1747,7 +1747,7 @@ function AssetDropZone({
   const interactionsDisabled = disabled || uploading;
   return (
     <>
-      <figure className="border-[1px] border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-card">
+      <figure className="border-[1px] border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-card rounded-sm">
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -1791,17 +1791,17 @@ function AssetDropZone({
                     : 'bg-paper/70 opacity-0 group-hover:opacity-100 dark:bg-card/70',
                 )}
               >
-                <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                <span className="text-[13px] font-medium text-ink-label">
                   {uploading ? uploadingLabel : dragging ? activeLabel : replaceLabel}
                 </span>
               </div>
             </>
           ) : (
-            <span className="relative font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <span className="relative text-[13px] font-medium text-ink-label">
               {uploading ? uploadingLabel : dragging ? activeLabel : hintLabel}
             </span>
           )}
-          <span className="absolute right-2 bottom-2 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label bg-paper/85 px-1.5 py-0.5 dark:bg-card/85">
+          <span className="absolute right-2 bottom-2 text-[13px] font-medium text-ink-label bg-paper/85 px-1.5 py-0.5 dark:bg-card/85">
             {aspectLabel}
           </span>
         </button>

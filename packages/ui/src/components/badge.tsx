@@ -4,17 +4,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "../cn"
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-eyebrow font-medium border-[1px] whitespace-nowrap before:content-[''] before:size-[5px] before:rounded-full before:bg-current",
+  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] leading-[18px] font-medium whitespace-nowrap before:content-[''] before:size-[6px] before:rounded-full before:bg-current",
   {
     variants: {
       variant: {
-        default: "border-current text-ink dark:text-foreground",
-        secondary: "border-rule-soft text-ink-mute dark:border-rule-on-dark",
-        outline: "border-current text-ink-mute dark:text-foreground",
-        cobalt: "border-current text-cobalt dark:text-cobalt-soft",
-        destructive: "border-current text-destructive",
-        warning: "border-current text-[#9a7a1f] dark:text-amber-300",
-        success: "border-current text-cobalt dark:text-cobalt-soft",
+        default: "bg-ink/[0.06] text-ink dark:bg-white/[0.08] dark:text-foreground",
+        secondary: "bg-ink/[0.06] text-ink-mute dark:bg-white/[0.08]",
+        outline: "border-[1px] border-ink/15 text-ink-soft dark:border-white/20 dark:text-foreground",
+        cobalt: "bg-cobalt-tint text-cobalt dark:text-cobalt-soft",
+        destructive: "bg-alert-bad text-alert-bad-ink",
+        warning: "bg-warning-tint text-warning",
+        success: "bg-success-tint text-success",
       },
     },
     defaultVariants: { variant: "default" },

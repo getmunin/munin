@@ -42,15 +42,15 @@ function HeadOnlyShell({
 }: DashboardShellProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <header className="sticky top-0 z-20 flex shrink-0 items-center gap-3 border-b border-ink bg-bone px-5 py-3 dark:border-rule-on-dark dark:bg-secondary">
+      <header className="sticky top-0 z-20 flex h-[62px] shrink-0 items-center gap-3 border-b border-rule-soft bg-background px-5 md:px-8 dark:border-rule-on-dark">
         <BrandHead
           brand={brand}
           brandHref={brandHref}
           logoSrc={logoSrc}
-          logoSize={32}
-          logoClassName="size-8"
+          logoSize={28}
+          logoClassName="size-7"
           headSlot={leftSlot}
-          brandClassName="text-[15px] font-medium text-ink dark:text-foreground"
+          brandClassName="text-[14.5px] font-semibold text-ink dark:text-foreground"
         />
       </header>
       <div className="min-h-0 flex-1">{children}</div>
@@ -66,12 +66,9 @@ function ConsoleDashboardShell({
   withConfirmDialog = false,
   children,
 }: DashboardShellProps) {
-  const pathname = usePathname();
   const { ready, signedIn } = useDashboardGate();
   const routeOrgId = useRouteOrgId();
   const { outsideOrg } = useActiveMembership();
-
-  const inSettings = pathname.startsWith('/dashboard/settings');
 
   if (signedIn && outsideOrg && routeOrgId) {
     return <OutsideOrg orgId={routeOrgId} />;
@@ -80,24 +77,18 @@ function ConsoleDashboardShell({
   const content = (
     <SetupStateProvider enabled={signedIn}>
       {ready ? (
-        <div className="group flex h-dvh flex-col bg-bone dark:bg-background">
+        <div className="group flex h-dvh flex-col bg-background">
           <SystemAlertsBanner />
-          {inSettings ? (
-            <main className="min-h-0 flex-1 overflow-x-clip bg-paper dark:bg-background">
+          <div className="min-h-0 flex-1">
+            <ConsoleShell
+              brand={brand}
+              brandHref={brandHref}
+              logoSrc={logoSrc}
+              headSlot={leftSlot}
+            >
               {children}
-            </main>
-          ) : (
-            <div className="min-h-0 flex-1">
-              <ConsoleShell
-                brand={brand}
-                brandHref={brandHref}
-                logoSrc={logoSrc}
-                headSlot={leftSlot}
-              >
-                {children}
-              </ConsoleShell>
-            </div>
-          )}
+            </ConsoleShell>
+          </div>
         </div>
       ) : (
         <PageSpinner className="min-h-screen bg-background" />

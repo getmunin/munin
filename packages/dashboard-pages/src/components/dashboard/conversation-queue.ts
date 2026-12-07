@@ -295,6 +295,7 @@ export interface QueueController {
   draftRequested: Record<string, boolean>;
   translating: Record<string, boolean>;
   translationStalled: Record<string, boolean>;
+  retryTranslation: (detail: ConversationDetail) => void;
   takeOver: (id: string) => Promise<boolean>;
   release: (id: string) => Promise<boolean>;
   closeConv: (id: string) => Promise<boolean>;
@@ -430,6 +431,16 @@ export function useConversationQueue(
         .catch(() => markTranslationStalled(d.id, true));
     },
     [locale, markTranslationStalled, stopTranslating],
+  );
+
+  const retryTranslation = useCallback(
+    (d: ConversationDetail) => {
+      for (const key of [...translationAsked.current]) {
+        if (key.startsWith(`${d.id}:`)) translationAsked.current.delete(key);
+      }
+      syncTranslation(d);
+    },
+    [syncTranslation],
   );
 
   useEffect(() => {
@@ -840,6 +851,7 @@ export function useConversationQueue(
     draftRequested,
     translating,
     translationStalled,
+    retryTranslation,
     takeOver,
     release,
     closeConv,

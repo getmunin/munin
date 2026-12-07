@@ -30,12 +30,12 @@ function SectionHead({
       {...props}
     >
       <div className="min-w-0 space-y-1">
-        <h2 className="font-serif text-xl md:text-2xl leading-tight font-normal tracking-tight text-ink dark:text-foreground [&_em]:italic [&_em]:text-cobalt dark:[&_em]:text-cobalt-soft">
+        <h2 className="text-[20px] md:text-[22px] leading-tight font-semibold tracking-title text-ink dark:text-foreground">
           {title}
         </h2>
-        {subtitle ? <p className="text-[13px] text-ink-mute">{subtitle}</p> : null}
+        {subtitle ? <p className="text-[14.5px] text-ink-mute">{subtitle}</p> : null}
         {meta ? (
-          <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+          <p className="text-[13px] font-medium text-ink-label">
             {meta}
           </p>
         ) : null}

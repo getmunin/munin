@@ -2,17 +2,31 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Hero } from '@getmunin/ui';
 import { actorKindFromId, type ActorKind } from '@getmunin/types';
 import { api } from '../api';
 import { useRealtime, type RealtimeEventRow, type SubscriptionChannel } from '../realtime';
 import { LoadFailed } from '../components/load-failed';
+import {
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRows,
+  SettingsSection,
+  SettingsTable,
+  SettingsTableCell,
+  SettingsTableRow,
+  SettingsTableSkeleton,
+  type SettingsTableColumn,
+} from '../components/settings/scaffold';
 import { useLoadGate } from '../lib/use-load-gate';
+import { groupActivityRuns } from '../lib/activity-runs';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 
 const WINDOW_MS = 30 * 60_000;
 const EVICT_INTERVAL_MS = 5_000;
 const MAX_ITEMS = 200;
+const HIDE_BELOW_MD = 'hidden md:table-cell';
+const HIDE_BELOW_LG = 'hidden lg:table-cell';
 
 interface ActivityDto {
   id: string;
@@ -50,7 +64,6 @@ function fromRealtime(
 
 export function ActivityPage() {
   const t = useTranslations('dashboard.activity');
-  const tCommon = useTranslations('common');
   const [items, setItems] = useState<ActivityDto[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const actorCache = useRef(new Map<string, { kind: ActorKind; label: string }>());
@@ -99,6 +112,8 @@ export function ActivityPage() {
     return items.filter((e) => new Date(e.createdAt).getTime() >= cutoff);
   }, [items, now]);
 
+  const runs = useMemo(() => groupActivityRuns(visible), [visible]);
+
   useEffect(() => {
     if (visible.length === items.length) return;
     setItems(visible);
@@ -112,77 +127,74 @@ export function ActivityPage() {
     );
   }
 
+  const columns: SettingsTableColumn[] = [
+    { key: 'time', label: t('colTime'), className: 'w-28' },
+    { key: 'type', label: t('colType') },
+    { key: 'actor', label: t('colActor'), className: HIDE_BELOW_MD },
+    { key: 'detail', label: t('colDetail'), className: HIDE_BELOW_LG },
+  ];
+
   return (
-    <>
-      <Hero
+    <SettingsColumn full>
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <section data-screen-label="activity · feed">
-        <header className="flex items-baseline justify-between border-b-[1px] border-rule-soft dark:border-rule-on-dark pb-2 mb-0">
-          <h2 className="font-serif text-2xl leading-none">{t('liveStream')}</h2>
-          <span className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-ink-label">
-            {t('windowLabel', { count: visible.length, minutes: WINDOW_MS / 60_000 })}
-          </span>
-        </header>
-
-        <div className="flex min-h-[12rem] flex-col bg-ink dark:bg-card text-paper dark:text-foreground font-mono text-[12px] leading-relaxed px-6 py-4">
-          <div className="grid grid-cols-[6rem_minmax(0,11rem)_minmax(0,12rem)_1fr] gap-x-6 pb-2 mb-1 border-b-[1px] border-paper/15 dark:border-rule-on-dark text-[10px] font-medium uppercase tracking-eyebrow text-paper/70 dark:text-foreground/70">
-            <span>{t('colTime')}</span>
-            <span>{t('colType')}</span>
-            <span>{t('colActor')}</span>
-            <span>{t('colDetail')}</span>
-          </div>
-          <ul className="flex flex-1 flex-col">
-            {!hasLoadedOnce && (
-              <>
-                <li className="sr-only">{tCommon('loading')}</li>
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <li
-                    key={i}
-                    className="grid grid-cols-[6rem_minmax(0,11rem)_minmax(0,12rem)_1fr] items-center gap-x-6 py-1"
+      <div data-screen-label="activity · feed">
+        <SettingsSection
+          title={t('liveStream')}
+          meta={t('windowLabel', { count: visible.length, minutes: WINDOW_MS / 60_000 })}
+        >
+          {!hasLoadedOnce ? (
+            <SettingsTableSkeleton columns={columns} rows={6} />
+          ) : visible.length === 0 ? (
+            <SettingsRows>
+              <SettingsEmptyRow>{t('empty')}</SettingsEmptyRow>
+            </SettingsRows>
+          ) : (
+            <SettingsTable columns={columns}>
+              {runs.map(({ item: e, count }) => (
+                <SettingsTableRow key={e.id}>
+                  <SettingsTableCell tone="meta">
+                    <time dateTime={e.createdAt} className="tabular-nums">
+                      {formatClock(e.createdAt)}
+                    </time>
+                  </SettingsTableCell>
+                  <SettingsTableCell className="[overflow-wrap:anywhere]">
+                    <span className="font-mono text-[13px] text-ink dark:text-foreground">{e.type}</span>
+                    {count > 1 ? (
+                      <span className="ml-2 whitespace-nowrap text-[13px] tabular-nums text-ink-mute">
+                        {t('repeated', { count })}
+                      </span>
+                    ) : null}
+                  </SettingsTableCell>
+                  <SettingsTableCell tone="mute" className={HIDE_BELOW_MD}>
+                    {formatActor(e, t('actorSystem'))}
+                  </SettingsTableCell>
+                  <SettingsTableCell
+                    tone="meta"
+                    className={`${HIDE_BELOW_LG} whitespace-normal [overflow-wrap:anywhere]`}
                   >
-                    <div className="h-3 w-14 animate-pulse bg-paper/15 dark:bg-foreground/15" />
-                    <div className="h-3 w-24 animate-pulse bg-paper/15 dark:bg-foreground/15" />
-                    <div className="h-3 w-28 animate-pulse bg-paper/15 dark:bg-foreground/15" />
-                    <div className="h-3 w-40 animate-pulse bg-paper/15 dark:bg-foreground/15" />
-                  </li>
-                ))}
-              </>
-            )}
-            {hasLoadedOnce && visible.map((e) => (
-              <li
-                key={e.id}
-                className="grid grid-cols-[6rem_minmax(0,11rem)_minmax(0,12rem)_1fr] gap-x-6 items-baseline py-0.5"
-              >
-                <span className="text-paper/70 dark:text-foreground/70 whitespace-nowrap">
-                  {formatClock(e.createdAt)}
-                </span>
-                <span className="truncate text-cobalt-soft">{e.type}</span>
-                <span className="truncate text-paper/70 dark:text-foreground/70">
-                  {formatActor(e)}
-                </span>
-                <span className="truncate text-paper/90 dark:text-foreground/90">{summary(e)}</span>
-              </li>
-            ))}
-            {hasLoadedOnce && visible.length === 0 && (
-              <li className="flex grow items-center justify-center text-paper/70 dark:text-foreground/70">
-                {t('empty')}
-              </li>
-            )}
-          </ul>
-        </div>
-      </section>
-    </>
+                    <span title={JSON.stringify(e.payload, null, 2)}>
+                    {summary(e)}
+                    </span>
+                  </SettingsTableCell>
+                </SettingsTableRow>
+              ))}
+            </SettingsTable>
+          )}
+        </SettingsSection>
+      </div>
+    </SettingsColumn>
   );
 }
 
-function formatActor(e: ActivityDto): string {
+function formatActor(e: ActivityDto, systemLabel: string): string {
   if (!e.actorId) return '—';
   if (e.actorLabel) return e.actorLabel;
-  if (e.actorKind === 'system') return 'system';
+  if (e.actorKind === 'system') return systemLabel;
   return `${e.actorId.slice(0, 14)}…`;
 }
 

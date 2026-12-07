@@ -18,7 +18,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b-[1px] [&_tr]:border-ink dark:[&_tr]:border-rule-on-dark", className)}
+      className={cn("[&_tr]:border-b-[1px] [&_tr]:border-rule-soft dark:[&_tr]:border-rule-on-dark", className)}
       {...props}
     />
   )
@@ -38,7 +38,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   return (
     <tfoot
       data-slot="table-footer"
-      className={cn("border-t-[1px] border-rule-soft bg-paper-deep font-medium dark:bg-secondary dark:border-rule-on-dark", className)}
+      className={cn("border-t-[1px] border-rule-soft bg-paper-deep font-medium dark:bg-card dark:border-rule-on-dark", className)}
       {...props}
     />
   )
@@ -49,7 +49,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b-[1px] border-rule-soft transition-colors duration-fast ease-munin hover:bg-paper-deep data-[state=selected]:bg-paper-deep dark:border-rule-on-dark dark:hover:bg-secondary dark:data-[state=selected]:bg-secondary",
+        "border-b-[1px] border-rule-soft transition-colors duration-fast ease-munin hover:bg-paper-deep data-[state=selected]:bg-cobalt-tint dark:border-rule-on-dark dark:hover:bg-card dark:data-[state=selected]:bg-cobalt-tint",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-3 text-left align-middle font-mono text-[10px] uppercase tracking-eyebrow font-medium text-ink-label [&:has([role=checkbox])]:pr-0",
+        "h-10 px-3 text-left align-middle text-[13px] font-medium text-ink-mute [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

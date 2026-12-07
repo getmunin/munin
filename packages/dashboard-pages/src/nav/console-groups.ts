@@ -6,6 +6,7 @@ export interface ConsoleNavItem {
   labelKey: string;
   badge?: ConsoleBadge;
   adminOnly?: boolean;
+  setupOnly?: boolean;
   trailingArrow?: boolean;
 }
 
@@ -17,7 +18,7 @@ export interface ConsoleNavGroup {
 export const OSS_CONSOLE_GROUPS: ConsoleNavGroup[] = [
   {
     groupKey: 'admin',
-    items: [{ href: '/dashboard', labelKey: 'overview', adminOnly: true }],
+    items: [{ href: '/dashboard', labelKey: 'gettingStarted', adminOnly: true, setupOnly: true }],
   },
   {
     groupKey: 'oversight',
@@ -43,6 +44,16 @@ export function consoleGroupsForRole(
   if (isAdmin) return groups;
   return groups
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.adminOnly) }))
+    .filter((group) => group.items.length > 0);
+}
+
+export function consoleGroupsForSetup(
+  groups: ConsoleNavGroup[],
+  settingUp: boolean,
+): ConsoleNavGroup[] {
+  if (settingUp) return groups;
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.setupOnly) }))
     .filter((group) => group.items.length > 0);
 }
 

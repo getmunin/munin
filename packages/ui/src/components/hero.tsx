@@ -14,16 +14,16 @@ function Hero({ eyebrow, title, lede, actions, className, ...props }: HeroProps)
   return (
     <header
       data-slot="hero"
-      className={cn('flex items-end justify-between gap-8 pb-8', className)}
+      className={cn('flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-5', className)}
       {...props}
     >
-      <div className="min-w-0 max-w-3xl space-y-3">
+      <div className="min-w-0 max-w-3xl space-y-1.5">
         {eyebrow ? <Eyebrow tone="muted">{eyebrow}</Eyebrow> : null}
-        <h1 className="font-serif text-4xl md:text-5xl leading-[1.05] font-normal tracking-tight text-ink dark:text-foreground [&_em]:italic [&_em]:text-cobalt dark:[&_em]:text-cobalt-soft">
+        <h1 className="text-[26px] sm:text-[30px] leading-[1.14] font-semibold tracking-title text-ink dark:text-foreground">
           {title}
         </h1>
         {lede ? (
-          <p className="text-base leading-[1.5] text-ink-soft max-w-xl dark:text-foreground/80">
+          <p className="text-[14.5px] leading-[1.5] text-ink-mute max-w-2xl">
             {lede}
           </p>
         ) : null}

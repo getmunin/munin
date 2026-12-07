@@ -202,7 +202,7 @@ export function Segmented<V extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cn('flex border-[1px] border-ink dark:border-foreground', className)}
+      className={cn('flex rounded-full bg-paper-deep p-1 gap-1 dark:bg-white/[0.06]', className)}
     >
       {options.map((opt) => {
         const selected = opt.value === value;
@@ -214,10 +214,10 @@ export function Segmented<V extends string>({
             aria-checked={selected}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'flex-1 whitespace-nowrap border-l-[1px] border-ink px-3 py-1.5 text-center text-[13px] transition-colors first:border-l-0 dark:border-foreground',
+              'flex-1 whitespace-nowrap px-3 py-1.5 text-center text-[13px] transition-colors rounded-full',
               selected
-                ? 'bg-ink text-paper dark:bg-foreground dark:text-card'
-                : 'text-ink hover:bg-ink/5 dark:text-foreground dark:hover:bg-foreground/10',
+                ? 'bg-paper text-ink shadow-sm dark:bg-secondary dark:text-foreground'
+                : 'text-ink-mute hover:text-ink dark:text-foreground/70 dark:hover:text-foreground',
             )}
           >
             {opt.label}
@@ -240,7 +240,7 @@ export function ChannelKnowledgePanel({
 
   if (knowledge.loadError) {
     return (
-      <p className="text-sm text-destructive" role="alert">
+      <p className="text-[14.5px] text-destructive" role="alert">
         {knowledge.loadError}
       </p>
     );
@@ -261,13 +261,13 @@ export function ChannelKnowledgePanel({
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-sm leading-[1.5] text-ink-soft dark:text-foreground/70">
+      <p className="text-[14.5px] leading-[1.5] text-ink-soft dark:text-foreground/70">
         {name ? t('lede', { name }) : t('ledeNew')}
       </p>
 
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-sm font-semibold text-ink dark:text-foreground">
+          <span className="text-[14.5px] font-medium text-ink dark:text-foreground">
             {t('spacesLabel')}
           </span>
           <Segmented
@@ -284,11 +284,11 @@ export function ChannelKnowledgePanel({
           <p className="text-[13px] leading-[1.5] text-ink-mute">{t('spacesEmpty')}</p>
         ) : knowledge.limited ? (
           <>
-            <div className="max-h-56 overflow-y-auto border-[1px] border-rule-soft dark:border-rule-on-dark">
+            <div className="max-h-56 overflow-y-auto border-y-[1px] border-rule-soft dark:border-rule-on-dark">
               {visibleSpaces.map((space) => (
                 <label
                   key={space.id}
-                  className="flex cursor-pointer items-center gap-3 border-b-[1px] border-rule-soft px-3.5 py-2.5 last:border-0 dark:border-rule-on-dark"
+                  className="flex cursor-pointer items-center gap-3 border-b-[1px] border-rule-soft px-1 py-2.5 last:border-0 dark:border-rule-on-dark"
                 >
                   <input
                     type="checkbox"
@@ -296,8 +296,8 @@ export function ChannelKnowledgePanel({
                     checked={knowledge.selected.has(space.id)}
                     onChange={() => knowledge.toggleSpace(space.id)}
                   />
-                  <span className="flex-1 text-sm text-ink dark:text-foreground">{space.name}</span>
-                  <span className="font-mono text-[12px] text-ink-mute">{space.slug}</span>
+                  <span className="flex-1 text-[14.5px] text-ink dark:text-foreground">{space.name}</span>
+                  <span className="font-mono text-[13px] text-ink-mute">{space.slug}</span>
                 </label>
               ))}
             </div>
@@ -348,7 +348,7 @@ function ConnectionPicker({
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <div className="text-sm font-semibold text-ink dark:text-foreground">{label}</div>
+          <div className="text-[14.5px] font-medium text-ink dark:text-foreground">{label}</div>
           <div className="mt-0.5 text-[13px] text-ink-mute">{t(`domainHint.${domain}`)}</div>
         </div>
         <Segmented
@@ -366,13 +366,13 @@ function ConnectionPicker({
           <div
             role="radiogroup"
             aria-label={label}
-            className="border-[1px] border-rule-soft dark:border-rule-on-dark"
+            className="border-y-[1px] border-rule-soft dark:border-rule-on-dark"
           >
             {rows.map((row) => (
               <label
                 key={row.id}
                 className={cn(
-                  'flex items-center gap-3 border-b-[1px] border-rule-soft px-3.5 py-2.5 last:border-0 dark:border-rule-on-dark',
+                  'flex items-center gap-3 border-b-[1px] border-rule-soft px-1 py-2.5 last:border-0 dark:border-rule-on-dark',
                   row.disabled ? 'cursor-default' : 'cursor-pointer',
                 )}
               >
@@ -386,14 +386,14 @@ function ConnectionPicker({
                 />
                 <span
                   className={cn(
-                    'flex-1 text-sm',
+                    'flex-1 text-[14.5px]',
                     row.disabled ? 'text-ink-mute' : 'text-ink dark:text-foreground',
                   )}
                 >
                   {row.label}
                 </span>
                 {row.meta ? (
-                  <span className="font-mono text-[12px] text-ink-mute">{row.meta}</span>
+                  <span className="font-mono text-[13px] text-ink-mute">{row.meta}</span>
                 ) : null}
               </label>
             ))}
@@ -439,7 +439,7 @@ export function ChannelDialogShell({
   const t = useTranslations('dashboard.channels.knowledge');
   const formRef = useRef<HTMLFormElement>(null);
   const tabClass =
-    'items-baseline gap-2 px-0 pt-0 pb-2.5 font-sans text-sm font-normal normal-case tracking-normal text-ink-mute data-[active]:border-ink dark:data-[active]:border-foreground';
+    'items-baseline gap-2 px-0 pt-0 pb-2.5 font-sans text-[14.5px] font-normal normal-case tracking-normal text-ink-mute data-[active]:border-ink dark:data-[active]:border-foreground';
 
   return (
     <Tabs
@@ -448,10 +448,10 @@ export function ChannelDialogShell({
       className="flex min-h-0 flex-1 flex-col"
     >
       <DialogHeader className="mb-0 gap-1.5 pb-0">
-        <p className="font-mono text-[11px] uppercase tracking-eyebrow text-ink-mute">{eyebrow}</p>
+        <p className="text-[13px] text-ink-mute font-medium">{eyebrow}</p>
         <DialogTitle>{title}</DialogTitle>
         {description ? (
-          <p className="text-sm text-ink-mute">{description}</p>
+          <p className="text-[14.5px] text-ink-mute">{description}</p>
         ) : null}
         <TabsList className="mt-3 flex gap-6 border-b-0">
           <TabsTrigger value="channel" className={tabClass}>

@@ -64,7 +64,7 @@ function ResetPasswordInner({ footer }: ResetPasswordPageProps) {
           <>
             <AuthHeading>
               {t('doneTitleRichPre')}
-              <em className="text-auth-navy not-italic font-serif italic">
+              <em className="text-auth-navy not-italic font-semibold tracking-tight">
                 {t('doneTitleRichEm')}
               </em>
               {t('doneTitleRichPost')}
@@ -73,7 +73,7 @@ function ResetPasswordInner({ footer }: ResetPasswordPageProps) {
             <Link
               href="/login"
               autoFocus
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 border-[1px] border-ink bg-ink px-[18px] py-4 text-[15px] font-medium text-paper transition-colors duration-fast ease-munin hover:border-cobalt-deep hover:bg-cobalt-deep active:translate-y-px"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 bg-ink px-[18px] py-4 text-[14.5px] font-medium text-paper transition-colors duration-fast ease-munin hover:bg-ink/85 active:translate-y-px rounded-full"
             >
               {t('doneCta')}
             </Link>
@@ -90,7 +90,7 @@ function ResetPasswordInner({ footer }: ResetPasswordPageProps) {
         <>
           <AuthHeading>
             {t('titleRichPre')}
-            <em className="text-auth-navy not-italic font-serif italic">
+            <em className="text-auth-navy not-italic font-semibold tracking-tight">
               {t('titleRichEm')}
             </em>
             {t('titleRichPost')}
@@ -129,7 +129,7 @@ function ResetPasswordInner({ footer }: ResetPasswordPageProps) {
               />
             </AuthField>
 
-            <ul className="-mt-1 mb-[18px] flex list-none flex-col gap-1.5 p-0 font-mono text-[11px] tracking-wide text-ink-mute">
+            <ul className="-mt-1 mb-[18px] flex list-none flex-col gap-1.5 p-0 font-mono text-[13px] tracking-wide text-ink-mute">
               <li>
                 <span className="mr-1.5">·</span>
                 {t('rules.length')}

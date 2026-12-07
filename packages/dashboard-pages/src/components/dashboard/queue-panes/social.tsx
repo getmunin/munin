@@ -247,13 +247,13 @@ export function SocialQueuePane({
             {publishNotice}
             <section className="space-y-2">
               <div className="flex items-end justify-between gap-3">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                <p className="text-[13px] font-medium text-ink-label">
                   {t('socialBody')}
                 </p>
                 {editing ? (
                   <p
                     className={cn(
-                      'font-mono text-[10px] font-medium uppercase tracking-eyebrow',
+                      'text-[13px] font-medium',
                       overBy > 0 ? 'text-destructive' : 'text-ink-mute',
                     )}
                   >
@@ -277,7 +277,7 @@ export function SocialQueuePane({
                   autoFocus
                 />
               ) : (
-                <div className="border-[1px] border-ink bg-paper px-4 py-3 text-sm leading-relaxed dark:border-rule-on-dark dark:bg-card dark:text-foreground">
+                <div className="px-4 py-3 text-sm leading-relaxed dark:text-foreground rounded-card bg-card">
                   <p className="whitespace-pre-wrap">{draft.body}</p>
                 </div>
               )}
@@ -285,10 +285,10 @@ export function SocialQueuePane({
 
             {draft.mediaUrl && (
               <section className="space-y-2">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                <p className="text-[13px] font-medium text-ink-label">
                   {t('socialMedia')}
                 </p>
-                <div className="border-[1px] border-ink bg-paper p-2 dark:border-rule-on-dark dark:bg-card">
+                <div className="border-[1px] border-rule-soft bg-paper p-2 dark:border-rule-on-dark dark:bg-card rounded-sm">
                   {mediaKind === 'video' ? (
                     <video controls preload="metadata" className="max-h-80 w-full" src={draft.mediaUrl}>
                       {t('socialMediaVideoUnsupported')}
@@ -301,18 +301,18 @@ export function SocialQueuePane({
                     />
                   )}
                 </div>
-                {draft.mediaAltText && <p className="text-xs text-ink-mute">{draft.mediaAltText}</p>}
+                {draft.mediaAltText && <p className="text-[13px] text-ink-mute">{draft.mediaAltText}</p>}
               </section>
             )}
 
             {!draft.mediaUrl && shareUrl && (
-              <p className="text-xs text-ink-mute">{t('socialMediaFromLink')}</p>
+              <p className="text-[13px] text-ink-mute">{t('socialMediaFromLink')}</p>
             )}
 
             {shareUrl && (
               <section className="space-y-2">
                 <div className="flex items-end justify-between gap-3">
-                  <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                  <p className="text-[13px] font-medium text-ink-label">
                     {t('socialLink')}
                   </p>
                   <Button variant="outline" size="sm" onClick={() => linkCopy.copy(shareUrl)}>
@@ -324,16 +324,16 @@ export function SocialQueuePane({
                   value={shareUrl}
                   aria-label={t('socialLink')}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="h-auto border-ink px-4 py-3 font-mono text-xs dark:border-rule-on-dark"
+                  className="h-auto border-rule-soft px-4 py-3 font-mono text-[13px] dark:border-rule-on-dark"
                 />
-                <p className="text-xs text-ink-mute">{t('socialLinkTagged')}</p>
-                {linkInComment && <p className="text-xs text-ink-mute">{t('socialLinkInComment')}</p>}
+                <p className="text-[13px] text-ink-mute">{t('socialLinkTagged')}</p>
+                {linkInComment && <p className="text-[13px] text-ink-mute">{t('socialLinkInComment')}</p>}
               </section>
             )}
 
             {linkInComment && (editing || draft.linkCommentText) && (
               <section className="space-y-2">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                <p className="text-[13px] font-medium text-ink-label">
                   {t('socialLinkComment')}
                 </p>
                 {editing ? (
@@ -346,7 +346,7 @@ export function SocialQueuePane({
                     className="w-full resize-y rounded-input border-[1px] border-cobalt bg-paper px-4 py-3 text-sm leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-cobalt dark:bg-card dark:text-foreground"
                   />
                 ) : (
-                  <div className="border-[1px] border-ink bg-paper px-4 py-3 text-sm leading-relaxed dark:border-rule-on-dark dark:bg-card dark:text-foreground">
+                  <div className="px-4 py-3 text-sm leading-relaxed dark:text-foreground rounded-card bg-card">
                     <p className="whitespace-pre-wrap">{draft.linkCommentText}</p>
                   </div>
                 )}

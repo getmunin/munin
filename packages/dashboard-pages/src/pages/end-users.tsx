@@ -1,17 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
-import { TableSkeleton } from '../components/skeleton';
-import { EmptyCallout } from '../components/empty-callout';
+import {
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRows,
+  SettingsSection,
+  SettingsTable,
+  SettingsTableActions,
+  SettingsTableCell,
+  SettingsTableRow,
+  SettingsTableSkeleton,
+  type SettingsTableColumn,
+} from '../components/settings/scaffold';
 import { useLoadGate } from '../lib/use-load-gate';
 import { formatPhoneNumber } from '../lib/format-phone';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
-import { Button, Hero, Input, SectionHead, cn } from '@getmunin/ui';
+import { useConfirm } from '../components/confirm-dialog';
+import { DropdownMenuItem, Input } from '@getmunin/ui';
+import { CardMenu } from '../components/card-kit';
+
+const HIDE_BELOW_MD = 'hidden md:table-cell';
 
 interface EndUserDto {
   id: string;
@@ -26,6 +41,8 @@ interface EndUserDto {
 
 export function EndUsersPage() {
   const t = useTranslations('dashboard.endUsers');
+  const tCommon = useTranslations('common');
+  const confirm = useConfirm();
   const translate = useTranslateError();
   const format = useFormatter();
   const now = useNow();
@@ -56,7 +73,15 @@ export function EndUsersPage() {
     );
   }, [items, query]);
 
-  async function revokeTokens(id: string) {
+  async function revokeTokens(id: string, name: string) {
+    const ok = await confirm({
+      title: t('revokeConfirmTitle'),
+      message: t('revokeConfirm', { name }),
+      confirmLabel: t('revokeActive'),
+      cancelLabel: tCommon('cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     setRevokingId(id);
     try {
       const result = await api<{ revoked: number }>(`/v1/end-users/${id}/revoke-tokens`, {
@@ -82,112 +107,104 @@ export function EndUsersPage() {
     );
   }
 
+  const columns: SettingsTableColumn[] = [
+    { key: 'person', label: t('tablePerson') },
+    { key: 'externalId', label: t('tableExternalId'), className: HIDE_BELOW_MD },
+    { key: 'lastContact', label: t('tableLastContact') },
+    { key: 'actions', align: 'right' },
+  ];
+
   return (
-    <>
-      <Hero
+    <SettingsColumn full>
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <section className="space-y-4">
-        <SectionHead
-          title={items ? t('endUsersTitleCount', { count: items.length }) : t('endUsersTitle')}
-          actions={
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('searchPlaceholder')}
-              className="w-60 font-mono text-xs"
-            />
-          }
-          divider={false}
-        />
-
+      <SettingsSection
+        title={t('endUsersTitle')}
+        description={
+          items && items.length > 0 ? t('endUsersCount', { count: items.length }) : undefined
+        }
+        action={
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('searchPlaceholder')}
+            aria-label={t('searchPlaceholder')}
+            className="w-60 text-[13px]"
+          />
+        }
+      >
         {filtered === null ? (
-          <TableSkeleton
-            columns={[
-              { grow: 4, bar: 'w-2/3' },
-              { grow: 3, bar: 'w-1/2' },
-              { grow: 2, bar: 'w-3/4' },
-              { grow: 1, bar: 'w-10', right: true },
-            ]}
-          />
+          <SettingsTableSkeleton columns={columns} leading="circle" />
         ) : filtered.length === 0 ? (
-          <EmptyCallout
-            title={items && items.length === 0 ? t('emptyTitle') : t('emptyTitle')}
-            body={
-              items && items.length === 0
-                ? t.rich('emptyBody', { code: (chunks) => <code>{chunks}</code> })
-                : '—'
-            }
-          />
+          <SettingsRows>
+            <SettingsEmptyRow>
+              {items && items.length === 0 ? (
+                <>
+                  {t('emptyTitle')}.{' '}
+                  {t.rich('emptyBody', {
+                    code: (chunks) => <code className="font-mono text-[13px]">{chunks}</code>,
+                  })}
+                </>
+              ) : (
+                t('emptyTitle')
+              )}
+            </SettingsEmptyRow>
+          </SettingsRows>
         ) : (
-          <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b-[1px] border-rule-soft dark:border-rule-on-dark text-left">
-                <Th>{t('tablePerson')}</Th>
-                <Th className="hidden md:table-cell">{t('tableExternalId')}</Th>
-                <Th>{t('tableLastContact')}</Th>
-                <Th className="text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((eu) => (
-                <tr key={eu.id} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                  <td className="py-4 pr-4">
-                    <div className="flex items-center gap-3">
-                      <Avatar name={eu.name} email={eu.email} />
-                      <div className="text-sm font-medium text-ink dark:text-foreground">
-                        {eu.name ?? eu.email ?? (eu.phone ? formatPhoneNumber(eu.phone) : null) ?? '—'}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="hidden md:table-cell py-4 pr-4 font-mono text-xs text-ink-mute">
-                    {eu.externalId ?? '—'}
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-ink-mute">
-                    {format.relativeTime(new Date(eu.updatedAt), now)}
-                  </td>
-                  <td className="py-4 text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      pending={revokingId === eu.id}
-                      onClick={() => void revokeTokens(eu.id)}
-                    >
-                      {t('revokeActive')}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+          <SettingsTable columns={columns}>
+            {filtered.map((eu) => (
+              <SettingsTableRow key={eu.id}>
+                <SettingsTableCell tone="primary">
+                  <div className="flex items-center gap-3">
+                    <Avatar name={eu.name} email={eu.email} />
+                    <span className="break-words">
+                      {eu.name ?? eu.email ?? (eu.phone ? formatPhoneNumber(eu.phone) : null) ?? '—'}
+                    </span>
+                  </div>
+                </SettingsTableCell>
+                <SettingsTableCell tone="mono" className={HIDE_BELOW_MD}>
+                  {eu.externalId ?? '—'}
+                </SettingsTableCell>
+                <SettingsTableCell tone="meta">
+                  {format.relativeTime(new Date(eu.updatedAt), now)}
+                </SettingsTableCell>
+                <SettingsTableCell align="right">
+                  <SettingsTableActions>
+                    <CardMenu label={tCommon('moreActions')} disabled={revokingId === eu.id}>
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() =>
+                          void revokeTokens(
+                            eu.id,
+                            eu.name ?? eu.email ?? (eu.phone ? formatPhoneNumber(eu.phone) : null) ?? '—',
+                          )
+                        }
+                      >
+                        {t('revokeActive')}
+                      </DropdownMenuItem>
+                    </CardMenu>
+                  </SettingsTableActions>
+                </SettingsTableCell>
+              </SettingsTableRow>
+            ))}
+          </SettingsTable>
         )}
-      </section>
-    </>
-  );
-}
-
-function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return (
-    <th
-      className={cn(
-        'pb-3 pr-4 font-mono text-[10px] uppercase tracking-eyebrow text-ink-label font-medium',
-        className,
-      )}
-    >
-      {children}
-    </th>
+      </SettingsSection>
+    </SettingsColumn>
   );
 }
 
 function Avatar({ name, email }: { name: string | null; email: string | null }) {
   return (
-    <span className="inline-flex size-9 items-center justify-center rounded-full bg-paper-deep dark:bg-secondary font-mono text-[11px] font-medium uppercase text-ink dark:text-foreground">
+    <span
+      aria-hidden
+      className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-paper-deep dark:bg-secondary text-[13px] font-medium text-ink dark:text-foreground"
+    >
       {avatarInitials(name, email)}
     </span>
   );

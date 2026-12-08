@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useRelativeAgo } from '../lib/use-relative';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
@@ -56,6 +57,7 @@ export function AgentsPage() {
   const setup = useSetupState();
   const translate = useTranslateError();
   const format = useFormatter();
+  const ago = useRelativeAgo();
   const confirm = useConfirm();
   const [tokens, setTokens] = useState<TokenDto[] | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -181,7 +183,7 @@ export function AgentsPage() {
                     {dateOf(token.createdAt)}
                   </SettingsTableCell>
                   <SettingsTableCell tone="meta" className={HIDE_BELOW_MD}>
-                    {token.lastUsedAt ? dateOf(token.lastUsedAt) : '—'}
+                    {token.lastUsedAt ? ago(token.lastUsedAt) : '—'}
                   </SettingsTableCell>
                   <SettingsTableCell tone="meta" className={HIDE_BELOW_LG}>
                     {token.expiresAt ? dateOf(token.expiresAt) : '—'}
@@ -190,6 +192,7 @@ export function AgentsPage() {
                     {status === 'active' ? (
                       <SettingsTableActions>
                         <SettingsRowAction
+                          tone="destructive"
                           disabled={revokingId === token.id}
                           onClick={() => void revoke(token.id)}
                         >

@@ -658,7 +658,7 @@ function EditTrackerDialog({
             <SettingsRowAction onClick={onRotateIdentity} disabled={saving}>
               {t('rotateIdentity')}
             </SettingsRowAction>
-            <SettingsRowAction onClick={onRevoke} disabled={saving}>
+            <SettingsRowAction tone="destructive" onClick={onRevoke} disabled={saving}>
               {t('revoke')}
             </SettingsRowAction>
           </div>

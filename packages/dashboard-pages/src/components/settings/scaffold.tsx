@@ -91,10 +91,10 @@ export function SettingsSection({
     <section>
       <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div className="min-w-0">
-          {meta ? <p className="mb-1.5 text-[13px] font-medium text-ink-mute">{meta}</p> : null}
           <h2 className="text-[26px] font-semibold leading-[1.15] tracking-title text-ink dark:text-foreground">
             {title}
           </h2>
+          {meta ? <p className="mt-1.5 text-[14.5px] leading-[1.5] text-ink-mute">{meta}</p> : null}
           {lede ? (
             <p className="mt-1.5 max-w-[560px] text-[14.5px] leading-[1.5] text-ink-mute">
               {lede}

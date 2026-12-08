@@ -104,7 +104,6 @@ export function AiSettingsPage({
 
       <SettingsSection
         title={tList('persona.title')}
-        meta={tList('persona.meta')}
         description={tList('persona.blurb')}
       >
         {assistant ? (
@@ -135,7 +134,6 @@ export function AiSettingsPage({
 
       <SettingsSection
         title={tList('provider.title')}
-        meta={tList('provider.meta')}
         description={providerLede ?? tList('provider.blurb')}
       >
         {config ? (
@@ -172,7 +170,6 @@ export function AiSettingsPage({
 
       <SettingsSection
         title={tList('models.title')}
-        meta={tList('models.meta')}
         description={tList('models.blurb')}
       >
         {config ? (

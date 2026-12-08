@@ -285,7 +285,7 @@ export function DataConnectionsSection() {
                       ]}
                     />
                   ) : (
-                    <SettingsRowAction onClick={() => void remove(conn)} disabled={busy}>
+                    <SettingsRowAction tone="destructive" onClick={() => void remove(conn)} disabled={busy}>
                       {t('delete')}
                     </SettingsRowAction>
                   )}

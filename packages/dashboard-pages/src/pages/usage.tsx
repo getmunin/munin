@@ -98,7 +98,7 @@ export function UsagePage({ slot }: { slot?: ReactNode } = {}) {
       ) : (
         <>
           <SettingsSection title={t('tiles.sectionTitle')}>
-            <StatTileGrid className="sm:[&>*:last-child]:col-span-2 lg:grid-cols-6 lg:[&>*]:col-span-2 lg:[&>*:nth-child(n+4)]:col-span-3">
+            <StatTileGrid>
               <Tile
                 label={t('tiles.mcpCalls')}
                 period={t('tiles.thisMonth')}

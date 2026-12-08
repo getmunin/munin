@@ -111,3 +111,11 @@ Deliberate deviations from Threll: the mute text step is `#6B6B6B` (one step dar
 - Automation shows a dash instead of a percentage for topics with too few reviews to judge, next to the existing "too few reviewed" note, and the headline rate gets a skeleton while the summary loads instead of a dash that read as no data.
 - On a phone the workspace pill in the top bar shows only the logo, so the current page's name fits beside the menu button instead of both truncating.
 - The workspace settings page is named Organisation in the menu and breadcrumb, matching what it holds. The Norwegian raven pun now uses "reir" (nest) — "Ditt reir.", "Fra reiret." — instead of a literal "grein" for perch.
+- On a phone the waiting count sits on the menu button as a badge instead of beside the page name, where "Godkjenning 4" read as four approvals while the list showed three.
+- Removals in settings — revoking API keys, agents, trackers and invitations, removing a member, deleting a connector, removing the logo — use the destructive tone so they no longer look like "Edit".
+- A settings section's status line (counts, the live-stream window, redaction coverage) always sits under its heading; the decorative labels above AI and audit-log section headings are gone. The live stream says "last 30 min".
+- When you are the only owner, your role shows as text with "Only owner" under it instead of a disabled select whose reason was only a tooltip.
+- "Last used" on API keys and agents is relative ("1 d ago"); creation dates stay absolute.
+- The organisation page is one Profile section with the name and logo rows.
+- Usage key figures are equal-width tiles in the standard three-column grid.
+- The right column of the sign-in, sign-up and password screens shows a raven over Oslo behind the epigraph, with a dark gradient so the quote stays readable. The image is served from `/auth-raven.webp` in the web app's `public/` folder.

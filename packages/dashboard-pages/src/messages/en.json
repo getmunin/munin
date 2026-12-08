@@ -548,7 +548,7 @@
       "title": "From the <em>perch</em>.",
       "subtitle": "Every realtime event firing on this org, as it happens. Streamed from the same channel the dashboards read from.",
       "liveStream": "Live stream",
-      "windowLabel": "{count, plural, =1 {# event} other {# events}} · {minutes}m window",
+      "windowLabel": "{count, plural, =1 {# event} other {# events}} · last {minutes} min",
       "colTime": "Time",
       "colType": "Type",
       "colActor": "Actor",
@@ -1350,6 +1350,7 @@
       },
       "membersCount": "{count, plural, one {# member} other {# members}}",
       "invitesCount": "{count, plural, one {# invitation waiting to be accepted} other {# invitations waiting to be accepted}}",
+      "soleOwner": "Only owner",
       "soleOwnerHint": "The organization needs at least one owner. Make someone else owner first."
     },
     "journeys": {
@@ -1796,7 +1797,6 @@
       "title": "Munin's <em>record</em>.",
       "subtitle": "Append-only trail of every administrative action. You cannot edit or delete entries; export them with the workspace export tool.",
       "trailTitleCount": "Trail · {count}",
-      "appendOnly": "Append-only",
       "filterTool": "Tool",
       "filterActorType": "Actor type",
       "filterCorrelationId": "Correlation id",
@@ -2422,7 +2422,7 @@
       "eyebrow": "Workspace · Organization",
       "title": "Your <em>perch</em>.",
       "subtitle": "Settings that apply to the whole organization.",
-      "orgSectionTitle": "Organization",
+      "orgSectionTitle": "Profile",
       "orgNameLabel": "Organization name",
       "orgNameHint": "Shown in the topbar and on shared pages. Up to 128 characters.",
       "orgNamePlaceholder": "Acme Corp",
@@ -2492,7 +2492,7 @@
       "errors": {
         "save": "Could not save the privacy settings."
       },
-      "sectionMeta": "Redaction · {count} of {total} types"
+      "sectionMeta": "{count} of {total} types redacted"
     },
     "sendRules": {
       "eyebrow": "Workspace · Sending",
@@ -3009,17 +3009,14 @@
     "list": {
       "persona": {
         "title": "Persona",
-        "blurb": "Used wherever the AI speaks or writes to your customers — chat replies, outreach drafts, outreach replies.",
-        "meta": "Customer-facing"
+        "blurb": "Used wherever the AI speaks or writes to your customers — chat replies, outreach drafts, outreach replies."
       },
       "models": {
         "title": "Models",
-        "blurb": "Munin runs two models. Pick a fast, cheap one for chat replies and quick cleanup; a stronger one for work that needs judgment.",
-        "meta": "Two roles"
+        "blurb": "Munin runs two models. Pick a fast, cheap one for chat replies and quick cleanup; a stronger one for work that needs judgment."
       },
       "provider": {
         "title": "Provider",
-        "meta": "Endpoint & credentials",
         "blurb": "Any OpenAI-compatible endpoint. Bring your own key, or use a hosted model."
       }
     },

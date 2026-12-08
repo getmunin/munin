@@ -169,18 +169,17 @@ export function AccountPage({ extraSections }: AccountPageProps) {
                 </DialogFooter>
               </form>
             </SettingsEditRow>
+            <OrgLogoRow org={org} onChange={setOrg} />
           </SettingsRows>
         )}
       </SettingsSection>
-
-      {org ? <OrgLogoSection org={org} onChange={setOrg} /> : null}
 
       {extraSections}
     </SettingsColumn>
   );
 }
 
-function OrgLogoSection({ org, onChange }: { org: OrgDto; onChange: (next: OrgDto) => void }) {
+function OrgLogoRow({ org, onChange }: { org: OrgDto; onChange: (next: OrgDto) => void }) {
   const t = useTranslations('dashboard.account');
   const translate = useTranslateError();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -224,8 +223,7 @@ function OrgLogoSection({ org, onChange }: { org: OrgDto; onChange: (next: OrgDt
   }
 
   return (
-    <SettingsSection title={t('logoSectionTitle')}>
-      <SettingsRows>
+    <>
         <SettingsRow
           leading={
             <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-paper-deep dark:bg-secondary">
@@ -252,6 +250,7 @@ function OrgLogoSection({ org, onChange }: { org: OrgDto; onChange: (next: OrgDt
             <>
               {org.logoUrl ? (
                 <SettingsRowAction
+                  tone="destructive"
                   onClick={() => void remove()}
                   disabled={busy !== null}
                 >
@@ -268,7 +267,6 @@ function OrgLogoSection({ org, onChange }: { org: OrgDto; onChange: (next: OrgDt
             </>
           }
         />
-      </SettingsRows>
       <input
         ref={inputRef}
         id="org-logo"
@@ -282,6 +280,6 @@ function OrgLogoSection({ org, onChange }: { org: OrgDto; onChange: (next: OrgDt
           if (file) void upload(file);
         }}
       />
-    </SettingsSection>
+    </>
   );
 }

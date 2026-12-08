@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useRelativeAgo } from '../lib/use-relative';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
@@ -83,6 +84,7 @@ export function ApiKeysPage() {
   const tCommon = useTranslations('common');
   const translate = useTranslateError();
   const format = useFormatter();
+  const ago = useRelativeAgo();
   const confirm = useConfirm();
   const [keys, setKeys] = useState<ApiKeySummary[] | null>(null);
   const [mintOpen, setMintOpen] = useState(false);
@@ -175,11 +177,12 @@ export function ApiKeysPage() {
                   {dateOf(k.createdAt)}
                 </SettingsTableCell>
                 <SettingsTableCell tone="meta">
-                  {k.lastUsedAt ? dateOf(k.lastUsedAt) : '—'}
+                  {k.lastUsedAt ? ago(k.lastUsedAt) : '—'}
                 </SettingsTableCell>
                 <SettingsTableCell align="right">
                   <SettingsTableActions>
                     <SettingsRowAction
+                      tone="destructive"
                       disabled={revokingId === k.id}
                       onClick={() => void revoke(k.id)}
                     >

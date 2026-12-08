@@ -144,7 +144,6 @@ export function AuditLogPage() {
       <SettingsSection
         title={t('trailTitle')}
         description={t('trailCount', { count: items.length })}
-        meta={t('appendOnly')}
       >
         <form
           className="mb-4 flex max-w-[1000px] flex-wrap items-center gap-2"

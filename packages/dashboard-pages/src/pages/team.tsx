@@ -269,12 +269,16 @@ export function TeamPage() {
                   {m.email}
                 </SettingsTableCell>
                 <SettingsTableCell>
-                  {canChangeRole ? (
+                  {canChangeRole && isSoleOwner(m) ? (
+                    <span className="flex flex-col" title={t('soleOwnerHint')}>
+                      <span>{roleLabel(m.role)}</span>
+                      <span className="text-[13px] text-ink-mute">{t('soleOwner')}</span>
+                    </span>
+                  ) : canChangeRole ? (
                     <NativeSelect
                       aria-label={t('roleLabel')}
                       value={m.role}
-                      disabled={roleSavingId === m.userId || isSoleOwner(m)}
-                      title={isSoleOwner(m) ? t('soleOwnerHint') : undefined}
+                      disabled={roleSavingId === m.userId}
                       onChange={(e) => void changeRole(m.userId, e.target.value as MemberRole)}
                       wrapperClassName="w-28 sm:w-32"
                       className="h-9 text-[14.5px]"
@@ -298,7 +302,7 @@ export function TeamPage() {
                       </SettingsRowAction>
                     )}
                     {canEditAnyone && m.userId !== currentUserId && !isSoleOwner(m) && (
-                      <SettingsRowAction onClick={() => void removeMember(m.userId)}>
+                      <SettingsRowAction tone="destructive" onClick={() => void removeMember(m.userId)}>
                         {t('remove')}
                       </SettingsRowAction>
                     )}
@@ -348,7 +352,7 @@ export function TeamPage() {
                     >
                       {t('resend')}
                     </SettingsRowAction>
-                    <SettingsRowAction onClick={() => void revokeInvite(inv)}>
+                    <SettingsRowAction tone="destructive" onClick={() => void revokeInvite(inv)}>
                       {tCommon('revoke')}
                     </SettingsRowAction>
                   </SettingsTableActions>

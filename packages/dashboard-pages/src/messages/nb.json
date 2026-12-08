@@ -548,7 +548,7 @@
       "title": "Fra <em>reiret</em>.",
       "subtitle": "Hver sanntidshendelse som utløses i denne organisasjonen, idet den skjer. Strømmes fra samme kanal som dashbordene leser fra.",
       "liveStream": "Live-strøm",
-      "windowLabel": "{count, plural, =1 {# hendelse} other {# hendelser}} · {minutes}m vindu",
+      "windowLabel": "{count, plural, =1 {# hendelse} other {# hendelser}} · siste {minutes} min",
       "colTime": "Tid",
       "colType": "Type",
       "colActor": "Aktør",
@@ -1350,6 +1350,7 @@
       },
       "membersCount": "{count, plural, one {# medlem} other {# medlemmer}}",
       "invitesCount": "{count, plural, one {# invitasjon venter på svar} other {# invitasjoner venter på svar}}",
+      "soleOwner": "Eneste eier",
       "soleOwnerHint": "Organisasjonen trenger minst én eier. Gjør noen andre til eier først."
     },
     "journeys": {
@@ -1796,7 +1797,6 @@
       "title": "Munins <em>krønike</em>.",
       "subtitle": "Et kun-tillegg-spor over hver administrative handling. Du kan ikke endre eller slette oppføringer; eksporter dem med arbeidsområde-eksporten.",
       "trailTitleCount": "Spor · {count}",
-      "appendOnly": "Kun tillegg",
       "filterTool": "Verktøy",
       "filterActorType": "Aktørtype",
       "filterCorrelationId": "Korrelasjons-id",
@@ -2422,7 +2422,7 @@
       "eyebrow": "Arbeidsområde · Organisasjon",
       "title": "Ditt <em>reir</em>.",
       "subtitle": "Innstillinger som gjelder hele organisasjonen.",
-      "orgSectionTitle": "Organisasjon",
+      "orgSectionTitle": "Profil",
       "orgNameLabel": "Organisasjonsnavn",
       "orgNameHint": "Vises i topplinjen og på delte sider. Inntil 128 tegn.",
       "orgNamePlaceholder": "Acme AS",
@@ -2492,7 +2492,7 @@
       "errors": {
         "save": "Klarte ikke å lagre personverninnstillingene."
       },
-      "sectionMeta": "Fjerning · {count} av {total} typer"
+      "sectionMeta": "{count} av {total} typer fjernes"
     },
     "sendRules": {
       "eyebrow": "Arbeidsområde · Senderegler",
@@ -3009,17 +3009,14 @@
     "list": {
       "persona": {
         "title": "Persona",
-        "blurb": "Brukes overalt der AI-en snakker eller skriver til kundene dine — chatsvar, kampanjeutkast og svar i kampanjer.",
-        "meta": "Møter kunden"
+        "blurb": "Brukes overalt der AI-en snakker eller skriver til kundene dine — chatsvar, kampanjeutkast og svar i kampanjer."
       },
       "models": {
         "title": "Modeller",
-        "blurb": "Munin kjører to modeller. Velg en rask og rimelig til chatsvar og opprydding, og en sterkere til arbeid som krever skjønn.",
-        "meta": "To roller"
+        "blurb": "Munin kjører to modeller. Velg en rask og rimelig til chatsvar og opprydding, og en sterkere til arbeid som krever skjønn."
       },
       "provider": {
         "title": "Leverandør",
-        "meta": "Endepunkt og nøkkel",
         "blurb": "Et hvilket som helst OpenAI-kompatibelt endepunkt. Bruk din egen nøkkel, eller en driftet modell."
       }
     },

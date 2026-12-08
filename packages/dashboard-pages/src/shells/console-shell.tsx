@@ -427,8 +427,17 @@ function ConsoleShellInner({
               className="flex h-9 min-w-0 items-center gap-2 rounded-full px-2.5 text-[14.5px] font-medium text-ink hover:bg-paper-deep lg:hidden dark:text-foreground dark:hover:bg-white/[0.08]"
             >
               {activeItem ? <span className="truncate">{tNav(activeItem.labelKey)}</span> : null}
-              {waitingTotal > 0 ? <NavCount count={waitingTotal} /> : null}
-              <Menu aria-hidden className="size-5 shrink-0 text-ink dark:text-foreground" />
+              <span className="relative flex shrink-0">
+                <Menu aria-hidden className="size-5 text-ink dark:text-foreground" />
+                {waitingTotal > 0 ? (
+                  <span
+                    aria-hidden
+                    className="absolute -right-2.5 -top-2 rounded-full ring-2 ring-background"
+                  >
+                    <NavCount count={waitingTotal} />
+                  </span>
+                ) : null}
+              </span>
             </button>
           </div>
         </div>

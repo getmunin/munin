@@ -17,12 +17,12 @@ import { api } from '../../api';
 import { notify } from '../../lib/notify';
 import { useTranslateError } from '../../i18n/translate-error';
 import { useConfirm } from '../confirm-dialog';
-import { SettingsRowAction, SettingsRows, SettingsSection } from '../settings/scaffold';
+import { SettingsCards, SettingsRowAction, SettingsSection } from '../settings/scaffold';
 import {
   IntegrationLoadError,
   IntegrationMoreActions,
-  IntegrationRow,
-  IntegrationRowsSkeleton,
+  IntegrationCard,
+  IntegrationCardsSkeleton,
   IntegrationStatusPill,
 } from './integration-card';
 import { NativeSelect } from '../native-select';
@@ -153,9 +153,9 @@ export function OperatorBridgesSection() {
   if (!status) {
     return (
       <SettingsSection title={tb('title')} description={tb('subtitle')}>
-        <SettingsRows>
-          <IntegrationRowsSkeleton count={1} />
-        </SettingsRows>
+        <SettingsCards>
+          <IntegrationCardsSkeleton count={1} />
+        </SettingsCards>
       </SettingsSection>
     );
   }
@@ -165,8 +165,8 @@ export function OperatorBridgesSection() {
 
   return (
     <SettingsSection title={tb('title')} description={tb('subtitle')} meta={meta}>
-      <SettingsRows>
-        <IntegrationRow
+      <SettingsCards>
+        <IntegrationCard
           vendor="slack"
           name="Slack"
           instance={status.connected ? workspace : undefined}
@@ -214,7 +214,7 @@ export function OperatorBridgesSection() {
             )
           }
         />
-      </SettingsRows>
+      </SettingsCards>
 
       {configuring && (
         <SlackConfigureDialog

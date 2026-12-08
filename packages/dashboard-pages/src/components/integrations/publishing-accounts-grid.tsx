@@ -18,12 +18,12 @@ import { authClient } from '../../auth-client';
 import { notify } from '../../lib/notify';
 import { useTranslateError } from '../../i18n/translate-error';
 import { useConfirm } from '../confirm-dialog';
-import { SettingsRowAction, SettingsRows, SettingsSection } from '../settings/scaffold';
+import { SettingsCards, SettingsRowAction, SettingsSection } from '../settings/scaffold';
 import {
   IntegrationLoadError,
   IntegrationMoreActions,
-  IntegrationRow,
-  IntegrationRowsSkeleton,
+  IntegrationCard,
+  IntegrationCardsSkeleton,
   IntegrationStatusPill,
 } from './integration-card';
 import { dialogLabelClass } from '../../lib/dialog-style';
@@ -176,16 +176,16 @@ export function PublishingAccountsSection() {
   if (!apps || !accounts) {
     return (
       <SettingsSection title={t('title')} description={t('subtitle')}>
-        <SettingsRows>
-          <IntegrationRowsSkeleton count={1} />
-        </SettingsRows>
+        <SettingsCards>
+          <IntegrationCardsSkeleton count={1} />
+        </SettingsCards>
       </SettingsSection>
     );
   }
 
   return (
     <SettingsSection title={t('title')} description={t('subtitle')} meta={meta}>
-      <SettingsRows>
+      <SettingsCards>
         {apps.map((app) => {
           const name = PLATFORM_NAMES[app.platform] ?? app.platform;
           const mine = accounts.find(
@@ -211,7 +211,7 @@ export function PublishingAccountsSection() {
                 ? tConn('statusActive')
                 : null;
           return (
-            <IntegrationRow
+            <IntegrationCard
               key={app.platform}
               vendor={app.platform}
               name={name}
@@ -261,7 +261,7 @@ export function PublishingAccountsSection() {
             />
           );
         })}
-      </SettingsRows>
+      </SettingsCards>
 
       {choosing && (
         <ChooseTargetDialog

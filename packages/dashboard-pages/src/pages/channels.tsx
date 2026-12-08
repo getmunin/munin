@@ -62,13 +62,14 @@ import {
 import { CardMenu } from '../components/card-kit';
 import { ChannelIcon } from '../components/dashboard/channel-icon';
 import {
+  SettingsCard,
+  SettingsCards,
+  SettingsCardsSkeleton,
   SettingsColumn,
   SettingsEmptyRow,
   SettingsPageHeader,
-  SettingsRow,
   SettingsRowAction,
   SettingsRows,
-  SettingsRowsSkeleton,
   SettingsSection,
 } from '../components/settings/scaffold';
 import { CopyField } from '../components/copy-field';
@@ -417,7 +418,7 @@ export function ChannelsPage() {
 
   return (
     <>
-      <SettingsColumn>
+      <SettingsColumn full>
         <SettingsPageHeader
           eyebrow={t('eyebrow')}
           title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
@@ -459,18 +460,19 @@ export function ChannelsPage() {
           }
         >
           {channels === null ? (
-            <SettingsRowsSkeleton leading="circle" density="default" />
-          ) : (
+            <SettingsCardsSkeleton leading="circle" />
+          ) : channels.length === 0 ? (
             <SettingsRows>
-              {channels.length === 0 ? (
-                <SettingsEmptyRow>
-                  <span className="block font-medium text-ink dark:text-foreground">
-                    {t('emptyTitle')}
-                  </span>
-                  {t('emptyBody')}
-                </SettingsEmptyRow>
-              ) : (
-                channels.map((c) => (
+              <SettingsEmptyRow>
+                <span className="block font-medium text-ink dark:text-foreground">
+                  {t('emptyTitle')}
+                </span>
+                {t('emptyBody')}
+              </SettingsEmptyRow>
+            </SettingsRows>
+          ) : (
+            <SettingsCards>
+              {channels.map((c) => (
                   <ChannelRow
                     key={c.id}
                     channel={c}
@@ -527,9 +529,8 @@ export function ChannelsPage() {
                       }
                     }}
                   />
-                ))
-              )}
-            </SettingsRows>
+                ))}
+            </SettingsCards>
           )}
         </SettingsSection>
       </SettingsColumn>
@@ -846,7 +847,7 @@ function ChannelRow({
     relayAddress !== null;
 
   const below = hasBelow ? (
-    <div className="space-y-1 pl-12 text-[13px] leading-[1.45] text-ink-mute">
+    <div className="space-y-1 text-[13px] leading-[1.45] text-ink-mute">
       {alerts.map((a) => (
         <ChannelAlertNote key={a.id} alert={a} channel={channel} t={t} />
       ))}
@@ -904,7 +905,7 @@ function ChannelRow({
   ) : null;
 
   return (
-    <SettingsRow
+    <SettingsCard
       leading={<ChannelIcon channelType={channel.type} />}
       title={channel.name}
       badge={badge}

@@ -175,6 +175,88 @@ export function SettingsRow({
   );
 }
 
+export function SettingsCards({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3', className)}>
+      {children}
+    </div>
+  );
+}
+
+export function SettingsCard({
+  title,
+  description,
+  badge,
+  action,
+  below,
+  leading,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  badge?: ReactNode;
+  action?: ReactNode;
+  below?: ReactNode;
+  leading?: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-5">
+      <div className="flex min-w-0 items-center gap-3">
+        {leading ? (
+          <div className="flex shrink-0 [&>*]:!bg-paper dark:[&>*]:!bg-background">{leading}</div>
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="min-w-0 text-base font-medium text-ink [overflow-wrap:anywhere] dark:text-foreground">
+            {title}
+          </span>
+          {badge}
+        </div>
+      </div>
+      {description ? (
+        <div className="text-[14.5px] leading-[1.5] text-ink-mute [overflow-wrap:anywhere]">{description}</div>
+      ) : null}
+      {below ? <div className="min-w-0">{below}</div> : null}
+      {action ? (
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">{action}</div>
+      ) : null}
+    </div>
+  );
+}
+
+export function SettingsCardsSkeleton({
+  cards = 2,
+  leading,
+}: {
+  cards?: number;
+  leading?: 'circle' | 'square';
+}) {
+  const tCommon = useTranslations('common');
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{tCommon('loading')}</span>
+      <SettingsCards>
+        {Array.from({ length: cards }, (_, i) => (
+          <div
+            key={i}
+            className="flex flex-col gap-3 rounded-card bg-card p-5"
+          >
+            <div className="flex items-center gap-3">
+              {leading ? (
+                <Skeleton
+                  className={cn('size-9 shrink-0', leading === 'circle' ? 'rounded-full' : 'rounded-md')}
+                />
+              ) : null}
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-2/3" />
+            <Skeleton className="mt-2 h-4 w-20" />
+          </div>
+        ))}
+      </SettingsCards>
+    </div>
+  );
+}
+
 export const settingsRowActionClassName =
   '-my-1 whitespace-nowrap py-1 text-[14.5px] font-medium text-cobalt underline-offset-[3px] outline-none transition-colors duration-fast ease-munin hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 dark:text-cobalt-soft';
 

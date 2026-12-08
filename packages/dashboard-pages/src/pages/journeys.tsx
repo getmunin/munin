@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { useFormatter, useNow, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { ArrowLeft } from 'lucide-react';
 import {
   Button,
@@ -28,6 +28,7 @@ import { StatTile, StatTileGrid } from '../components/stat-tile';
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { useRelative } from '../lib/use-relative';
 import { graphCounts, orderReportSteps } from '../lib/journey-step-order';
 import { JourneyGraph, useJourneyLabels } from '../components/journeys/journey-graph';
 import { capitalize, humanize } from '../components/journeys/journey-labels';
@@ -72,8 +73,7 @@ export function JourneysPage({
 function JourneyList() {
   const t = useTranslations('dashboard.journeys');
   const router = useRouter();
-  const format = useFormatter();
-  const now = useNow();
+  const relative = useRelative();
   const [items, setItems] = useState<JourneyDto[] | null>(null);
   const load = useCallback(async () => {
     const res = await api<{ items: JourneyDto[] }>('/v1/journeys');
@@ -138,7 +138,7 @@ function JourneyList() {
                       {j.liveVersion ? heroVersionLabel(t, j.liveVersion, j.draftVersion) : j.draftVersion ? `v${j.draftVersion}` : '—'}
                     </td>
                     <td className="whitespace-nowrap py-4 pr-3 text-[13px] text-ink-mute">
-                      {format.relativeTime(new Date(j.updatedAt), now)}
+                      {relative(j.updatedAt)}
                     </td>
                   </tr>
                 ))}
@@ -536,8 +536,7 @@ function EnrollmentTable({ enrollments, onOpen }: { enrollments: EnrollmentDto[]
   const t = useTranslations('dashboard.journeys.people');
   const labels = useRunLabels();
   const byCompany = enrollments.some((e) => e.companyId && !e.contactId);
-  const format = useFormatter();
-  const now = useNow();
+  const relative = useRelative();
   return (
     <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
       <table className="w-full">
@@ -569,7 +568,7 @@ function EnrollmentTable({ enrollments, onOpen }: { enrollments: EnrollmentDto[]
                     : '—'}
               </td>
               <td className="whitespace-nowrap py-3 pr-4 text-[13px] text-ink-mute">
-                {format.relativeTime(new Date(e.enteredAt), now)}
+                {relative(e.enteredAt)}
               </td>
             </tr>
           ))}

@@ -10,8 +10,7 @@ import {
   DialogTitle,
   Pill,
 } from '@getmunin/ui';
-import { Skeleton } from '../skeleton';
-import { SettingsRow, SettingsRowAction } from '../settings/scaffold';
+import { SettingsCard, SettingsCardsSkeleton, SettingsRowAction } from '../settings/scaffold';
 import { VendorIcon } from './vendor-catalog';
 
 export type IntegrationTone = 'error' | 'warning' | 'neutral';
@@ -30,7 +29,7 @@ export function IntegrationStatusPill({ tone, label }: { tone: IntegrationTone; 
   );
 }
 
-export function IntegrationRow({
+export function IntegrationCard({
   vendor,
   name,
   instance,
@@ -50,7 +49,7 @@ export function IntegrationRow({
   const showInstance = !!instance && instance !== name;
   const factLine = (facts ?? []).filter((f): f is string => typeof f === 'string' && f !== '');
   return (
-    <SettingsRow
+    <SettingsCard
       leading={<VendorIcon vendor={vendor} label={name} />}
       title={
         <>
@@ -125,22 +124,8 @@ export function IntegrationMoreActions({
   );
 }
 
-export function IntegrationRowsSkeleton({ count = 1 }: { count?: number }) {
-  const tCommon = useTranslations('common');
-  return (
-    <div role="status" aria-busy="true">
-      <span className="sr-only">{tCommon('loading')}</span>
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3 py-[22px]">
-          <Skeleton className="size-10 shrink-0 rounded-md" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-3 w-64 max-w-full" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+export function IntegrationCardsSkeleton({ count = 1 }: { count?: number }) {
+  return <SettingsCardsSkeleton cards={count} leading="square" />;
 }
 
 export function IntegrationLoadError({ message }: { message: string | null }) {

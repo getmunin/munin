@@ -15,6 +15,7 @@ import { ConsoleHero } from '../components/console-hero';
 import { Figure } from '../components/figure';
 import { ConsoleEmptyText } from '../components/console-empty';
 import { ConsoleHeroSkeleton, ConsoleTableSkeleton } from '../components/console-skeleton';
+import { Skeleton } from '../components/skeleton';
 import { api, ApiError } from '../api';
 import { notify } from '../lib/notify';
 import { useTranslateError } from '../i18n/translate-error';
@@ -214,9 +215,13 @@ export function AutomationPage() {
         lede={t('lede')}
         actions={
           <>
-            <div className="font-mono text-[40px] font-medium leading-none tabular-nums tracking-tight text-ink md:text-[48px] dark:text-foreground">
-              <Figure value={autoRate === null || autoRate === undefined ? '—' : percent(autoRate * 100)} />
-            </div>
+            {summary === null ? (
+              <Skeleton aria-hidden className="h-10 w-28 md:h-12" />
+            ) : (
+              <div className="font-mono text-[40px] font-medium leading-none tabular-nums tracking-tight text-ink md:text-[48px] dark:text-foreground">
+                <Figure value={autoRate === null || autoRate === undefined ? '—' : percent(autoRate * 100)} />
+              </div>
+            )}
             <div className="mt-2 text-[13px] font-medium text-ink-label">
               {t('autoRateCaption')}
             </div>
@@ -281,7 +286,7 @@ export function AutomationPage() {
                       clears && !tentative ? 'text-ink dark:text-foreground' : 'text-ink-mute',
                     )}
                   >
-                    <Figure value={pct === null ? '—' : percent(pct)} />
+                    <Figure value={pct === null || tentative ? '—' : percent(pct)} />
                   </span>
                   <span className="text-[13px] font-medium text-ink-label md:hidden">
                     {tentative ? t('fewReviews') : t('colUnedited')}

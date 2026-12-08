@@ -177,7 +177,7 @@
   "nav": {
     "overview": "Dashbord",
     "settings": "Innstillinger",
-    "account": "Konto",
+    "account": "Organisasjon",
     "team": "Medarbeidere",
     "ai": "AI",
     "agents": "Agenter",
@@ -539,12 +539,13 @@
         "imminent": "når som helst",
         "inMinutes": "om {n} min",
         "inHours": "om {n} t",
-        "inDays": "om {n} d"
+        "inDays": "om {n} d",
+        "ago": "for {when} siden"
       }
     },
     "activity": {
       "eyebrow": "Overvåking · Aktivitet",
-      "title": "Fra <em>greina</em>.",
+      "title": "Fra <em>reiret</em>.",
       "subtitle": "Hver sanntidshendelse som utløses i denne organisasjonen, idet den skjer. Strømmes fra samme kanal som dashbordene leser fra.",
       "liveStream": "Live-strøm",
       "windowLabel": "{count, plural, =1 {# hendelse} other {# hendelser}} · {minutes}m vindu",
@@ -2418,8 +2419,8 @@
       }
     },
     "account": {
-      "eyebrow": "Arbeidsområde · Konto",
-      "title": "Din <em>grein</em>.",
+      "eyebrow": "Arbeidsområde · Organisasjon",
+      "title": "Ditt <em>reir</em>.",
       "subtitle": "Innstillinger som gjelder hele organisasjonen.",
       "orgSectionTitle": "Organisasjon",
       "orgNameLabel": "Organisasjonsnavn",

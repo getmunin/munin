@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useFormatter, useNow, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
@@ -22,6 +22,7 @@ import { useLoadGate } from '../lib/use-load-gate';
 import { formatPhoneNumber } from '../lib/format-phone';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { useRelative } from '../lib/use-relative';
 import { useConfirm } from '../components/confirm-dialog';
 import { DropdownMenuItem, Input } from '@getmunin/ui';
 import { CardMenu } from '../components/card-kit';
@@ -44,8 +45,7 @@ export function EndUsersPage() {
   const tCommon = useTranslations('common');
   const confirm = useConfirm();
   const translate = useTranslateError();
-  const format = useFormatter();
-  const now = useNow();
+  const relative = useRelative();
   const [items, setItems] = useState<EndUserDto[] | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -171,7 +171,7 @@ export function EndUsersPage() {
                   {eu.externalId ?? '—'}
                 </SettingsTableCell>
                 <SettingsTableCell tone="meta">
-                  {format.relativeTime(new Date(eu.updatedAt), now)}
+                  {relative(eu.updatedAt)}
                 </SettingsTableCell>
                 <SettingsTableCell align="right">
                   <SettingsTableActions>

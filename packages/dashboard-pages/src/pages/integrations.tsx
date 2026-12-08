@@ -10,7 +10,7 @@ export function IntegrationsPage() {
   const t = useTranslations('integrations');
 
   return (
-    <SettingsColumn>
+    <SettingsColumn full>
       <SettingsPageHeader
         eyebrow={t('hero.eyebrow')}
         title={t.rich('hero.title', { em: (chunks) => <em>{chunks}</em> })}

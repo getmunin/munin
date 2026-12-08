@@ -177,7 +177,7 @@
   "nav": {
     "overview": "Dashboard",
     "settings": "Settings",
-    "account": "Account",
+    "account": "Organization",
     "team": "Team",
     "ai": "AI",
     "agents": "Agents",
@@ -539,7 +539,8 @@
         "imminent": "any moment",
         "inMinutes": "in {n} min",
         "inHours": "in {n} h",
-        "inDays": "in {n} d"
+        "inDays": "in {n} d",
+        "ago": "{when} ago"
       }
     },
     "activity": {
@@ -2418,7 +2419,7 @@
       }
     },
     "account": {
-      "eyebrow": "Workspace · Account",
+      "eyebrow": "Workspace · Organization",
       "title": "Your <em>perch</em>.",
       "subtitle": "Settings that apply to the whole organization.",
       "orgSectionTitle": "Organization",

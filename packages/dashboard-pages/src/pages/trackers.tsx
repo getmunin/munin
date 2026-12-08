@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Copy } from 'lucide-react';
-import { useFormatter, useNow, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { stripTrailingSlashes, CreateTrackerBody, UpdateTrackerBody } from '@getmunin/types';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
@@ -15,6 +15,7 @@ import { FormError, toFormError, type FormErrorDetail } from '../components/form
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { useRelativeAgo } from '../lib/use-relative';
 import { useCopy } from '../lib/use-copy';
 import { dialogButtonClass, dialogFooterClass, dialogHintClass, dialogLabelClass } from '../lib/dialog-style';
 import {
@@ -324,7 +325,7 @@ function TrackerRow({
   const t = useTranslations('dashboard.trackers');
   const tCommon = useTranslations('common');
   const format = useFormatter();
-  const now = useNow();
+  const ago = useRelativeAgo();
   const origins = tracker.allowedOrigins;
   const host =
     origins.length > 0
@@ -332,7 +333,7 @@ function TrackerRow({
       : t('anyOrigin');
   const hasFired = tracker.lastUsedAt !== null;
   const status = hasFired
-    ? t('status.receiving', { time: format.relativeTime(new Date(tracker.lastUsedAt!), now) })
+    ? t('status.receiving', { time: ago(tracker.lastUsedAt!) })
     : t('status.neverFired');
   const totalViews = viewSummary?.totalViews ?? 0;
 

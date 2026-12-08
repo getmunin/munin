@@ -13,6 +13,7 @@ import { NativeSelect } from '../components/native-select';
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { useCountdown, useRelative, useRelativeAgo } from '../lib/use-relative';
 import { initialsOf } from '../lib/initials';
 import {
   SettingsColumn,
@@ -86,6 +87,7 @@ export function TeamPage() {
   const translate = useTranslateError();
   const format = useFormatter();
   const now = useNow();
+  const relative = useRelative();
   const confirm = useConfirm();
   const { data: session } = authClient.useSession();
   const { role: actorRole } = useActiveRole();
@@ -333,7 +335,7 @@ export function TeamPage() {
                 </SettingsTableCell>
                 <SettingsTableCell>{roleLabel(inv.role)}</SettingsTableCell>
                 <SettingsTableCell tone="meta" className={HIDE_BELOW_LG}>
-                  {format.relativeTime(new Date(inv.createdAt), now)}
+                  {relative(inv.createdAt)}
                 </SettingsTableCell>
                 <SettingsTableCell tone="meta" className={HIDE_BELOW_MD}>
                   <InviteExpiry expiresAt={inv.expiresAt} now={now} />
@@ -423,10 +425,10 @@ function isExpired(expiresAt: string, now: Date): boolean {
 
 function InviteExpiry({ expiresAt, now }: { expiresAt: string; now: Date }) {
   const t = useTranslations('dashboard.team');
-  const format = useFormatter();
-  const when = format.relativeTime(new Date(expiresAt), now);
-  if (!isExpired(expiresAt, now)) return <>{when}</>;
-  return <span className="text-destructive">{t('invitesExpired', { when })}</span>;
+  const countdown = useCountdown();
+  const ago = useRelativeAgo();
+  if (!isExpired(expiresAt, now)) return <>{countdown(expiresAt)}</>;
+  return <span className="text-destructive">{t('invitesExpired', { when: ago(expiresAt) })}</span>;
 }
 
 function MemberAvatar({ name, email }: { name: string | null; email: string }) {

@@ -7,12 +7,12 @@ import { api } from '../../api';
 import { notify } from '../../lib/notify';
 import { useTranslateError } from '../../i18n/translate-error';
 import { useConfirm } from '../confirm-dialog';
-import { SettingsRowAction, SettingsRows, SettingsSection } from '../settings/scaffold';
+import { SettingsCards, SettingsRowAction, SettingsSection } from '../settings/scaffold';
 import {
   IntegrationLoadError,
   IntegrationMoreActions,
-  IntegrationRow,
-  IntegrationRowsSkeleton,
+  IntegrationCard,
+  IntegrationCardsSkeleton,
   IntegrationStatusPill,
   type IntegrationMoreAction,
   type IntegrationTone,
@@ -165,9 +165,9 @@ export function DataConnectionsSection() {
   if (!connections) {
     return (
       <SettingsSection title={td('title')} description={td('subtitle')}>
-        <SettingsRows>
-          <IntegrationRowsSkeleton count={3} />
-        </SettingsRows>
+        <SettingsCards>
+          <IntegrationCardsSkeleton count={3} />
+        </SettingsCards>
       </SettingsSection>
     );
   }
@@ -244,7 +244,7 @@ export function DataConnectionsSection() {
       description={td('subtitle')}
       meta={activeCount > 0 ? t('connectedCount', { count: activeCount }) : undefined}
     >
-      <SettingsRows>
+      <SettingsCards>
         {connections.map((conn) => {
           const present = vendorPresentation(conn.vendor, conn.domain);
           const s = statusOf(conn);
@@ -252,7 +252,7 @@ export function DataConnectionsSection() {
           const busy = busyId === conn.id;
           const extras = extraActions(conn);
           return (
-            <IntegrationRow
+            <IntegrationCard
               key={conn.id}
               vendor={conn.vendor}
               name={displayName}
@@ -297,7 +297,7 @@ export function DataConnectionsSection() {
         {availableVendors.map((v) => {
           const present = vendorPresentation(v.vendor, v.domain);
           return (
-            <IntegrationRow
+            <IntegrationCard
               key={v.vendor}
               vendor={v.vendor}
               name={v.displayName}
@@ -309,7 +309,7 @@ export function DataConnectionsSection() {
             />
           );
         })}
-      </SettingsRows>
+      </SettingsCards>
 
       {connectVendor && (
         <ConnectConnectorDialog

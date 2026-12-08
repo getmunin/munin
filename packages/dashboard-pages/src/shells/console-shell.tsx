@@ -375,6 +375,7 @@ function ConsoleShellInner({
             className={cn(
               'flex h-10 min-w-0 shrink items-center gap-2.5 rounded-full bg-paper-deep py-1 pl-1.5 pr-3 md:shrink-0 md:pr-4 dark:bg-white/[0.06]',
               backAction ? 'hidden md:flex' : 'flex',
+              headSlot ? '' : 'max-sm:pr-1.5',
             )}
           >
             <BrandHead
@@ -384,7 +385,7 @@ function ConsoleShellInner({
               logoSize={28}
               logoClassName="size-7"
               headSlot={headSlot}
-              brandClassName="max-w-[200px] text-[14.5px] font-semibold text-ink dark:text-foreground"
+              brandClassName="max-w-[200px] text-[14.5px] font-semibold text-ink max-sm:hidden dark:text-foreground"
             />
           </div>
 

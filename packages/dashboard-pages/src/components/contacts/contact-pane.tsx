@@ -54,10 +54,34 @@ function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-function Figure({ value, label, note }: { value: ReactNode; label: string; note?: string | null }) {
+function Figure({
+  value,
+  label,
+  note,
+  href,
+  linkLabel,
+}: {
+  value: ReactNode;
+  label: string;
+  note?: string | null;
+  href?: string;
+  linkLabel?: string;
+}) {
   return (
     <div className="flex min-w-0 flex-col">
-      <dt className="order-2 mt-0.5 text-[13px] text-ink-mute dark:text-foreground/60">{label}</dt>
+      <dt className="order-2 mt-0.5 text-[13px] text-ink-mute dark:text-foreground/60">
+        {href ? (
+          <Link
+            href={href}
+            aria-label={linkLabel}
+            className="rounded-sm text-ink underline decoration-rule-field underline-offset-[3px] hover:decoration-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-foreground dark:decoration-white/30 dark:hover:decoration-white"
+          >
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
       <dd className="order-1 text-[22px] font-semibold leading-tight tracking-title tabular-nums text-ink dark:text-foreground">
         {value}
       </dd>
@@ -294,6 +318,7 @@ export function ContactPane({
     { key: 'pageViews', value: stats.pageViews30d, label: t('insight.pageViews'), note: null },
   ].filter((figure) => figure.value > 0);
   const header = headerConversation(profile.nextMove, stats);
+  const conversationsHref = `/dashboard/conversations?contact=${encodeURIComponent(contact.id)}`;
   const recency = [
     stats.lastMessageAt && !profile.nextMove
       ? t('insight.lastMessage', { when: since(stats.lastMessageAt) })
@@ -335,13 +360,12 @@ export function ContactPane({
                 </p>
               ) : null}
               {reachEmail || phone ? (
-                <p className="break-words text-[14.5px] text-ink-mute md:truncate dark:text-foreground/60">
+                <p className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-[14.5px] text-ink-mute dark:text-foreground/60">
                   {reachEmail ? (
-                    <a href={`mailto:${reachEmail}`} className={REACH_LINK}>
+                    <a href={`mailto:${reachEmail}`} className={cn(REACH_LINK, 'min-w-0 break-all')}>
                       {reachEmail}
                     </a>
                   ) : null}
-                  {reachEmail && phone ? ' · ' : null}
                   {phone && contact.phone ? (
                     <a href={`tel:${contact.phone}`} className={cn(REACH_LINK, 'whitespace-nowrap')}>
                       {phone}
@@ -438,6 +462,12 @@ export function ContactPane({
                   value={format.number(figure.value)}
                   label={figure.label}
                   note={figure.note}
+                  href={figure.key === 'conversations' ? conversationsHref : undefined}
+                  linkLabel={
+                    figure.key === 'conversations'
+                      ? t('allConversations', { count: stats.conversations })
+                      : undefined
+                  }
                 />
               ))}
             </dl>
@@ -446,14 +476,6 @@ export function ContactPane({
           )}
           {recency.length > 0 ? (
             <p className="mt-4 text-[13px] text-ink-mute dark:text-foreground/60">{recency.join(' · ')}</p>
-          ) : null}
-          {stats.conversations > 0 ? (
-            <Link
-              href={`/dashboard/conversations?contact=${encodeURIComponent(contact.id)}`}
-              className={cn(ITEM_LINK, 'mt-3 inline-block py-0.5 text-[14.5px] font-medium text-ink dark:text-foreground')}
-            >
-              {t('allConversations', { count: stats.conversations })}
-            </Link>
           ) : null}
           {contact.aiSummary || contact.aiNextAction ? (
             <div className="mt-5 space-y-3 rounded-xl bg-paper-deep px-5 py-4 dark:bg-white/[0.04]">
@@ -479,7 +501,10 @@ export function ContactPane({
 
         <section
           aria-labelledby="contact-timeline"
-          className={cn('min-w-0', wide ? 'col-start-1 row-start-2' : '')}
+          className={cn(
+            'min-w-0',
+            wide ? 'col-start-1 row-start-2' : 'order-last border-t border-rule-soft pt-8 dark:border-rule-on-dark',
+          )}
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h3 id="contact-timeline" className="text-[13px] font-medium text-ink-label">

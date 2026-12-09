@@ -190,6 +190,14 @@ export interface DocumentSummary {
   updatedAt: string;
 }
 
+export interface VersionMetaDto {
+  version: number;
+  title: string;
+  createdAt: string;
+  authorType: string;
+  authorName: string | null;
+}
+
 export interface SpaceWithCountDto extends SpaceDto {
   documentCount: number;
 }
@@ -1067,6 +1075,48 @@ export class KbService {
       .where(eq(schema.kbDocumentVersions.documentId, documentId))
       .orderBy(desc(schema.kbDocumentVersions.version));
     return rows.map(toVersionDto);
+  }
+
+  async listVersionsMeta(documentId: string): Promise<VersionMetaDto[]> {
+    const ctx = getCurrentContext();
+    await this.assertDocumentExists(documentId);
+    const rows = await ctx.db
+      .select({
+        version: schema.kbDocumentVersions.version,
+        title: schema.kbDocumentVersions.title,
+        createdAt: schema.kbDocumentVersions.createdAt,
+        authorType: schema.kbDocumentVersions.createdByType,
+        authorName: schema.users.name,
+      })
+      .from(schema.kbDocumentVersions)
+      .leftJoin(
+        schema.users,
+        and(
+          eq(schema.kbDocumentVersions.createdByType, 'user'),
+          eq(schema.users.id, schema.kbDocumentVersions.createdById),
+        ),
+      )
+      .where(eq(schema.kbDocumentVersions.documentId, documentId))
+      .orderBy(desc(schema.kbDocumentVersions.version))
+      .limit(200);
+    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  }
+
+  async getVersion(documentId: string, version: number): Promise<VersionDto> {
+    const ctx = getCurrentContext();
+    await this.assertDocumentExists(documentId);
+    const rows = await ctx.db
+      .select()
+      .from(schema.kbDocumentVersions)
+      .where(
+        and(
+          eq(schema.kbDocumentVersions.documentId, documentId),
+          eq(schema.kbDocumentVersions.version, version),
+        ),
+      )
+      .limit(1);
+    if (!rows[0]) throw new KbNotFoundError('version', `${documentId}@${version}`);
+    return toVersionDto(rows[0]);
   }
 
   async restoreVersion(input: {

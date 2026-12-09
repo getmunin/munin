@@ -2,7 +2,7 @@
 
 import { useFormatter, useTranslations } from 'next-intl';
 import { ExternalLink } from 'lucide-react';
-import { PageSpinner, cn } from '@getmunin/ui';
+import { BodyDiff, PageSpinner, cn } from '@getmunin/ui';
 import { LoadFailed } from '../load-failed';
 import { useDocumentTitleDetail } from '../document-title';
 import { PaneHeader } from '../dashboard/queue-panes/shared';
@@ -11,10 +11,13 @@ import { FieldViewer, isEmpty } from '../dashboard/cms-field-viewers';
 import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
 import { useRelativeAgo } from '../../lib/use-relative';
 import { contentPath } from '../../lib/content-route';
+import { diffEntryData, valueText } from '../../lib/cms-version-diff';
 import { ContentGone, ReadOnlyHint } from './content-shell';
+import { PaneTabs, usePaneTab } from './pane-tabs';
+import { VersionHistory, VersionValue } from './version-history';
 import { CmsStatusPill } from './cms-status';
 import { useDetail } from './kb-document-pane';
-import type { CmsEntryDetail, CmsEntryTranslation } from './types';
+import type { CmsEntryDetail, CmsEntryTranslation, CmsEntryVersion } from './types';
 
 function LocaleSwitcher({
   current,
@@ -72,6 +75,11 @@ export function CmsEntryPane({
   const format = useFormatter();
   const ago = useRelativeAgo();
   const buildPaneLoadFailedProps = usePaneLoadFailedProps();
+  const [tab, setTab] = usePaneTab();
+  const showValue = (value: unknown) =>
+    typeof value === 'boolean'
+      ? tDrawer(value ? 'cmsBooleanYes' : 'cmsBooleanNo')
+      : valueText(value);
   const { data: entry, error, retrying, retry } = useDetail<CmsEntryDetail>(
     `/v1/cms/entries/${encodeURIComponent(entryId)}`,
   );
@@ -143,26 +151,79 @@ export function CmsEntryPane({
           </div>
         }
       />
-      <div className="flex-1 space-y-6 px-5 py-6 md:px-7">
-        {visibleFields.length === 0 ? (
-          <p className="text-[14.5px] text-ink-mute">{t('cms.noFields')}</p>
-        ) : (
-          visibleFields.map((field) => (
-            <section key={field.name} className="max-w-[68ch] space-y-2">
-              <h3 className="text-[13px] font-medium text-ink-mute">
-                {humanizeFieldName(field.name)}
-              </h3>
-              <FieldViewer
-                field={field}
-                value={entry.data[field.name]}
-                aspectLabel={tDrawer('cmsCoverAspect')}
-                refs={entry.refs}
-                entryLocale={entry.locale}
-              />
-            </section>
-          ))
-        )}
-      </div>
+      <PaneTabs tab={tab} onChange={setTab} />
+      {tab === 'history' ? (
+        <VersionHistory<CmsEntryVersion>
+          listPath={`/v1/cms/entries/${encodeURIComponent(entry.id)}/versions`}
+          versionPath={(version) =>
+            `/v1/cms/entries/${encodeURIComponent(entry.id)}/versions/${version}`
+          }
+          statusLabel={(status) =>
+            (['draft', 'published', 'scheduled', 'archived'] as const).includes(
+              status as CmsEntryDetail['status'],
+            )
+              ? t(`cms.status.${status as CmsEntryDetail['status']}`)
+              : status
+          }
+          renderDiff={(selected, previous) => {
+            const changes = diffEntryData(
+              previous?.data ?? null,
+              selected.data,
+              entry.fields.map((field) => field.name),
+            );
+            if (changes.length === 0) {
+              return <p className="text-[14.5px] text-ink-mute">{t('history.noFieldChanges')}</p>;
+            }
+            return (
+              <div className="space-y-5">
+                {changes.map((change) => (
+                  <section key={change.name} className="min-w-0 space-y-2">
+                    <h4 className="text-[13px] font-medium text-ink-mute">
+                      {humanizeFieldName(change.name)}
+                      <span className="ml-2 font-normal">{t(`history.kind.${change.kind}`)}</span>
+                    </h4>
+                    {change.kind === 'changed' ? (
+                      <BodyDiff
+                        before={showValue(change.before)}
+                        after={showValue(change.after)}
+                        wrap
+                      />
+                    ) : (
+                      <VersionValue
+                        text={showValue(change.kind === 'added' ? change.after : change.before)}
+                        removed={change.kind === 'removed'}
+                      />
+                    )}
+                  </section>
+                ))}
+              </div>
+            );
+          }}
+        />
+      ) : (
+        <>
+          <div className="flex-1 space-y-6 px-5 py-6 md:px-7">
+            {visibleFields.length === 0 ? (
+              <p className="text-[14.5px] text-ink-mute">{t('cms.noFields')}</p>
+            ) : (
+              visibleFields.map((field) => (
+                <section key={field.name} className="max-w-[68ch] space-y-2">
+                  <h3 className="text-[13px] font-medium text-ink-mute">
+                    {humanizeFieldName(field.name)}
+                  </h3>
+                  <FieldViewer
+                    field={field}
+                    value={entry.data[field.name]}
+                    aspectLabel={tDrawer('cmsCoverAspect')}
+                    refs={entry.refs}
+                    entryLocale={entry.locale}
+                  />
+                </section>
+              ))
+            )}
+          </div>
+        </>
+      )}
       <ReadOnlyHint />
     </section>
   );

@@ -69,6 +69,7 @@ interface DocRow {
     await db
       .insert(schema.orgMembers)
       .values({ orgId, userId: user!.id, role: 'owner', isDefault: true });
+    ids['user'] = user!.id;
 
     sessionToken = randomToken(32);
     await db.insert(schema.sessions).values({
@@ -211,6 +212,47 @@ interface DocRow {
       .returning();
     ids['second'] = second!.id;
 
+    await db.insert(schema.kbDocumentVersions).values([
+      {
+        orgId,
+        documentId: helpDocIds[0]!,
+        version: 1,
+        title: 'Help article 0',
+        body: 'First draft.',
+        createdByType: 'agent',
+        createdById: 'agent:test',
+      },
+      {
+        orgId,
+        documentId: helpDocIds[0]!,
+        version: 2,
+        title: 'Help article 0',
+        body: 'Body 0',
+        createdByType: 'user',
+        createdById: ids['user'],
+      },
+    ]);
+    await db.insert(schema.cmsEntryVersions).values([
+      {
+        orgId,
+        entryId: ids['hello'],
+        version: 1,
+        status: 'draft',
+        data: { title: 'Hei', body: 'Velkommen.' },
+        createdByType: 'agent',
+        createdById: 'agent:test',
+      },
+      {
+        orgId,
+        entryId: ids['hello'],
+        version: 2,
+        status: 'published',
+        data: { title: 'Hei verden', body: 'Velkommen til butikken.' },
+        createdByType: 'user',
+        createdById: ids['user'],
+      },
+    ]);
+
     app = await createApp(AppModule, { logger: false });
     await app.listen(0, '127.0.0.1');
     const server = app.getHttpServer() as { address(): AddressInfo | string | null };
@@ -311,6 +353,26 @@ interface DocRow {
     it('answers a one-letter search with no hits', async () => {
       const body = await getJson<{ items: DocRow[] }>('/v1/kb/documents/search?q=a');
       expect(body.items).toEqual([]);
+    });
+
+    it('lists document versions newest first with who made them, without the body', async () => {
+      const { versions } = await getJson<{
+        versions: { version: number; authorType: string; authorName: string | null }[];
+      }>(`/v1/kb/documents/${helpDocIds[0]}/versions`);
+      expect(versions).toEqual([
+        expect.objectContaining({ version: 2, authorType: 'user', authorName: 'Kari Nordmann' }),
+        expect.objectContaining({ version: 1, authorType: 'agent', authorName: null }),
+      ]);
+      expect(versions[0]).not.toHaveProperty('body');
+
+      const first = await getJson<{ version: number; body: string }>(
+        `/v1/kb/documents/${helpDocIds[0]}/versions/1`,
+      );
+      expect(first).toMatchObject({ version: 1, body: 'First draft.' });
+
+      const missing = await get(`/v1/kb/documents/${helpDocIds[0]}/versions/9`);
+      expect(missing.status).toBe(404);
+      expect(((await missing.json()) as { code?: string }).code).toBe('kb_not_found');
     });
 
     it('answers a missing document with a coded 404', async () => {
@@ -415,6 +477,26 @@ interface DocRow {
       expect(drafts.items).toEqual([]);
       const short = await getJson<{ items: EntryRow[] }>('/v1/cms/entries/search?q=h');
       expect(short.items).toEqual([]);
+    });
+
+    it('lists entry versions with status and author, and returns one version with its data', async () => {
+      const { versions } = await getJson<{
+        versions: { version: number; status: string; authorName: string | null }[];
+      }>(`/v1/cms/entries/${ids['hello']}/versions`);
+      expect(versions.map((v) => [v.version, v.status, v.authorName])).toEqual([
+        [2, 'published', 'Kari Nordmann'],
+        [1, 'draft', null],
+      ]);
+      expect(versions[0]).not.toHaveProperty('data');
+
+      const first = await getJson<{ data: Record<string, unknown> }>(
+        `/v1/cms/entries/${ids['hello']}/versions/1`,
+      );
+      expect(first.data).toEqual({ title: 'Hei', body: 'Velkommen.' });
+
+      const missing = await get(`/v1/cms/entries/${ids['hello']}/versions/9`);
+      expect(missing.status).toBe(404);
+      expect(((await missing.json()) as { code?: string }).code).toBe('cms_not_found');
     });
 
     it('answers a missing entry with a coded 404', async () => {

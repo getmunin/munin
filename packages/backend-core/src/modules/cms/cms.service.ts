@@ -358,6 +358,14 @@ export interface CmsEntryDirectoryRow {
   updatedAt: string;
 }
 
+export interface CmsVersionMetaDto {
+  version: number;
+  status: EntryStatus;
+  createdAt: string;
+  authorType: string;
+  authorName: string | null;
+}
+
 export interface CmsEntryTranslationRow extends EntryTranslationDto {
   title: string;
   isDefaultLocale: boolean;
@@ -1771,6 +1779,35 @@ export class CmsService {
       dropped,
       truncated: dropped > 0 || items.some((v) => v.truncated),
     };
+  }
+
+  async listVersionsMeta(entryId: string): Promise<CmsVersionMetaDto[]> {
+    const ctx = getCurrentContext();
+    await this.loadEntryRow(entryId);
+    const rows = await ctx.db
+      .select({
+        version: schema.cmsEntryVersions.version,
+        status: schema.cmsEntryVersions.status,
+        createdAt: schema.cmsEntryVersions.createdAt,
+        authorType: schema.cmsEntryVersions.createdByType,
+        authorName: schema.users.name,
+      })
+      .from(schema.cmsEntryVersions)
+      .leftJoin(
+        schema.users,
+        and(
+          eq(schema.cmsEntryVersions.createdByType, 'user'),
+          eq(schema.users.id, schema.cmsEntryVersions.createdById),
+        ),
+      )
+      .where(eq(schema.cmsEntryVersions.entryId, entryId))
+      .orderBy(desc(schema.cmsEntryVersions.version))
+      .limit(200);
+    return rows.map((r) => ({
+      ...r,
+      status: r.status as EntryStatus,
+      createdAt: r.createdAt.toISOString(),
+    }));
   }
 
   async getVersion(entryId: string, version: number): Promise<VersionDto> {

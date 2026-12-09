@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ExternalLink } from 'lucide-react';
-import { PageSpinner, Pill } from '@getmunin/ui';
+import { BodyDiff, PageSpinner, Pill } from '@getmunin/ui';
 import { api, ApiError } from '../../api';
 import { LoadFailed } from '../load-failed';
 import { useDocumentTitleDetail } from '../document-title';
@@ -14,7 +14,9 @@ import { useRelativeAgo } from '../../lib/use-relative';
 import { isAgentConfigDoc } from '../../lib/kb-spaces';
 import { sourceHost, stripLeadingHeading } from '../../lib/content-route';
 import { ContentGone, ReadOnlyHint } from './content-shell';
-import type { KbDocumentDetail, KbSpaceSummary } from './types';
+import { PaneTabs, usePaneTab } from './pane-tabs';
+import { VersionHistory, VersionValue } from './version-history';
+import type { KbDocumentDetail, KbDocumentVersion, KbSpaceSummary } from './types';
 
 export function useDetail<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
@@ -69,6 +71,7 @@ export function KbDocumentPane({
   const t = useTranslations('dashboard.content');
   const ago = useRelativeAgo();
   const buildPaneLoadFailedProps = usePaneLoadFailedProps();
+  const [tab, setTab] = usePaneTab();
   const { data: doc, error, retrying, retry } = useDetail<KbDocumentDetail>(
     `/v1/kb/documents/${encodeURIComponent(documentId)}`,
   );
@@ -141,20 +144,51 @@ export function KbDocumentPane({
           </div>
         }
       />
-      {agentConfig ? (
-        <PaneNotice tone="info" className="mx-5 mt-5 md:mx-7">
-          {t('kb.agentConfigNotice')}
-        </PaneNotice>
-      ) : null}
-      <article className="flex-1 px-5 py-6 text-[15px] leading-relaxed text-ink md:px-7 dark:text-foreground">
-        <div className="max-w-[68ch]">
-          {body.trim() ? (
-            <Markdown variant="document">{body}</Markdown>
-          ) : (
-            <p className="text-ink-mute">{t('kb.emptyBodyText')}</p>
+      <PaneTabs tab={tab} onChange={setTab} />
+      {tab === 'history' ? (
+        <VersionHistory<KbDocumentVersion>
+          listPath={`/v1/kb/documents/${encodeURIComponent(doc.id)}/versions`}
+          versionPath={(version) =>
+            `/v1/kb/documents/${encodeURIComponent(doc.id)}/versions/${version}`
+          }
+          renderDiff={(selected, previous) => (
+            <div className="space-y-3">
+              {previous && previous.title !== selected.title ? (
+                <p className="text-[14.5px] text-ink dark:text-foreground">
+                  {t('history.titleChanged', { before: previous.title, after: selected.title })}
+                </p>
+              ) : null}
+              {previous ? (
+                <BodyDiff
+                  before={previous.body}
+                  after={selected.body}
+                  unchangedLabel={t('history.bodyUnchanged')}
+                  wrap
+                />
+              ) : (
+                <VersionValue text={selected.body} />
+              )}
+            </div>
           )}
-        </div>
-      </article>
+        />
+      ) : (
+        <>
+          {agentConfig ? (
+            <PaneNotice tone="info" className="mx-5 mt-5 md:mx-7">
+              {t('kb.agentConfigNotice')}
+            </PaneNotice>
+          ) : null}
+          <article className="flex-1 px-5 py-6 text-[15px] leading-relaxed text-ink md:px-7 dark:text-foreground">
+            <div className="max-w-[68ch]">
+              {body.trim() ? (
+                <Markdown variant="document">{body}</Markdown>
+              ) : (
+                <p className="text-ink-mute">{t('kb.emptyBodyText')}</p>
+              )}
+            </div>
+          </article>
+        </>
+      )}
       <ReadOnlyHint />
     </section>
   );

@@ -1794,7 +1794,27 @@
       },
       "searchCount": "{count, plural, one {# match} other {# matches}}",
       "searchEmptyTitle": "Nothing matches “{query}”",
-      "searchEmptyBody": "Try another word, or clear a filter."
+      "searchEmptyBody": "Try another word, or clear a filter.",
+      "history": {
+        "tabContent": "Content",
+        "tabHistory": "History",
+        "note": "Each version is a change to the content. Publishing on its own does not add a version.",
+        "listLabel": "Versions",
+        "version": "Version {version}",
+        "byAgent": "Agent",
+        "byPerson": "A person",
+        "firstVersion": "Version {version}, the first one",
+        "changesIn": "Changes from version {previous} to {version}",
+        "empty": "No versions are stored for this yet.",
+        "titleChanged": "Title changed from “{before}” to “{after}”.",
+        "bodyUnchanged": "The text did not change in this version.",
+        "noFieldChanges": "No fields changed in this version. Only the status did.",
+        "kind": {
+          "added": "filled in",
+          "removed": "cleared",
+          "changed": "changed"
+        }
+      }
     },
     "endUsers": {
       "eyebrow": "Access · End-users",

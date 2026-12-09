@@ -7,6 +7,7 @@ import {
   HttpCode,
   NotFoundException,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -31,6 +32,8 @@ import {
   type CurationDecisionDto,
   type DocumentDirectoryRow,
   type DocumentDto,
+  type VersionDto,
+  type VersionMetaDto,
   type SpaceDto,
   type SpaceWithCountDto,
 } from '../modules/kb/kb.service.ts';
@@ -215,6 +218,19 @@ export class KbDocumentsController {
     const parsed = DocumentSearchQuery.safeParse(query);
     if (!parsed.success) throw new BadRequestException(parsed.error.message);
     return this.search.searchDirectory({ query: parsed.data.q, spaceId: parsed.data.spaceId });
+  }
+
+  @Get(':id/versions')
+  async versions(@Param('id') id: string): Promise<{ versions: VersionMetaDto[] }> {
+    return { versions: await translateRead(() => this.kb.listVersionsMeta(id)) };
+  }
+
+  @Get(':id/versions/:version')
+  async version(
+    @Param('id') id: string,
+    @Param('version', ParseIntPipe) version: number,
+  ): Promise<VersionDto> {
+    return translateRead(() => this.kb.getVersion(id, version));
   }
 
   @Get(':id')

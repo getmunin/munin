@@ -4,6 +4,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  ParseIntPipe,
   Query,
   UseGuards,
   UseInterceptors,
@@ -23,6 +24,8 @@ import {
   type CmsDirectoryOverview,
   type CmsEntryDetailDto,
   type CmsEntryDirectoryRow,
+  type CmsVersionMetaDto,
+  type VersionDto,
 } from '../modules/cms/cms.service.ts';
 
 const EntryListQuery = z.object({
@@ -80,6 +83,19 @@ export class CmsContentController {
   @Get('entries/:id')
   async entry(@Param('id') id: string): Promise<CmsEntryDetailDto> {
     return translate(() => this.cms.getEntryDetail(id));
+  }
+
+  @Get('entries/:id/versions')
+  async versions(@Param('id') id: string): Promise<{ versions: CmsVersionMetaDto[] }> {
+    return { versions: await translate(() => this.cms.listVersionsMeta(id)) };
+  }
+
+  @Get('entries/:id/versions/:version')
+  async version(
+    @Param('id') id: string,
+    @Param('version', ParseIntPipe) version: number,
+  ): Promise<VersionDto> {
+    return translate(() => this.cms.getVersion(id, version));
   }
 }
 

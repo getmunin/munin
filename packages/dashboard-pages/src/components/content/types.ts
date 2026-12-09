@@ -30,6 +30,20 @@ export interface KbDocumentDetail extends KbDocumentRow {
   body: string;
 }
 
+export interface KbDocumentVersion {
+  version: number;
+  title: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface CmsEntryVersion {
+  version: number;
+  status: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+}
+
 export const CMS_STATUSES = ['draft', 'published', 'scheduled', 'archived'] as const;
 export type CmsStatus = (typeof CMS_STATUSES)[number];
 

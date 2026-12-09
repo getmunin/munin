@@ -1794,7 +1794,27 @@
       },
       "searchCount": "{count, plural, one {# treff} other {# treff}}",
       "searchEmptyTitle": "Ingen treff på «{query}»",
-      "searchEmptyBody": "Prøv et annet ord, eller fjern et filter."
+      "searchEmptyBody": "Prøv et annet ord, eller fjern et filter.",
+      "history": {
+        "tabContent": "Innhold",
+        "tabHistory": "Historikk",
+        "note": "Hver versjon er en endring i innholdet. Publisering alene lager ikke en ny versjon.",
+        "listLabel": "Versjoner",
+        "version": "Versjon {version}",
+        "byAgent": "Agent",
+        "byPerson": "En person",
+        "firstVersion": "Versjon {version}, den første",
+        "changesIn": "Endringer fra versjon {previous} til {version}",
+        "empty": "Ingen versjoner er lagret for dette ennå.",
+        "titleChanged": "Tittelen ble endret fra «{before}» til «{after}».",
+        "bodyUnchanged": "Teksten ble ikke endret i denne versjonen.",
+        "noFieldChanges": "Ingen felt ble endret i denne versjonen, bare statusen.",
+        "kind": {
+          "added": "fylt inn",
+          "removed": "tømt",
+          "changed": "endret"
+        }
+      }
     },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",

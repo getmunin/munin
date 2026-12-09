@@ -14,6 +14,7 @@ import {
   ConsolePanePlaceholder,
   ConsoleSplitView,
 } from '../components/console-list';
+import { ContactPane } from '../components/contacts/contact-pane';
 import { ContactRow } from '../components/contacts/contact-row';
 import { ContactSortSelect } from '../components/contacts/contact-sort';
 import {
@@ -280,7 +281,22 @@ export function ContactsPage({ selectedId = null }: { selectedId?: string | null
           ))}
         </ConsoleList>
       }
-      pane={<ConsolePanePlaceholder>{t('selectEmpty')}</ConsolePanePlaceholder>}
+      pane={
+        routeSelectedId ? (
+          <ContactPane
+            key={routeSelectedId}
+            contactId={routeSelectedId}
+            onCompany={(companyId) => {
+              setQuery({ company: companyId });
+              go(contactPath());
+            }}
+          />
+        ) : (
+          <ConsolePanePlaceholder>
+            {list.items.length > 0 ? t('selectEmpty') : t('selectNone')}
+          </ConsolePanePlaceholder>
+        )
+      }
     />
   );
 }

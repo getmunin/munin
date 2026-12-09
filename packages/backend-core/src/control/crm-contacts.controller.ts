@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   NotFoundException,
+  Param,
   Query,
   UseGuards,
   UseInterceptors,
@@ -20,6 +21,10 @@ import {
   ContactDirectoryService,
   type ContactDirectoryPage,
 } from '../modules/crm/contact-directory.service.ts';
+import {
+  ContactProfileService,
+  type ContactProfileDto,
+} from '../modules/crm/contact-profile.service.ts';
 
 const DirectoryQuery = z.object({
   q: z.string().max(CONTAINS_QUERY_MAX).optional(),
@@ -44,7 +49,10 @@ function invalidQuery(error: z.ZodError): BadRequestException {
 @UseInterceptors(TenancyInterceptor, AuditInterceptor)
 @AdmitAdminKeyScope('crm:read')
 export class CrmContactsController {
-  constructor(private readonly directory: ContactDirectoryService) {}
+  constructor(
+    private readonly directory: ContactDirectoryService,
+    private readonly profiles: ContactProfileService,
+  ) {}
 
   @Get()
   async list(@Query() query: Record<string, unknown>): Promise<ContactDirectoryPage> {
@@ -54,6 +62,11 @@ export class CrmContactsController {
     return translate(() =>
       this.directory.listContactDirectory({ ...rest, query: q, reach: status, waitingOn: waiting }),
     );
+  }
+
+  @Get(':id')
+  async profile(@Param('id') id: string): Promise<ContactProfileDto> {
+    return translate(() => this.profiles.getContactProfile(id));
   }
 }
 

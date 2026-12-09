@@ -1,5 +1,4 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { schema } from '@getmunin/db';
 import { getCurrentContext } from '@getmunin/core';
 
 export const CONTACT_REACH = [
@@ -28,24 +27,24 @@ export interface ContactIdentity {
 }
 
 export function contactReachSql(): SQL<ContactReach> {
-  const c = schema.crmContacts;
   return sql<ContactReach>`CASE
-    WHEN ${c.unsubscribedAt} IS NOT NULL AND (NOT ${c.doNotContact} OR EXISTS (
+    WHEN crm_contacts.unsubscribed_at IS NOT NULL AND (NOT crm_contacts.do_not_contact OR EXISTS (
       SELECT 1 FROM crm_activities ra
-      WHERE ra.contact_id = ${c.id} AND (ra.metadata ? 'unsubscribe' OR ra.metadata ? 'optOut')
+      WHERE ra.contact_id = crm_contacts.id AND (ra.metadata ? 'unsubscribe' OR ra.metadata ? 'optOut')
     )) THEN 'unsubscribed'
-    WHEN ${c.doNotContact} THEN 'do_not_contact'
+    WHEN crm_contacts.do_not_contact THEN 'do_not_contact'
     WHEN EXISTS (
       SELECT 1 FROM crm_address_deliverability rd
-      WHERE rd.org_id = ${c.orgId} AND rd.address = lower(btrim(${c.email})) AND rd.state = 'undeliverable'
+      WHERE rd.org_id = crm_contacts.org_id AND rd.address = lower(btrim(crm_contacts.email))
+        AND rd.state = 'undeliverable'
     ) THEN 'undeliverable'
-    WHEN ${c.consentLawfulBasis} IS NULL THEN 'no_consent'
+    WHEN crm_contacts.consent_lawful_basis IS NULL THEN 'no_consent'
     ELSE 'reachable'
   END`;
 }
 
 export function notMergedSql(): SQL {
-  return sql`NOT (${schema.crmContacts.customFields} ? 'mergedInto')`;
+  return sql`NOT (crm_contacts.custom_fields ? 'mergedInto')`;
 }
 
 export function conversationMatchSql(orgId: string, contact: ContactIdentity, alias: string): SQL {

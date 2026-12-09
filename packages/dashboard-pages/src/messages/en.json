@@ -2057,7 +2057,18 @@
       "searchEmptyTitle": "No matches for “{query}”",
       "searchEmptyBody": "Search by name, email, phone, title or company.",
       "readOnlyHint": "Contacts are kept up to date by your agents.",
-      "gone": "This contact no longer exists."
+      "gone": "This contact no longer exists.",
+      "ago": "{when} ago",
+      "notices": {
+        "duplicateTitle": "Possible duplicate",
+        "duplicate": "May be the same person as <link>{name}</link>.",
+        "reviewDuplicate": "Review proposal",
+        "mergedTitle": "Merged",
+        "merged": "This contact was merged into {name} and is hidden from the list.",
+        "openKept": "Open {name}"
+      },
+      "inJourney": "In a journey",
+      "selectNone": "Nothing to show yet."
     },
     "endUsers": {
       "eyebrow": "Access · End-users",

@@ -8030,6 +8030,37 @@
         ]
       }
     },
+    "/v1/crm/contacts/{id}": {
+      "get": {
+        "operationId": "CrmContactsController_profile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/outreach/unsubscribe": {
       "get": {
         "operationId": "OutreachUnsubscribeController_page",

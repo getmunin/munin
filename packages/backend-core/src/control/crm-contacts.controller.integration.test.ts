@@ -131,6 +131,23 @@ interface DirectoryPage {
       .returning();
     ids['segment'] = segment!.id;
 
+    await db.execute(
+      sql`UPDATE crm_contacts SET custom_fields = jsonb_build_object('mergedInto', ${ids['kari']}::text) WHERE id = ${ids['merged']}`,
+    );
+    const [proposal] = await db
+      .insert(schema.crmMergeProposals)
+      .values({
+        orgId,
+        contactAId: ids['ola']!,
+        contactBId: ids['ola2']!,
+        confidence: 'high',
+        recommendedKeeperId: ids['ola']!,
+        proposedByActorType: 'agent',
+        proposedByActorId: 'agent:test',
+      })
+      .returning();
+    ids['proposal'] = proposal!.id;
+
     const [channel] = await db
       .insert(schema.convChannels)
       .values({ orgId, type: 'email', vendor: 'munin', name: 'Support inbox' })
@@ -269,8 +286,9 @@ interface DirectoryPage {
     expect(reach[ids['nils']!]).toBe('unsubscribed');
     expect(reach[ids['bounce']!]).toBe('undeliverable');
 
-    const unsubscribed = (await list('status=unsubscribed')).items.map((row) => row.id).sort();
-    expect(unsubscribed).toEqual([ids['lise'], ids['nils']].sort());
+    const unsubscribedPage = await list('status=unsubscribed');
+    expect(unsubscribedPage.items.map((row) => row.id).sort()).toEqual([ids['lise'], ids['nils']].sort());
+    expect(unsubscribedPage.total).toBe(2);
     expect((await list('status=do_not_contact')).items.map((row) => row.id)).toEqual([ids['per']]);
     expect((await list('status=undeliverable')).items.map((row) => row.id)).toEqual([ids['bounce']]);
   });
@@ -315,6 +333,75 @@ interface DirectoryPage {
     const missing = await get('/v1/crm/contacts?segmentId=cseg_missing');
     expect(missing.status).toBe(400);
     expect(((await missing.json()) as { code: string }).code).toBe('crm_segment_not_found');
+  });
+
+  describe('profile', () => {
+    interface Profile {
+      contact: { id: string; name: string | null };
+      reach: string;
+      nextMove: { waitingOn: string; conversationId: string } | null;
+      mergedInto: { id: string; name: string | null } | null;
+      duplicates: Array<{ proposalId: string; otherId: string; otherName: string | null }>;
+      company: { id: string; name: string } | null;
+      segments: Array<{ id: string; name: string }>;
+      stats: {
+        conversations: number;
+        openConversations: number;
+        latestOpenConversationId: string | null;
+        messagesFromContact: number;
+      };
+    }
+
+    async function profile(key: string): Promise<Profile> {
+      const res = await get(`/v1/crm/contacts/${ids[key]}`);
+      expect(res.status).toBe(200);
+      return (await res.json()) as Profile;
+    }
+
+    it('shows company, segments, reachability, conversation counts and the next move', async () => {
+      const kari = await profile('kari');
+      expect(kari.contact.id).toBe(ids['kari']);
+      expect(kari.reach).toBe('reachable');
+      expect(kari.company).toMatchObject({ id: ids['acme'], name: 'Acme' });
+      expect(kari.segments).toEqual([{ id: ids['segment'], name: 'VIP' }]);
+      expect(kari.nextMove).toMatchObject({ waitingOn: 'team', conversationId: ids['kariConv'] });
+      expect(kari.stats).toMatchObject({
+        conversations: 1,
+        openConversations: 1,
+        latestOpenConversationId: ids['kariConv'],
+        messagesFromContact: 1,
+      });
+      expect(kari.duplicates).toEqual([]);
+      expect(kari.mergedInto).toBeNull();
+    });
+
+    it('names the pending duplicate on both sides of a merge proposal', async () => {
+      const ola = await profile('ola');
+      expect(ola.duplicates).toEqual([
+        { proposalId: ids['proposal'], otherId: ids['ola2'], otherName: 'Ola Nordmann', otherEmail: 'ola.two@example.com' },
+      ]);
+      expect(ola.nextMove).toMatchObject({ waitingOn: 'contact' });
+      const ola2 = await profile('ola2');
+      expect(ola2.duplicates.map((d) => d.otherId)).toEqual([ids['ola']]);
+      expect(ola2.segments).toEqual([]);
+    });
+
+    it('points a merged duplicate at the contact that was kept', async () => {
+      const merged = await profile('merged');
+      expect(merged.mergedInto).toEqual({ id: ids['kari'], name: 'Kari Nordmann' });
+    });
+
+    it('tells unsubscribed apart from do-not-contact', async () => {
+      expect((await profile('lise')).reach).toBe('unsubscribed');
+      expect((await profile('per')).reach).toBe('do_not_contact');
+      expect((await profile('bounce')).reach).toBe('undeliverable');
+    });
+
+    it('answers 404 with a translatable code for an unknown contact', async () => {
+      const res = await get('/v1/crm/contacts/cct_missing');
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as { code: string }).code).toBe('crm_contact_not_found');
+    });
   });
 
   it('answers 401 without a session', async () => {

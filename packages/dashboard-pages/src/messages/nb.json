@@ -2057,7 +2057,18 @@
       "searchEmptyTitle": "Ingen treff for «{query}»",
       "searchEmptyBody": "Søk på navn, e-post, telefon, tittel eller bedrift.",
       "readOnlyHint": "Kontakter oppdateres av agentene.",
-      "gone": "Kontakten finnes ikke lenger."
+      "gone": "Kontakten finnes ikke lenger.",
+      "ago": "for {when} siden",
+      "notices": {
+        "duplicateTitle": "Mulig duplikat",
+        "duplicate": "Kan være samme person som <link>{name}</link>.",
+        "reviewDuplicate": "Se forslaget",
+        "mergedTitle": "Slått sammen",
+        "merged": "Denne kontakten er slått sammen med {name}, og vises ikke i listen.",
+        "openKept": "Åpne {name}"
+      },
+      "inJourney": "I kundereise",
+      "selectNone": "Ingenting å vise ennå."
     },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",

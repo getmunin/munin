@@ -506,7 +506,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
         {!activeId ? (
           <section className="hidden min-h-0 flex-col bg-paper md:flex dark:bg-background">
             {activeIds.length > 0 ? (
-              <span className="p-8 text-[13px] font-medium text-ink-label">
+              <span className="p-8 text-base text-ink-mute dark:text-foreground/60">
                 {t('selectEmpty')}
               </span>
             ) : null}

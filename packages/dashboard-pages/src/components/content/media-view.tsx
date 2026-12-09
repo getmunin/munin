@@ -154,10 +154,10 @@ function AssetTile({
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
-          <span className="truncate text-[13.5px] font-medium text-ink dark:text-foreground">
+          <span className="truncate text-sm font-medium text-ink dark:text-foreground">
             {asset.name}
           </span>
-          <span className="truncate text-[12.5px] text-ink-mute">
+          <span className="truncate text-[13px] text-ink-mute">
             {usage} · {formatBytes(asset.sizeBytes, locale)}
           </span>
         </span>

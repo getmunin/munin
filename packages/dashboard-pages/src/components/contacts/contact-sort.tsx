@@ -21,7 +21,7 @@ export function ContactSortSelect({
         onChange={(e) => {
           if (isContactSort(e.target.value)) onChange(e.target.value);
         }}
-        className="cursor-pointer appearance-none rounded-full bg-transparent py-1 pl-2.5 pr-6 text-[13px] font-medium text-ink-mute transition-colors duration-fast hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+        className="cursor-pointer appearance-none rounded-full bg-transparent py-1 pl-2.5 pr-6 text-sm font-medium text-ink-mute transition-colors duration-fast hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.08] dark:hover:text-foreground"
       >
         {CONTACT_SORTS.map((sort) => (
           <option key={sort} value={sort}>

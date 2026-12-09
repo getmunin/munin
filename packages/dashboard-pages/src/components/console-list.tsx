@@ -100,7 +100,7 @@ export function ConsoleList({
 export function ConsolePanePlaceholder({ children }: { children: ReactNode }) {
   return (
     <section className="hidden min-h-0 flex-col items-start bg-paper p-8 md:flex dark:bg-background">
-      <span className="text-[13px] font-medium text-ink-label">{children}</span>
+      <span className="text-base text-ink-mute dark:text-foreground/60">{children}</span>
     </section>
   );
 }
@@ -122,7 +122,7 @@ export function ConsoleGone({ children }: { children: ReactNode }) {
       className="flex min-h-0 flex-col items-start bg-paper p-8 dark:bg-background"
       role="status"
     >
-      <span className="text-[14.5px] text-ink-mute">{children}</span>
+      <span className="text-base text-ink-mute dark:text-foreground/60">{children}</span>
     </section>
   );
 }

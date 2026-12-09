@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { FileText } from 'lucide-react';
 import { api } from '../../api';
 import { useConsoleSplit } from '../console-split';
-import { ConsoleFilterSelect } from '../console-search-input';
+import { ConsoleFilterSelect, ConsoleSearchInput } from '../console-search-input';
 import { LoadFailed } from '../load-failed';
 import { QueueRow, RowTime } from '../dashboard/queue-row';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
@@ -21,10 +21,10 @@ import {
 import { CmsEntryPane } from './cms-entry-pane';
 import { CmsStatusPill, LocaleChip } from './cms-status';
 import { usePagedList } from './use-paged-list';
-import { useQueryState } from './use-query-state';
+import { useQueryState, useSearchTerm } from './use-query-state';
 import { CMS_STATUSES, type CmsEntryRow, type CmsOverview, type CmsStatus } from './types';
 
-const QUERY_KEYS = ['collection', 'status', 'locale'] as const;
+const QUERY_KEYS = ['collection', 'status', 'locale', 'q'] as const;
 
 function isStatus(value: string): value is CmsStatus {
   return (CMS_STATUSES as readonly string[]).includes(value);
@@ -62,18 +62,21 @@ export function CmsView({
     };
   }, []);
 
+  const commitSearch = useCallback((q: string | null) => setQuery({ q }), [setQuery]);
+  const search = useSearchTerm(query?.q, commitSearch);
   const collectionId = query?.collection ?? '';
   const status = query && isStatus(query.status) ? query.status : '';
   const locale = query?.locale ?? '';
   const path = useMemo(() => {
     if (!query) return null;
     const params = new URLSearchParams();
+    if (search.term) params.set('q', search.term);
     if (collectionId) params.set('collectionId', collectionId);
     if (status) params.set('status', status);
     if (locale) params.set('locale', locale);
-    const search = params.toString();
-    return `/v1/cms/entries${search ? `?${search}` : ''}`;
-  }, [query, collectionId, status, locale]);
+    const qs = params.toString();
+    return `/v1/cms/entries${search.term ? '/search' : ''}${qs ? `?${qs}` : ''}`;
+  }, [query, search.term, collectionId, status, locale]);
   const list = usePagedList<CmsEntryRow>(path);
 
   const collections = useMemo(() => overview?.collections ?? [], [overview]);
@@ -87,7 +90,7 @@ export function CmsView({
   }, [collections, selectedCollection]);
   const totalAll = collections.reduce((sum, c) => sum + c.total, 0);
   const multiLocale = locales.length > 1;
-  const filtering = Boolean(collectionId || status || locale);
+  const filtering = Boolean(collectionId || status || locale || search.term);
   const exactCount =
     !locale && !filtering
       ? totalAll
@@ -113,6 +116,13 @@ export function CmsView({
 
   const header = (
     <ContentHeader title={t('title')} tabs={tabs}>
+      <ConsoleSearchInput
+        value={search.draft}
+        onChange={search.setDraft}
+        placeholder={t('cms.searchPlaceholder')}
+        label={t('cms.searchLabel')}
+        className="flex-[1_1_100%]"
+      />
       <ConsoleFilterSelect
         value={collectionId}
         onChange={(value) => setQuery({ collection: value || null })}
@@ -162,6 +172,10 @@ export function CmsView({
       : filtering
         ? { title: t('cms.emptyFilteredTitle'), body: t('cms.emptyFilteredBody') }
         : { title: t('cms.emptyTitle'), body: t('cms.emptyBody'), tone: 'welcome' as const };
+  const emptyState =
+    search.term && list.items.length === 0
+      ? { title: t('searchEmptyTitle', { query: search.term }), body: t('searchEmptyBody') }
+      : empty;
 
   return (
     <ContentSplit
@@ -173,13 +187,15 @@ export function CmsView({
           busy={!list.settled}
           loaded={list.loaded}
           countLabel={
-            list.items.length > 0
-              ? exactCount !== null
-                ? t('cms.count', { count: exactCount })
-                : t('cms.countShown')
-              : null
+            list.items.length === 0
+              ? null
+              : search.term
+                ? t('searchCount', { count: list.items.length })
+                : exactCount !== null
+                  ? t('cms.count', { count: exactCount })
+                  : t('cms.countShown')
           }
-          empty={empty}
+          empty={emptyState}
           hasMore={list.nextCursor !== null}
           loadingMore={list.loadingMore}
           onLoadMore={() => void list.loadMore()}
@@ -199,7 +215,9 @@ export function CmsView({
               meta={
                 <span className="flex min-w-0 items-center gap-1.5">
                   {multiLocale ? <LocaleChip code={entry.locale} /> : null}
-                  <span className="truncate">{collectionId ? entry.slug : entry.collectionName}</span>
+                  <span className="truncate">
+                    {entry.excerpt ?? (collectionId ? entry.slug : entry.collectionName)}
+                  </span>
                 </span>
               }
               trailing={

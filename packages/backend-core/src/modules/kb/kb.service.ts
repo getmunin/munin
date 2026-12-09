@@ -1,5 +1,19 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { likePattern } from '../../common/contains-search.ts';
 import { schema } from '@getmunin/db';
 import { newImportResult, resolveId } from '../../common/transfer/transfer.helpers.ts';
 import {
@@ -329,19 +343,7 @@ export class KbService {
   }): Promise<KeysetPage<DocumentDirectoryRow>> {
     const ctx = getCurrentContext();
     const limit = clampLimit(input.limit, 50, 200);
-    const hiddenSlugs = input.spaceId
-      ? [CURATION_INBOX_SLUG]
-      : [CURATION_INBOX_SLUG, AGENT_RUNTIME_PROMPT_SPACE_SLUG];
-    const filters = [
-      notInArray(
-        schema.kbDocuments.spaceId,
-        ctx.db
-          .select({ id: schema.kbSpaces.id })
-          .from(schema.kbSpaces)
-          .where(inArray(schema.kbSpaces.slug, hiddenSlugs)),
-      ),
-    ];
-    if (input.spaceId) filters.push(eq(schema.kbDocuments.spaceId, input.spaceId));
+    const filters = this.visibleDocumentFilters(input.spaceId);
     if (input.tag) {
       filters.push(sql`${schema.kbDocuments.tags} @> ${JSON.stringify([input.tag])}::jsonb`);
     }
@@ -351,40 +353,62 @@ export class KbService {
       filters.push(keysetBefore(schema.kbDocuments.updatedAt, schema.kbDocuments.id, cursor));
     }
     const rows = await ctx.db
-      .select({
-        id: schema.kbDocuments.id,
-        spaceId: schema.kbDocuments.spaceId,
-        slug: schema.kbDocuments.slug,
-        title: schema.kbDocuments.title,
-        sourceUrl: schema.kbDocuments.sourceUrl,
-        audiences: schema.kbDocuments.audiences,
-        version: schema.kbDocuments.version,
-        tags: schema.kbDocuments.tags,
-        isSystem: schema.kbDocuments.isSystem,
-        createdAt: schema.kbDocuments.createdAt,
-        updatedAt: schema.kbDocuments.updatedAt,
-      })
+      .select(DIRECTORY_COLUMNS)
       .from(schema.kbDocuments)
       .where(and(...filters))
       .orderBy(...keysetOrder(schema.kbDocuments.updatedAt, schema.kbDocuments.id))
       .limit(limit + 1);
     const page = toKeysetPage(rows, limit, (r) => ({ at: r.updatedAt, id: r.id }));
-    return {
-      nextCursor: page.nextCursor,
-      items: page.items.map((r) => ({
-        id: r.id,
-        spaceId: r.spaceId,
-        slug: r.slug,
-        title: r.title,
-        sourceUrl: r.sourceUrl,
-        audiences: r.audiences,
-        version: r.version,
-        tags: r.tags,
-        isSystem: r.isSystem,
-        createdAt: r.createdAt.toISOString(),
-        updatedAt: r.updatedAt.toISOString(),
-      })),
-    };
+    return { nextCursor: page.nextCursor, items: page.items.map(toDirectoryRow) };
+  }
+
+  async findDirectoryDocuments(input: {
+    spaceId?: string;
+    ids?: string[];
+    contains?: string;
+    limit: number;
+  }): Promise<(DocumentDirectoryRow & { body: string })[]> {
+    const ctx = getCurrentContext();
+    const filters = this.visibleDocumentFilters(input.spaceId);
+    if (input.ids) {
+      if (input.ids.length === 0) return [];
+      filters.push(inArray(schema.kbDocuments.id, input.ids));
+    }
+    const pattern = input.contains ? likePattern(input.contains) : null;
+    if (pattern) {
+      filters.push(
+        or(ilike(schema.kbDocuments.title, pattern), ilike(schema.kbDocuments.body, pattern))!,
+      );
+    }
+    const rows = await ctx.db
+      .select({ ...DIRECTORY_COLUMNS, body: schema.kbDocuments.body })
+      .from(schema.kbDocuments)
+      .where(and(...filters))
+      .orderBy(
+        ...(pattern ? [sql`(${schema.kbDocuments.title} ILIKE ${pattern}) DESC`] : []),
+        desc(schema.kbDocuments.updatedAt),
+        desc(schema.kbDocuments.id),
+      )
+      .limit(clampLimit(input.limit, 30, 200));
+    return rows.map((r) => ({ ...toDirectoryRow(r), body: r.body }));
+  }
+
+  private visibleDocumentFilters(spaceId: string | undefined): SQL[] {
+    const ctx = getCurrentContext();
+    const hiddenSlugs = spaceId
+      ? [CURATION_INBOX_SLUG]
+      : [CURATION_INBOX_SLUG, AGENT_RUNTIME_PROMPT_SPACE_SLUG];
+    const filters: SQL[] = [
+      notInArray(
+        schema.kbDocuments.spaceId,
+        ctx.db
+          .select({ id: schema.kbSpaces.id })
+          .from(schema.kbSpaces)
+          .where(inArray(schema.kbSpaces.slug, hiddenSlugs)),
+      ),
+    ];
+    if (spaceId) filters.push(eq(schema.kbDocuments.spaceId, spaceId));
+    return filters;
   }
 
   async getDocument(id: string): Promise<DocumentDto> {
@@ -1459,6 +1483,49 @@ function clampLimit(value: number | undefined, fallback: number, max: number): n
 }
 
 export const CURATION_INBOX_SLUG = 'kb-curation-inbox';
+
+const DIRECTORY_COLUMNS = {
+  id: schema.kbDocuments.id,
+  spaceId: schema.kbDocuments.spaceId,
+  slug: schema.kbDocuments.slug,
+  title: schema.kbDocuments.title,
+  sourceUrl: schema.kbDocuments.sourceUrl,
+  audiences: schema.kbDocuments.audiences,
+  version: schema.kbDocuments.version,
+  tags: schema.kbDocuments.tags,
+  isSystem: schema.kbDocuments.isSystem,
+  createdAt: schema.kbDocuments.createdAt,
+  updatedAt: schema.kbDocuments.updatedAt,
+};
+
+function toDirectoryRow(r: {
+  id: string;
+  spaceId: string;
+  slug: string | null;
+  title: string;
+  sourceUrl: string | null;
+  audiences: Audience[];
+  version: number;
+  tags: string[];
+  isSystem: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): DocumentDirectoryRow {
+  return {
+    id: r.id,
+    spaceId: r.spaceId,
+    slug: r.slug,
+    title: r.title,
+    sourceUrl: r.sourceUrl,
+    audiences: r.audiences,
+    version: r.version,
+    tags: r.tags,
+    isSystem: r.isSystem,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
 
 function extractCandidateRefs(tags: string[]): {
   proposedTargetSpaceSlug: string | null;

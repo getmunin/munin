@@ -1236,6 +1236,28 @@
         ]
       }
     },
+    "/v1/cms/entries/search": {
+      "get": {
+        "operationId": "CmsContentController_searchEntries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CmsContent"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/cms/entries/{id}": {
       "get": {
         "operationId": "CmsContentController_entry",
@@ -9390,6 +9412,28 @@
     "/v1/kb/documents": {
       "get": {
         "operationId": "KbDocumentsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "KbDocuments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/kb/documents/search": {
+      "get": {
+        "operationId": "KbDocumentsController_searchDocuments",
         "parameters": [],
         "responses": {
           "200": {

@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { BookOpen, Bot, Globe } from 'lucide-react';
 import { api } from '../../api';
 import { useConsoleSplit } from '../console-split';
-import { ConsoleFilterSelect } from '../console-search-input';
+import { ConsoleFilterSelect, ConsoleSearchInput } from '../console-search-input';
 import { LoadFailed } from '../load-failed';
 import { QueueRow, RowTime } from '../dashboard/queue-row';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
@@ -21,10 +21,10 @@ import {
 } from './content-shell';
 import { KbDocumentPane } from './kb-document-pane';
 import { usePagedList } from './use-paged-list';
-import { useQueryState } from './use-query-state';
+import { useQueryState, useSearchTerm } from './use-query-state';
 import type { KbDocumentRow, KbSpaceSummary } from './types';
 
-const QUERY_KEYS = ['space'] as const;
+const QUERY_KEYS = ['space', 'q'] as const;
 
 export function SpaceGlyph({ kind }: { kind: SpaceKind }) {
   const Icon = kind === 'agent' ? Bot : kind === 'imported' ? Globe : BookOpen;
@@ -67,10 +67,17 @@ export function KbView({
     };
   }, []);
 
+  const commitSearch = useCallback((q: string | null) => setQuery({ q }), [setQuery]);
+  const search = useSearchTerm(query?.q, commitSearch);
   const spaceId = query?.space ?? '';
-  const path = query
-    ? `/v1/kb/documents${spaceId ? `?spaceId=${encodeURIComponent(spaceId)}` : ''}`
-    : null;
+  const path = useMemo(() => {
+    if (!query) return null;
+    const params = new URLSearchParams();
+    if (search.term) params.set('q', search.term);
+    if (spaceId) params.set('spaceId', spaceId);
+    const qs = params.toString();
+    return `/v1/kb/documents${search.term ? '/search' : ''}${qs ? `?${qs}` : ''}`;
+  }, [query, search.term, spaceId]);
   const list = usePagedList<KbDocumentRow>(path);
 
   const spaceById = useMemo(
@@ -111,6 +118,13 @@ export function KbView({
 
   const header = (
     <ContentHeader title={t('title')} tabs={tabs}>
+      <ConsoleSearchInput
+        value={search.draft}
+        onChange={search.setDraft}
+        placeholder={t('kb.searchPlaceholder')}
+        label={t('kb.searchLabel')}
+        className="flex-[1_1_100%]"
+      />
       <ConsoleFilterSelect
         value={spaceId}
         onChange={(value) => setQuery({ space: value || null })}
@@ -130,13 +144,17 @@ export function KbView({
     </ContentHeader>
   );
 
-  const filtering = spaceId.length > 0;
+  const filtering = spaceId.length > 0 || search.term.length > 0;
   const empty =
     list.items.length > 0
       ? null
       : filtering
         ? { title: t('kb.emptyFilteredTitle'), body: t('kb.emptyFilteredBody') }
         : { title: t('kb.emptyTitle'), body: t('kb.emptyBody'), tone: 'welcome' as const };
+  const emptyState =
+    search.term && list.items.length === 0
+      ? { title: t('searchEmptyTitle', { query: search.term }), body: t('searchEmptyBody') }
+      : empty;
 
   return (
     <ContentSplit
@@ -147,17 +165,25 @@ export function KbView({
         <ContentList
           busy={!list.settled}
           loaded={list.loaded}
-          countLabel={list.items.length > 0 ? t('kb.count', { count: listCount }) : null}
-          empty={empty}
+          countLabel={
+            list.items.length === 0
+              ? null
+              : search.term
+                ? t('searchCount', { count: list.items.length })
+                : t('kb.count', { count: listCount })
+          }
+          empty={emptyState}
           hasMore={list.nextCursor !== null}
           loadingMore={list.loadingMore}
           onLoadMore={() => void list.loadMore()}
         >
           {list.items.map((doc) => {
             const space = spaceById.get(doc.spaceId);
-            const meta = [filtering ? null : space?.name, sourceHost(doc.sourceUrl)]
-              .filter((v): v is string => !!v)
-              .join(' · ');
+            const meta =
+              doc.excerpt ??
+              [spaceId ? null : space?.name, sourceHost(doc.sourceUrl)]
+                .filter((v): v is string => !!v)
+                .join(' · ');
             return (
               <QueueRow
                 key={doc.id}

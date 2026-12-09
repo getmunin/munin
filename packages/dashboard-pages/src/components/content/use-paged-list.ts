@@ -9,7 +9,7 @@ const AUTO_RETRY_MS = 30_000;
 
 interface Page<T> {
   items: T[];
-  nextCursor: string | null;
+  nextCursor?: string | null;
 }
 
 function withParams(path: string, params: Record<string, string>): string {
@@ -57,7 +57,7 @@ export function usePagedList<T extends { id: string }>(path: string | null): Pag
       .then((page) => {
         if (cancelled) return;
         setItems(page.items);
-        setNextCursor(page.nextCursor);
+        setNextCursor(page.nextCursor ?? null);
         setError(null);
         setLoadedPath(path);
       })
@@ -94,7 +94,7 @@ export function usePagedList<T extends { id: string }>(path: string | null): Pag
         sizeRef.current = Math.min(Math.max(PAGE_SIZE, merged.length), MAX_PAGE);
         return merged;
       });
-      setNextCursor(page.nextCursor);
+      setNextCursor(page.nextCursor ?? null);
     } catch (err) {
       if (err instanceof ApiError) setError(err);
     } finally {

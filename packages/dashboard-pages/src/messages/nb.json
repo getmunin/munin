@@ -1760,7 +1760,9 @@
         "agentConfigNotice": "Dette dokumentet styrer supportagenten. Endrer du det, endrer du hvordan agenten svarer.",
         "emptyBodyText": "Dokumentet har ingen tekst.",
         "loadFailed": "Kunne ikke laste dokumentet",
-        "gone": "Dokumentet finnes ikke lenger."
+        "gone": "Dokumentet finnes ikke lenger.",
+        "searchPlaceholder": "Søk i kunnskapsbasen",
+        "searchLabel": "Søk i kunnskapsbasen"
       },
       "cms": {
         "collectionLabel": "Samling",
@@ -1786,8 +1788,13 @@
         "scheduledFor": "Publiseres {when}",
         "noFields": "Oppføringen har ikke noe innhold ennå.",
         "loadFailed": "Kunne ikke laste oppføringen",
-        "gone": "Oppføringen finnes ikke lenger."
-      }
+        "gone": "Oppføringen finnes ikke lenger.",
+        "searchPlaceholder": "Søk i oppføringer",
+        "searchLabel": "Søk i CMS-oppføringer"
+      },
+      "searchCount": "{count, plural, one {# treff} other {# treff}}",
+      "searchEmptyTitle": "Ingen treff på «{query}»",
+      "searchEmptyBody": "Prøv et annet ord, eller fjern et filter."
     },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",

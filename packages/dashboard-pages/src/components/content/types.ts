@@ -23,6 +23,7 @@ export interface KbDocumentRow {
   isSystem: boolean;
   createdAt: string;
   updatedAt: string;
+  excerpt?: string | null;
 }
 
 export interface KbDocumentDetail extends KbDocumentRow {
@@ -70,6 +71,7 @@ export interface CmsEntryRow {
   scheduledAt: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  excerpt?: string | null;
 }
 
 export interface CmsEntryTranslation {

@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { makeId, schema } from '@getmunin/db';
 import type { AssetVariant } from '@getmunin/types';
-import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { likePattern } from '../../common/contains-search.ts';
 import {
   contentHash,
   describeError,
@@ -676,17 +677,55 @@ export class CmsService {
     cursor?: string;
     limit?: number;
   }): Promise<KeysetPage<CmsEntryDirectoryRow>> {
-    const ctx = getCurrentContext();
     const limit = clampLimit(input.limit, 50, 200);
-    const filters: SQL[] = [];
-    if (input.collectionId) filters.push(eq(schema.cmsEntries.collectionId, input.collectionId));
-    if (input.status) filters.push(eq(schema.cmsEntries.status, input.status));
-    if (input.locale) filters.push(eq(schema.cmsEntries.locale, input.locale));
+    const filters = entryDirectoryFilters(input);
     if (input.cursor !== undefined) {
       const cursor = decodeKeysetCursor(input.cursor);
       if (!cursor) throw new CmsInvalidError('cursor is not valid', { code: 'cms_invalid_cursor' });
       filters.push(keysetBefore(schema.cmsEntries.updatedAt, schema.cmsEntries.id, cursor));
     }
+    const rows = await this.selectDirectoryEntries(
+      filters,
+      keysetOrder(schema.cmsEntries.updatedAt, schema.cmsEntries.id),
+      limit + 1,
+    );
+    const page = toKeysetPage(rows, limit, (r) => ({ at: r.updatedAt, id: r.id }));
+    return { nextCursor: page.nextCursor, items: page.items.map((r) => r.row) };
+  }
+
+  async findDirectoryEntries(input: {
+    collectionId?: string;
+    status?: EntryStatus;
+    locale?: string;
+    ids?: string[];
+    contains?: string;
+    limit: number;
+  }): Promise<(CmsEntryDirectoryRow & { searchText: string })[]> {
+    const filters = entryDirectoryFilters(input);
+    if (input.ids) {
+      if (input.ids.length === 0) return [];
+      filters.push(inArray(schema.cmsEntries.id, input.ids));
+    }
+    const pattern = input.contains ? likePattern(input.contains) : null;
+    if (pattern) {
+      filters.push(
+        or(ilike(schema.cmsEntries.searchText, pattern), ilike(schema.cmsEntries.slug, pattern))!,
+      );
+    }
+    const rows = await this.selectDirectoryEntries(
+      filters,
+      [desc(schema.cmsEntries.updatedAt), desc(schema.cmsEntries.id)],
+      clampLimit(input.limit, 30, 200),
+    );
+    return rows.map((r) => ({ ...r.row, searchText: r.searchText }));
+  }
+
+  private async selectDirectoryEntries(
+    filters: SQL[],
+    orderBy: SQL[],
+    limit: number,
+  ): Promise<{ id: string; updatedAt: Date; searchText: string; row: CmsEntryDirectoryRow }[]> {
+    const ctx = getCurrentContext();
     const rows = await ctx.db
       .select({
         id: schema.cmsEntries.id,
@@ -696,6 +735,7 @@ export class CmsService {
         translationGroupId: schema.cmsEntries.translationGroupId,
         status: schema.cmsEntries.status,
         data: schema.cmsEntries.data,
+        searchText: schema.cmsEntries.searchText,
         version: schema.cmsEntries.version,
         scheduledAt: schema.cmsEntries.scheduledAt,
         publishedAt: schema.cmsEntries.publishedAt,
@@ -710,12 +750,13 @@ export class CmsService {
         eq(schema.cmsCollections.id, schema.cmsEntries.collectionId),
       )
       .where(filters.length === 0 ? undefined : and(...filters))
-      .orderBy(...keysetOrder(schema.cmsEntries.updatedAt, schema.cmsEntries.id))
-      .limit(limit + 1);
-    const page = toKeysetPage(rows, limit, (r) => ({ at: r.updatedAt, id: r.id }));
-    return {
-      nextCursor: page.nextCursor,
-      items: page.items.map((r) => ({
+      .orderBy(...orderBy)
+      .limit(limit);
+    return rows.map((r) => ({
+      id: r.id,
+      updatedAt: r.updatedAt,
+      searchText: r.searchText,
+      row: {
         id: r.id,
         collectionId: r.collectionId,
         collectionSlug: r.collectionSlug,
@@ -730,8 +771,8 @@ export class CmsService {
         scheduledAt: r.scheduledAt?.toISOString() ?? null,
         publishedAt: r.publishedAt?.toISOString() ?? null,
         updatedAt: r.updatedAt.toISOString(),
-      })),
-    };
+      },
+    }));
   }
 
   async getEntryDetail(id: string): Promise<CmsEntryDetailDto> {
@@ -3180,6 +3221,18 @@ function remapEntryData(
     }
   }
   return out;
+}
+
+function entryDirectoryFilters(input: {
+  collectionId?: string;
+  status?: EntryStatus;
+  locale?: string;
+}): SQL[] {
+  const filters: SQL[] = [];
+  if (input.collectionId) filters.push(eq(schema.cmsEntries.collectionId, input.collectionId));
+  if (input.status) filters.push(eq(schema.cmsEntries.status, input.status));
+  if (input.locale) filters.push(eq(schema.cmsEntries.locale, input.locale));
+  return filters;
 }
 
 function clampLimit(value: number | undefined, fallback: number, max: number): number {

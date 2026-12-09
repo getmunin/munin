@@ -1760,7 +1760,9 @@
         "agentConfigNotice": "This document configures your support agent. Changing it changes how the agent answers.",
         "emptyBodyText": "This document has no text.",
         "loadFailed": "Couldn't load this document",
-        "gone": "This document no longer exists."
+        "gone": "This document no longer exists.",
+        "searchPlaceholder": "Search the knowledge base",
+        "searchLabel": "Search the knowledge base"
       },
       "cms": {
         "collectionLabel": "Collection",
@@ -1786,8 +1788,13 @@
         "scheduledFor": "Publishes {when}",
         "noFields": "This entry has no content yet.",
         "loadFailed": "Couldn't load this entry",
-        "gone": "This entry no longer exists."
-      }
+        "gone": "This entry no longer exists.",
+        "searchPlaceholder": "Search entries",
+        "searchLabel": "Search CMS entries"
+      },
+      "searchCount": "{count, plural, one {# match} other {# matches}}",
+      "searchEmptyTitle": "Nothing matches “{query}”",
+      "searchEmptyBody": "Try another word, or clear a filter."
     },
     "endUsers": {
       "eyebrow": "Access · End-users",

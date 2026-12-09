@@ -177,7 +177,8 @@ interface DocRow {
         locale: 'nb',
         status: 'published',
         publishedAt: new Date('2026-02-01T09:00:00Z'),
-        data: { title: 'Hei verden', body: 'Velkommen.' },
+        data: { title: 'Hei verden', body: 'Velkommen til butikken.' },
+        searchText: 'Hei verden Velkommen til butikken.',
         ...cmsActor,
       })
       .returning();
@@ -191,6 +192,7 @@ interface DocRow {
         locale: 'en',
         translationGroupId: hello!.translationGroupId,
         data: { title: 'Hello world', body: 'Welcome.' },
+        searchText: 'Hello world Welcome.',
         ...cmsActor,
       })
       .returning();
@@ -203,6 +205,7 @@ interface DocRow {
         slug: 'second',
         locale: 'nb',
         data: { title: 'Andre artikkel' },
+        searchText: 'Andre artikkel',
         ...cmsActor,
       })
       .returning();
@@ -284,6 +287,30 @@ interface DocRow {
       const res = await get('/v1/kb/documents?cursor=not-a-cursor');
       expect(res.status).toBe(400);
       expect(((await res.json()) as { code?: string }).code).toBe('kb_invalid_cursor');
+    });
+
+    it('searches knowledge by part of a word and keeps hidden spaces out', async () => {
+      const body = await getJson<{ items: (DocRow & { excerpt: string | null })[] }>(
+        '/v1/kb/documents/search?q=artic',
+      );
+      expect(body.items.map((d) => d.id).sort()).toEqual([...helpDocIds].sort());
+      const prompt = await getJson<{ items: DocRow[] }>('/v1/kb/documents/search?q=prompt');
+      expect(prompt.items).toEqual([]);
+      const nonsense = await getJson<{ items: DocRow[] }>('/v1/kb/documents/search?q=zqxv');
+      expect(nonsense.items).toEqual([]);
+      const scoped = await getJson<{ items: DocRow[] }>(
+        `/v1/kb/documents/search?q=prompt&spaceId=${ids['runtime']}`,
+      );
+      expect(scoped.items.map((d) => d.id)).toEqual([ids['prompt']]);
+      const pending = await getJson<{ items: DocRow[] }>(
+        `/v1/kb/documents/search?q=pending&spaceId=${ids['inbox']}`,
+      );
+      expect(pending.items).toEqual([]);
+    });
+
+    it('answers a one-letter search with no hits', async () => {
+      const body = await getJson<{ items: DocRow[] }>('/v1/kb/documents/search?q=a');
+      expect(body.items).toEqual([]);
     });
 
     it('answers a missing document with a coded 404', async () => {
@@ -368,12 +395,26 @@ interface DocRow {
       expect(entry.title).toBe('Hei verden');
       expect(entry.collectionName).toBe('Articles');
       expect(entry.fields.map((f) => f.name)).toEqual(['title', 'body']);
-      expect(entry.data).toMatchObject({ body: 'Velkommen.' });
+      expect(entry.data).toMatchObject({ body: 'Velkommen til butikken.' });
       expect(entry.liveUrl).toBe('https://acme.example.com/nb/hello');
       expect(entry.translations.map((t) => [t.locale, t.title, t.isDefaultLocale])).toEqual([
         ['en', 'Hello world', false],
         ['nb', 'Hei verden', true],
       ]);
+    });
+
+    it('searches entries by part of a word with an excerpt, inside the active filters', async () => {
+      const body = await getJson<{ items: (EntryRow & { excerpt: string | null })[] }>(
+        '/v1/cms/entries/search?q=velkom',
+      );
+      expect(body.items.map((e) => e.id)).toEqual([ids['hello']]);
+      expect(body.items[0]!.excerpt).toContain('Velkommen til butikken.');
+      const drafts = await getJson<{ items: EntryRow[] }>(
+        '/v1/cms/entries/search?q=velkom&status=draft',
+      );
+      expect(drafts.items).toEqual([]);
+      const short = await getJson<{ items: EntryRow[] }>('/v1/cms/entries/search?q=h');
+      expect(short.items).toEqual([]);
     });
 
     it('answers a missing entry with a coded 404', async () => {
@@ -383,7 +424,12 @@ interface DocRow {
     });
 
     it('requires a session instead of falling through to the public delivery routes', async () => {
-      for (const path of ['/v1/cms/entries/cme_missing', '/v1/cms/entries', '/v1/cms/collections']) {
+      for (const path of [
+        '/v1/cms/entries/cme_missing',
+        '/v1/cms/entries',
+        '/v1/cms/entries/search?q=velkom',
+        '/v1/cms/collections',
+      ]) {
         const res = await fetch(`${baseUrl}${path}`);
         expect(res.status).toBe(401);
       }

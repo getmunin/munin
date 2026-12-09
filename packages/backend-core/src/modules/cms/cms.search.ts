@@ -1,11 +1,17 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql, type SQL, and, eq } from 'drizzle-orm';
-import { embeddingColumnType, getCurrentContext } from '@getmunin/core';
+import { describeError, embeddingColumnType, getCurrentContext } from '@getmunin/core';
+import { CONTAINS_QUERY_MIN, snippetAround } from '../../common/contains-search.ts';
 import type { Db, Tx } from '@getmunin/db';
 import { schema } from '@getmunin/db';
 import { DB } from '../../common/db/db.module.ts';
 import { EmbeddingProviderHolder } from '../kb/embedding.provider.ts';
-import { CmsService, deriveEntryTitle, type EntryStatus } from './cms.service.ts';
+import {
+  CmsService,
+  deriveEntryTitle,
+  type CmsEntryDirectoryRow,
+  type EntryStatus,
+} from './cms.service.ts';
 import type { FieldDef } from './cms.fields.ts';
 import {
   fitWithinBudget,
@@ -47,8 +53,13 @@ export interface SearchHit {
   truncated?: boolean;
 }
 
+export interface EntrySearchRow extends CmsEntryDirectoryRow {
+  excerpt: string | null;
+}
+
 export interface SearchInput {
   query: string;
+  lexicalOnly?: boolean;
   collection?: string;
   status?: EntryStatus;
   locale?: string;
@@ -94,11 +105,65 @@ type VectorRow = {
 
 @Injectable()
 export class CmsSearchService {
+  private readonly logger = new Logger(CmsSearchService.name);
+
   constructor(
     @Inject(EmbeddingProviderHolder) private readonly embeddings: EmbeddingProviderHolder,
     @Inject(CmsService) private readonly cms: CmsService,
     @Inject(DB) private readonly serviceDb: Db,
   ) {}
+
+  async searchDirectory(input: {
+    query: string;
+    collectionId?: string;
+    status?: EntryStatus;
+    locale?: string;
+    limit?: number;
+  }): Promise<{ items: EntrySearchRow[] }> {
+    const query = input.query.trim();
+    if (query.length < CONTAINS_QUERY_MIN) return { items: [] };
+    const limit = clampLimit(input.limit, 30, MAX_LIMIT);
+    const scope = {
+      collectionId: input.collectionId,
+      status: input.status,
+      locale: input.locale,
+    };
+    const contains = await this.cms.findDirectoryEntries({ ...scope, contains: query, limit });
+    const seen = new Set(contains.map((row) => row.id));
+    const related = (
+      await this.search({
+        query,
+        collection: input.collectionId,
+        status: input.status,
+        locale: input.locale,
+        limit,
+        projection: 'summary',
+        lexicalOnly: true,
+      })
+    ).filter((hit) => !seen.has(hit.entryId));
+    const relatedRows = new Map(
+      (
+        await this.cms.findDirectoryEntries({
+          ...scope,
+          ids: related.map((hit) => hit.entryId),
+          limit,
+        })
+      ).map((row) => [row.id, row]),
+    );
+    const items: EntrySearchRow[] = [
+      ...contains.map(({ searchText, ...row }) => ({
+        ...row,
+        excerpt: snippetAround(searchText, query),
+      })),
+      ...related.flatMap((hit) => {
+        const row = relatedRows.get(hit.entryId);
+        if (!row) return [];
+        const { searchText: _searchText, ...rest } = row;
+        return [{ ...rest, excerpt: hit.excerpt || null }];
+      }),
+    ];
+    return { items: items.slice(0, limit) };
+  }
 
   async search(input: SearchInput, opts?: { orgId?: string }): Promise<SearchHit[]> {
     const limit = clampLimit(input.limit, DEFAULT_LIMIT, MAX_LIMIT);
@@ -156,7 +221,7 @@ export class CmsSearchService {
       SELECT * FROM ranked WHERE rank > 0 ORDER BY rank DESC LIMIT ${FTS_CANDIDATES}
     `);
 
-    const [queryVec] = await this.embeddings.get().embed([trimmed]);
+    const queryVec = input.lexicalOnly ? undefined : await this.embedQuery(trimmed);
     const colType = sql.raw(embeddingColumnType());
     const vectorRows = queryVec
       ? await db.execute<VectorRow>(sql`
@@ -230,6 +295,16 @@ export class CmsSearchService {
       return summarizeHits(fused, fieldsByEntryId);
     }
     return fused;
+  }
+
+  private async embedQuery(query: string): Promise<number[] | undefined> {
+    try {
+      const [vector] = await this.embeddings.get().embed([query]);
+      return vector;
+    } catch (err) {
+      this.logger.warn(`cms search fell back to full-text only: ${describeError(err)}`);
+      return undefined;
+    }
   }
 
   private async lookupCollection(

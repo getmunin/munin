@@ -14,6 +14,8 @@ import { AdmitAdminKeyScope, ControlPlaneGuard } from '../common/auth/control-pl
 import { TenancyInterceptor } from '../common/tenancy/tenancy.interceptor.ts';
 import { AuditInterceptor } from '../common/audit/audit.interceptor.ts';
 import type { KeysetPage } from '../common/keyset-cursor.ts';
+import { CONTAINS_QUERY_MAX } from '../common/contains-search.ts';
+import { CmsSearchService, type EntrySearchRow } from '../modules/cms/cms.search.ts';
 import {
   CmsInvalidError,
   CmsService,
@@ -31,12 +33,29 @@ const EntryListQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 
+const EntrySearchQuery = z.object({
+  q: z.string().max(CONTAINS_QUERY_MAX),
+  collectionId: z.string().min(1).max(128).optional(),
+  status: z.enum(ENTRY_STATUSES).optional(),
+  locale: z.string().min(1).max(35).optional(),
+});
+
+function invalidQuery(error: z.ZodError): BadRequestException {
+  return new BadRequestException({
+    message: `cms_invalid: ${error.issues[0]?.message ?? 'invalid query'}`,
+    code: 'cms_invalid',
+  });
+}
+
 @Controller('v1/cms')
 @UseGuards(AuthGuard, ControlPlaneGuard)
 @UseInterceptors(TenancyInterceptor, AuditInterceptor)
 @AdmitAdminKeyScope('cms:read')
 export class CmsContentController {
-  constructor(private readonly cms: CmsService) {}
+  constructor(
+    private readonly cms: CmsService,
+    private readonly search: CmsSearchService,
+  ) {}
 
   @Get('collections')
   async collections(): Promise<CmsDirectoryOverview> {
@@ -46,13 +65,16 @@ export class CmsContentController {
   @Get('entries')
   async entries(@Query() query: Record<string, unknown>): Promise<KeysetPage<CmsEntryDirectoryRow>> {
     const parsed = EntryListQuery.safeParse(query);
-    if (!parsed.success) {
-      throw new BadRequestException({
-        message: `cms_invalid: ${parsed.error.issues[0]?.message ?? 'invalid query'}`,
-        code: 'cms_invalid',
-      });
-    }
+    if (!parsed.success) throw invalidQuery(parsed.error);
     return translate(() => this.cms.listEntriesPage(parsed.data));
+  }
+
+  @Get('entries/search')
+  async searchEntries(@Query() query: Record<string, unknown>): Promise<{ items: EntrySearchRow[] }> {
+    const parsed = EntrySearchQuery.safeParse(query);
+    if (!parsed.success) throw invalidQuery(parsed.error);
+    const { q, ...scope } = parsed.data;
+    return translate(() => this.search.searchDirectory({ query: q, ...scope }));
   }
 
   @Get('entries/:id')

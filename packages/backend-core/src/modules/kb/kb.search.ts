@@ -1,7 +1,18 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Logger } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { embeddingColumnType, getCurrentContext, type Audience } from '@getmunin/core';
+import {
+  describeError,
+  embeddingColumnType,
+  getCurrentContext,
+  type Audience,
+} from '@getmunin/core';
+import { CONTAINS_QUERY_MIN, snippetAround } from '../../common/contains-search.ts';
 import { EmbeddingProviderHolder } from './embedding.provider.ts';
+import { KbService, type DocumentDirectoryRow } from './kb.service.ts';
+
+export interface DirectoryDocumentSource {
+  findDirectoryDocuments: KbService['findDirectoryDocuments'];
+}
 
 export interface SearchHit {
   documentId: string;
@@ -14,8 +25,13 @@ export interface SearchHit {
   source: 'fts' | 'vector' | 'both';
 }
 
+export interface DocumentSearchRow extends DocumentDirectoryRow {
+  excerpt: string | null;
+}
+
 export interface SearchInput {
   query: string;
+  lexicalOnly?: boolean;
   spaceId?: string;
   limit?: number;
 }
@@ -50,9 +66,52 @@ type VectorRow = {
 
 @Injectable()
 export class KbSearchService {
+  private readonly logger = new Logger(KbSearchService.name);
+
   constructor(
     @Inject(EmbeddingProviderHolder) private readonly embeddings: EmbeddingProviderHolder,
+    @Inject(KbService) private readonly kb: DirectoryDocumentSource,
   ) {}
+
+  async searchDirectory(input: {
+    query: string;
+    spaceId?: string;
+    limit?: number;
+  }): Promise<{ items: DocumentSearchRow[] }> {
+    const query = input.query.trim();
+    if (query.length < CONTAINS_QUERY_MIN) return { items: [] };
+    const limit = clampLimit(input.limit, 30, MAX_LIMIT);
+    const contains = await this.kb.findDirectoryDocuments({
+      spaceId: input.spaceId,
+      contains: query,
+      limit,
+    });
+    const seen = new Set(contains.map((row) => row.id));
+    const related = (
+      await this.search({ query, spaceId: input.spaceId, limit, lexicalOnly: true })
+    ).filter(
+      (hit) => !seen.has(hit.documentId),
+    );
+    const relatedRows = new Map(
+      (
+        await this.kb.findDirectoryDocuments({
+          spaceId: input.spaceId,
+          ids: related.map((hit) => hit.documentId),
+          limit,
+        })
+      ).map((row) => [row.id, row]),
+    );
+    const items: DocumentSearchRow[] = [
+      ...contains.map(({ body, ...row }) => ({ ...row, excerpt: snippetAround(body, query) })),
+      ...related.flatMap((hit) => {
+        const row = relatedRows.get(hit.documentId);
+        if (!row) return [];
+        const { body: _body, ...rest } = row;
+        return [{ ...rest, excerpt: hit.excerpt || null }];
+      }),
+    ];
+    return { items: items.slice(0, limit) };
+  }
 
   async search(input: SearchInput): Promise<SearchHit[]> {
     const ctx = getCurrentContext();
@@ -83,7 +142,7 @@ export class KbSearchService {
       LIMIT ${FTS_CANDIDATES}
     `);
 
-    const [queryVec] = await this.embeddings.get().embed([trimmed]);
+    const queryVec = input.lexicalOnly ? undefined : await this.embedQuery(trimmed);
     const colType = sql.raw(embeddingColumnType());
     const vectorRows = queryVec
       ? await ctx.db.execute<VectorRow>(sql`
@@ -116,6 +175,16 @@ export class KbSearchService {
       : [];
 
     return reciprocalRankFuse(ftsRows, vectorRows, limit);
+  }
+
+  private async embedQuery(query: string): Promise<number[] | undefined> {
+    try {
+      const [vector] = await this.embeddings.get().embed([query]);
+      return vector;
+    } catch (err) {
+      this.logger.warn(`kb search fell back to full-text only: ${describeError(err)}`);
+      return undefined;
+    }
   }
 }
 

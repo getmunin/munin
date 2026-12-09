@@ -20,6 +20,7 @@ import { JourneySpecSchema, journeyNodeEdges } from '@getmunin/types';
 import { api } from '../api';
 import { ConsoleHero } from '../components/console-hero';
 import { Link, useRouter } from '../i18n-navigation';
+import { ContactLink } from '../components/contacts/contact-link';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
 import { Skeleton } from '../components/skeleton';
@@ -373,7 +374,8 @@ function JourneyDetail({
           <Pill tone="review">{t('approvalPending')}</Pill>
           <div className="min-w-0 flex-1">
             <p className="text-ink dark:text-foreground">
-              {approval.title} · {approval.contactName ?? approval.contactId ?? '—'}
+              {approval.title} ·{' '}
+              <ContactLink contactId={approval.contactId}>{approval.contactName ?? approval.contactId ?? '—'}</ContactLink>
             </p>
             {approval.instructions && <p className="text-[13px] text-ink-mute">{approval.instructions}</p>}
           </div>
@@ -556,7 +558,9 @@ function EnrollmentTable({ enrollments, onOpen }: { enrollments: EnrollmentDto[]
               onClick={() => onOpen(e.id)}
             >
               <td className="py-3 pr-4 text-base font-medium text-ink dark:text-foreground">
-                {e.contactName ?? e.contactEmail ?? e.companyName ?? e.contactId ?? e.companyId ?? e.endUserId}
+                <ContactLink contactId={e.contactId}>
+                  {e.contactName ?? e.contactEmail ?? e.companyName ?? e.contactId ?? e.companyId ?? e.endUserId}
+                </ContactLink>
                 {e.holdout && <span className="ml-2 text-ink-mute">{t('holdout')}</span>}
               </td>
               <td className="py-3 pr-4 text-[14.5px] text-ink-mute">{capitalize(labels.state(e.state))}</td>

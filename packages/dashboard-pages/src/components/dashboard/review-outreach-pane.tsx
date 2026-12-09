@@ -14,6 +14,7 @@ import { MoreActionsSheet, MoreActionsTrigger } from './pane-more-actions';
 import { MetaArrow } from './meta-arrow';
 import { PaneNotice } from './pane-notice';
 import { ContactLine } from './contact-line';
+import { ContactLink } from '../contacts/contact-link';
 
 export type OutreachQueueItem = {
   id: string;
@@ -183,7 +184,11 @@ export function ReviewOutreachPane({
             </span>
           </div>
           <h2 className="text-[24px] leading-[1.14] tracking-title text-ink md:text-[28px] dark:text-foreground font-semibold">
-            {contactName ?? t('contactUnknown')}
+            {contactName ? (
+              <ContactLink contactId={proposal.contactId}>{contactName}</ContactLink>
+            ) : (
+              t('contactUnknown')
+            )}
             {companyName ? (
               <>
                 <span aria-hidden className="px-1.5 text-ink-mute">

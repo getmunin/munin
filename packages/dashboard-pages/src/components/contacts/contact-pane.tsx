@@ -438,6 +438,14 @@ export function ContactPane({
           {recency.length > 0 ? (
             <p className="mt-4 text-[13px] text-ink-mute dark:text-foreground/60">{recency.join(' · ')}</p>
           ) : null}
+          {stats.conversations > 0 ? (
+            <Link
+              href={`/dashboard/conversations?contact=${encodeURIComponent(contact.id)}`}
+              className={cn(ITEM_LINK, 'mt-3 inline-block text-[14.5px] font-medium text-ink dark:text-foreground')}
+            >
+              {t('allConversations', { count: stats.conversations })}
+            </Link>
+          ) : null}
           {contact.aiSummary || contact.aiNextAction ? (
             <div className="mt-5 space-y-3 rounded-xl bg-paper-deep px-5 py-4 dark:bg-white/[0.04]">
               {contact.aiSummary ? (

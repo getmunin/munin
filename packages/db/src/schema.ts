@@ -893,6 +893,8 @@ export const convContacts = pgTable(
   (t) => ({
     orgIdx: index('conv_contacts_org_idx').on(t.orgId),
     emailIdx: index('conv_contacts_email_idx').on(t.orgId, t.email),
+    emailLowerIdx: index('conv_contacts_email_lower_idx').on(t.orgId, sql`lower(${t.email})`),
+    phoneIdx: index('conv_contacts_phone_idx').on(t.orgId, t.phone),
     endUserIdx: index('conv_contacts_end_user_idx').on(t.endUserId),
     spamIdx: index('conv_contacts_spam_idx')
       .on(t.orgId, t.spamMarkedAt)
@@ -1314,6 +1316,7 @@ export const crmContacts = pgTable(
   (t) => ({
     orgIdx: index('crm_contacts_org_idx').on(t.orgId),
     emailIdx: index('crm_contacts_email_idx').on(t.orgId, t.email),
+    emailLowerIdx: index('crm_contacts_email_lower_idx').on(t.orgId, sql`lower(${t.email})`),
     phoneIdx: index('crm_contacts_phone_idx').on(t.orgId, t.phone),
     endUserIdx: index('crm_contacts_end_user_idx').on(t.endUserId),
     companyIdx: index('crm_contacts_company_idx').on(t.companyId),

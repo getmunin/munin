@@ -1,9 +1,12 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
+  Post,
   Query,
   UseGuards,
   UseInterceptors,
@@ -15,6 +18,7 @@ import { TenancyInterceptor } from '../common/tenancy/tenancy.interceptor.ts';
 import { AuditInterceptor } from '../common/audit/audit.interceptor.ts';
 import { CONTAINS_QUERY_MAX } from '../common/contains-search.ts';
 import { CrmInvalidError } from '../modules/crm/crm.errors.ts';
+import { CrmService, type ConversationIdentityResult } from '../modules/crm/crm.service.ts';
 import { CONTACT_REACH, WAITING_ON } from '../modules/crm/contact-match.ts';
 import {
   CONTACT_SORTS,
@@ -48,6 +52,11 @@ const TimelineQuery = z.object({
   actor: z.enum(TIMELINE_ACTORS).optional(),
 });
 
+const FromConversationBody = z.object({
+  conversationId: z.string().min(1).max(64),
+  name: z.string().trim().min(1).max(200).optional(),
+});
+
 function invalidQuery(error: z.ZodError): BadRequestException {
   return new BadRequestException({
     message: `crm_invalid: ${error.issues[0]?.message ?? 'invalid query'}`,
@@ -64,6 +73,7 @@ export class CrmContactsController {
     private readonly directory: ContactDirectoryService,
     private readonly profiles: ContactProfileService,
     private readonly timelines: ContactTimelineService,
+    private readonly crm: CrmService,
   ) {}
 
   @Get()
@@ -74,6 +84,15 @@ export class CrmContactsController {
     return translate(() =>
       this.directory.listContactDirectory({ ...rest, query: q, reach: status, waitingOn: waiting }),
     );
+  }
+
+  @Post('from-conversation')
+  @HttpCode(200)
+  @AdmitAdminKeyScope('crm:write')
+  async fromConversation(@Body() body: unknown): Promise<ConversationIdentityResult> {
+    const parsed = FromConversationBody.safeParse(body);
+    if (!parsed.success) throw invalidQuery(parsed.error);
+    return translate(() => this.crm.applyConversationIdentity(parsed.data), 'conv_not_found');
   }
 
   @Get(':id')
@@ -92,7 +111,10 @@ export class CrmContactsController {
   }
 }
 
-async function translate<T>(fn: () => Promise<T>): Promise<T> {
+async function translate<T>(
+  fn: () => Promise<T>,
+  notFoundCode = 'crm_contact_not_found',
+): Promise<T> {
   try {
     return await fn();
   } catch (err) {
@@ -100,7 +122,7 @@ async function translate<T>(fn: () => Promise<T>): Promise<T> {
       throw new BadRequestException({ message: err.message, code: err.code });
     }
     if (err instanceof NotFoundException) {
-      throw new NotFoundException({ message: err.message, code: 'crm_contact_not_found' });
+      throw new NotFoundException({ message: err.message, code: notFoundCode });
     }
     throw err;
   }

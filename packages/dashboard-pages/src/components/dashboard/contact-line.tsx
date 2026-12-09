@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { cn } from '@getmunin/ui';
 
 export function ContactLine({
@@ -5,7 +6,7 @@ export function ContactLine({
   address,
   className,
 }: {
-  name?: string | null;
+  name?: ReactNode;
   address?: string | null;
   className?: string;
 }) {

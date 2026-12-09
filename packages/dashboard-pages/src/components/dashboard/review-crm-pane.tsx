@@ -17,6 +17,7 @@ import type { QueueActionError } from './inbox-types';
 import { QueueActionErrorBanner } from './queue-action-error';
 import { MoreActionsSheet, MoreActionsTrigger } from './pane-more-actions';
 import { MetaArrow } from './meta-arrow';
+import { ContactLink } from '../contacts/contact-link';
 
 export type CrmQueueItem = {
   id: string;
@@ -95,9 +96,9 @@ export function ReviewCrmPane({
             </span>
           </div>
           <h2 className="text-[24px] leading-[1.14] tracking-title text-ink max-md:hidden md:text-[28px] dark:text-foreground font-semibold">
-            {label(keeper)}
+            <ContactLink contactId={keeper.id}>{label(keeper)}</ContactLink>
             <MetaArrow glyph="↔" className="mx-2 inline size-[0.5em] align-middle text-ink-mute" />
-            {label(duplicate)}
+            <ContactLink contactId={duplicate.id}>{label(duplicate)}</ContactLink>
           </h2>
           <p className="max-w-[64ch] text-[14.5px] leading-relaxed text-ink-soft dark:text-foreground/80">
             {evidence.matchSentence ? `${evidence.matchSentence} ` : null}

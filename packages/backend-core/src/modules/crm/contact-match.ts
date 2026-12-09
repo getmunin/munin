@@ -63,6 +63,40 @@ export function conversationMatchSql(orgId: string, contact: ContactIdentity, al
   return sql`${col('org_id')} = ${orgId} AND (${sql.join(matches, sql` OR `)})`;
 }
 
+export function conversationOfContactSql(contactId: string): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM crm_contacts mc
+    WHERE mc.id = ${contactId}
+      AND mc.org_id = "conv_conversations"."org_id"
+      AND (
+        (mc.end_user_id IS NOT NULL AND "conv_conversations"."end_user_id" = mc.end_user_id)
+        OR "conv_conversations"."contact_id" IN (
+          SELECT k.id FROM conv_contacts k
+          WHERE k.org_id = mc.org_id
+            AND (
+              (mc.email IS NOT NULL AND lower(k.email) = lower(mc.email))
+              OR (mc.phone IS NOT NULL AND k.phone = mc.phone)
+            )
+        )
+      )
+  )`;
+}
+
+export function crmContactOfConversationSql(): SQL<string | null> {
+  return sql<string | null>`(
+    SELECT mc.id FROM crm_contacts mc
+    WHERE mc.org_id = "conv_conversations"."org_id"
+      AND NOT (mc.custom_fields ? 'mergedInto')
+      AND (
+        (mc.end_user_id IS NOT NULL AND mc.end_user_id = "conv_conversations"."end_user_id")
+        OR (mc.email IS NOT NULL AND lower(mc.email) = lower("conv_contacts"."email"))
+        OR (mc.phone IS NOT NULL AND mc.phone = "conv_contacts"."phone")
+      )
+    ORDER BY (mc.end_user_id = "conv_conversations"."end_user_id") IS TRUE DESC, mc.created_at, mc.id
+    LIMIT 1
+  )`;
+}
+
 const OPEN_STATUSES = sql`('open', 'snoozed')`;
 
 export async function nextMovesByContact(

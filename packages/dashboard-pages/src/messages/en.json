@@ -2070,7 +2070,8 @@
         "openKept": "Open {name}"
       },
       "inJourney": "In a journey",
-      "selectNone": "Nothing to show yet."
+      "selectNone": "Nothing to show yet.",
+      "allConversations": "All conversations ({count})"
     },
     "endUsers": {
       "eyebrow": "Access · End-users",
@@ -2641,7 +2642,9 @@
           },
           "results": "Results ({count})",
           "emptyFilteredTitle": "Nothing matches these filters",
-          "emptyFilteredBody": "Widen the status, origin or activity window — or clear the filters to go back to the queue."
+          "emptyFilteredBody": "Widen the status, origin or activity window — or clear the filters to go back to the queue.",
+          "contact": "Contact",
+          "contactUnknown": "Selected contact"
         },
         "askDraftFromNote": "Draft from my note",
         "draftingPending": "Writing draft…",

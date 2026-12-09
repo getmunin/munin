@@ -1,3 +1,4 @@
+import { conversationOfContactSql, crmContactOfConversationSql } from '../crm/contact-match.ts';
 import {
   BadRequestException,
   ConflictException,
@@ -250,6 +251,7 @@ export interface ConversationDetail extends ConversationSummary {
   contactEmail: string | null;
   contactName: string | null;
   contactPhone: string | null;
+  crmContactId: string | null;
 }
 
 export interface ConvChannelExport {
@@ -591,6 +593,7 @@ export class ConvService {
     assigneeUserId?: string;
     topicId?: string;
     endUserId?: string;
+    crmContactId?: string;
     needsHumanAttention?: boolean;
     handover?: HandoverFilter;
     suppressedReason?: SuppressedReasonFilter;
@@ -609,6 +612,7 @@ export class ConvService {
     assigneeUserId?: string;
     topicId?: string;
     endUserId?: string;
+    crmContactId?: string;
     needsHumanAttention?: boolean;
     handover?: HandoverFilter;
     suppressedReason?: SuppressedReasonFilter;
@@ -631,6 +635,7 @@ export class ConvService {
     assigneeUserId?: string;
     topicId?: string;
     endUserId?: string;
+    crmContactId?: string;
     needsHumanAttention?: boolean;
     handover?: HandoverFilter;
     suppressedReason?: SuppressedReasonFilter;
@@ -661,6 +666,7 @@ export class ConvService {
       );
     }
     if (input.endUserId) filters.push(eq(schema.convConversations.endUserId, input.endUserId));
+    if (input.crmContactId) filters.push(conversationOfContactSql(input.crmContactId));
     if (input.needsHumanAttention !== undefined) {
       filters.push(eq(schema.convConversations.needsHumanAttention, input.needsHumanAttention));
     }
@@ -757,6 +763,7 @@ export class ConvService {
     assigneeUserId?: string;
     topicId?: string;
     endUserId?: string;
+    crmContactId?: string;
     needsHumanAttention?: boolean;
     handover?: HandoverFilter;
     suppressedReason?: SuppressedReasonFilter;
@@ -808,6 +815,7 @@ export class ConvService {
     assigneeUserId?: string;
     topicId?: string;
     endUserId?: string;
+    crmContactId?: string;
     needsHumanAttention?: boolean;
     handover?: HandoverFilter;
     suppressedReason?: SuppressedReasonFilter;
@@ -1122,6 +1130,7 @@ export class ConvService {
         contactEmail: schema.convContacts.email,
         contactName: schema.convContacts.name,
         contactPhone: schema.convContacts.phone,
+        crmContactId: crmContactOfConversationSql().as('crm_contact_id'),
         topicAgentMode: schema.convTopics.agentMode,
         effectiveAgentMode: effectiveAgentModeSql,
         topicUneditedPct: topicUneditedPctSql,
@@ -1228,6 +1237,7 @@ export class ConvService {
       contactEmail: row.contactEmail ?? row.endUserEmail ?? null,
       contactName: row.contactName ?? row.endUserName ?? null,
       contactPhone: row.contactPhone ?? row.endUserPhone ?? null,
+      crmContactId: row.crmContactId ?? null,
     };
   }
 

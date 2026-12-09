@@ -2070,7 +2070,8 @@
         "openKept": "Åpne {name}"
       },
       "inJourney": "I kundereise",
-      "selectNone": "Ingenting å vise ennå."
+      "selectNone": "Ingenting å vise ennå.",
+      "allConversations": "Alle samtaler ({count})"
     },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",
@@ -2641,7 +2642,9 @@
           },
           "results": "Treff ({count})",
           "emptyFilteredTitle": "Ingenting treffer disse filtrene",
-          "emptyFilteredBody": "Utvid status, opphav eller tidsrom — eller nullstill filtrene for å gå tilbake til køen."
+          "emptyFilteredBody": "Utvid status, opphav eller tidsrom — eller nullstill filtrene for å gå tilbake til køen.",
+          "contact": "Kontakt",
+          "contactUnknown": "Valgt kontakt"
         },
         "askDraftFromNote": "Lag utkast fra notatet",
         "draftingPending": "Skriver utkast …",

@@ -5965,6 +5965,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "contactId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6079,6 +6087,14 @@
           },
           {
             "name": "translateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contactId",
             "required": true,
             "in": "query",
             "schema": {
@@ -8011,6 +8027,28 @@
     "/v1/crm/contacts": {
       "get": {
         "operationId": "CrmContactsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/crm/contacts/from-conversation": {
+      "post": {
+        "operationId": "CrmContactsController_fromConversation",
         "parameters": [],
         "responses": {
           "200": {

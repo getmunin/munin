@@ -33,6 +33,8 @@ import { formatPhoneNumber } from '../../lib/format-phone';
 import { LoadFailed } from '../load-failed';
 import { TestConversationBanner } from './test-conversation-banner';
 import { ContactLine } from './contact-line';
+import { ContactLink } from '../contacts/contact-link';
+import { ConversationContactAction } from '../contacts/conversation-contact-action';
 import { ChannelIcon } from './channel-icon';
 import { FailureBlockRegion, failureSummary } from './failure-block';
 import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
@@ -645,11 +647,18 @@ export function ConversationPane({
               />
             ) : null}
             <h2 className="min-w-0 truncate text-[24px] leading-[1.14] tracking-title text-ink md:text-[28px] dark:text-foreground font-semibold">
-              {subject ?? customer}
+              {subject ?? <ContactLink contactId={detail.crmContactId}>{customer}</ContactLink>}
             </h2>
+            <ConversationContactAction
+              conversationId={detail.id}
+              crmContactId={detail.crmContactId}
+              endUserId={detail.endUserId}
+              name={detail.contactName}
+              className="ml-auto"
+            />
           </div>
           <ContactLine
-            name={detail.subject ? customer : null}
+            name={detail.subject ? <ContactLink contactId={detail.crmContactId}>{customer}</ContactLink> : null}
             address={customerEmail}
             className="mt-0.5"
           />

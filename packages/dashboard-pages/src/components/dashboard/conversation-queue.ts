@@ -79,6 +79,7 @@ export interface QueueFilters {
   channelType: QueueChannelFilter;
   topicId: string;
   since: QueueSinceFilter;
+  contactId: string;
 }
 
 export const DEFAULT_QUEUE_FILTERS: QueueFilters = {
@@ -87,6 +88,7 @@ export const DEFAULT_QUEUE_FILTERS: QueueFilters = {
   channelType: 'any',
   topicId: 'any',
   since: 'any',
+  contactId: 'any',
 };
 
 export function activeQueueFilterCount(filters: QueueFilters): number {
@@ -111,6 +113,7 @@ export function buildQueueFilterQuery(
   else if (filters.origin !== 'any') params.set('suppressedReason', filters.origin);
   if (filters.channelType !== 'any') params.set('channelType', filters.channelType);
   if (filters.topicId !== 'any') params.set('topicId', filters.topicId);
+  if (filters.contactId !== 'any') params.set('contactId', filters.contactId);
   if (filters.since !== 'any') {
     params.set('since', new Date(now - SINCE_DAYS[filters.since] * 86_400_000).toISOString());
   }

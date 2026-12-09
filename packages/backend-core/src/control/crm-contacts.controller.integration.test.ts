@@ -165,6 +165,8 @@ interface DirectoryPage {
       .insert(schema.convConversations)
       .values({ orgId, displayId: 2, channelId: channel!.id, endUserId: eu!.id, subject: 'Delivery' })
       .returning();
+    ids['olaConv'] = olaConv!.id;
+    ids['channel'] = channel!.id;
     const t0 = Date.parse('2026-03-01T09:00:00Z');
     await db.insert(schema.convMessages).values([
       { orgId, conversationId: kariConv!.id, authorType: 'end_user', authorId: sender!.id, body: 'Hi', createdAt: new Date(t0) },
@@ -492,6 +494,75 @@ interface DirectoryPage {
       expect(missing.status).toBe(404);
       expect(((await missing.json()) as { code: string }).code).toBe('crm_contact_not_found');
       expect((await get(`/v1/crm/contacts/${ids['kari']}/timeline?actor=robot`)).status).toBe(400);
+    });
+  });
+
+  describe('conversations', () => {
+    async function post(path: string, body: unknown): Promise<Response> {
+      return fetch(`${baseUrl}${path}`, {
+        method: 'POST',
+        headers: {
+          Cookie: `better-auth.session_token=${sessionToken}.placeholder-sig`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    }
+
+    async function detail(id: string): Promise<{ crmContactId: string | null }> {
+      const res = await get(`/v1/conversations/${id}`);
+      expect(res.status).toBe(200);
+      return (await res.json()) as { crmContactId: string | null };
+    }
+
+    async function conversationIds(path: string): Promise<string[]> {
+      const res = await get(path);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { items: Array<{ id: string }> }).items.map((item) => item.id);
+    }
+
+    it('names the CRM contact behind a conversation by sender email, ignoring case, or by end user', async () => {
+      expect((await detail(ids['kariConv']!)).crmContactId).toBe(ids['kari']);
+      expect((await detail(ids['olaConv']!)).crmContactId).toBe(ids['ola']);
+    });
+
+    it('filters the conversation list and the queue to one contact', async () => {
+      expect(await conversationIds(`/v1/conversations?contactId=${ids['kari']}`)).toEqual([ids['kariConv']]);
+      expect(await conversationIds(`/v1/conversations/queue?contactId=${ids['ola']}`)).toEqual([ids['olaConv']]);
+      expect(await conversationIds(`/v1/conversations/queue?contactId=${ids['blank']}`)).toEqual([]);
+    });
+
+    it('adds the sender of a conversation as a contact and links the conversation to it', async () => {
+      const [stranger] = await db
+        .insert(schema.endUsers)
+        .values({ orgId, name: 'Per' })
+        .returning();
+      const [conv] = await db
+        .insert(schema.convConversations)
+        .values({ orgId, displayId: 3, channelId: ids['channel']!, endUserId: stranger!.id, subject: 'Hello' })
+        .returning();
+      await db.insert(schema.convMessages).values({
+        orgId,
+        conversationId: conv!.id,
+        authorType: 'end_user',
+        authorId: stranger!.id,
+        body: 'Hei',
+      });
+      expect((await detail(conv!.id)).crmContactId).toBeNull();
+
+      const res = await post('/v1/crm/contacts/from-conversation', { conversationId: conv!.id, name: 'Per Nordmann' });
+      expect(res.status).toBe(200);
+      const result = (await res.json()) as { action: string; contactId: string | null };
+      expect(result.action).toBe('created');
+      expect(result.contactId).not.toBeNull();
+      expect((await detail(conv!.id)).crmContactId).toBe(result.contactId);
+    });
+
+    it('refuses an unknown conversation and a bad body with codes', async () => {
+      const missing = await post('/v1/crm/contacts/from-conversation', { conversationId: 'ccv_missing' });
+      expect(missing.status).toBe(404);
+      expect(((await missing.json()) as { code: string }).code).toBe('conv_not_found');
+      expect((await post('/v1/crm/contacts/from-conversation', {})).status).toBe(400);
     });
   });
 

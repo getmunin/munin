@@ -21,6 +21,8 @@ import {
   type TopicOption,
 } from '../components/dashboard/conversation-filters';
 import { api } from '../api';
+import { useQueryState } from '../lib/use-query-state';
+import { useContactName } from '../components/contacts/use-contact-name';
 import { ConversationRow } from '../components/dashboard/conversation-row';
 import { ConversationPane } from '../components/dashboard/conversation-pane';
 import { ConsoleSectionLabel } from '../components/console-section-label';
@@ -37,6 +39,8 @@ import { ConversationsFirstRun, useFirstRunGate } from '../components/first-run'
 import { useProvideMobileBack } from '../shells/mobile-back';
 
 const SPLIT_BREAKPOINT = '(min-width: 768px)';
+
+const CONVERSATION_QUERY_KEYS = ['contact'] as const;
 
 type QueueTab = 'needsYou' | 'inProgress' | 'finished';
 const QUEUE_TABS: readonly QueueTab[] = ['needsYou', 'inProgress', 'finished'];
@@ -56,7 +60,23 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
   const routeSelectedId =
     pathname.match(/^\/dashboard\/conversations\/([^/]+)/)?.[1] ??
     (onQueueRoute ? null : selectedId);
-  const [filters, setFilters] = useState<QueueFilters>(DEFAULT_QUEUE_FILTERS);
+  const [baseFilters, setBaseFilters] = useState<QueueFilters>(DEFAULT_QUEUE_FILTERS);
+  const [contactQuery, setContactQuery] = useQueryState(CONVERSATION_QUERY_KEYS);
+  const contactId = contactQuery?.contact || null;
+  const filters = useMemo<QueueFilters>(
+    () => ({ ...baseFilters, contactId: contactId ?? 'any' }),
+    [baseFilters, contactId],
+  );
+  const setFilters = useCallback(
+    (next: QueueFilters) => {
+      setBaseFilters({ ...next, contactId: 'any' });
+      if (next.contactId !== filters.contactId) {
+        setContactQuery({ contact: next.contactId === 'any' ? null : next.contactId });
+      }
+    },
+    [filters.contactId, setContactQuery],
+  );
+  const contactName = useContactName(contactId);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [topics, setTopics] = useState<TopicOption[]>([]);
   const [search, setSearch] = useState('');
@@ -96,7 +116,9 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
         else router.push(path);
         return;
       }
-      const next = full.slice(0, cut) + toHref(path);
+      const contact = new URLSearchParams(window.location.search).get('contact');
+      const next =
+        full.slice(0, cut) + toHref(path) + (contact ? `?contact=${encodeURIComponent(contact)}` : '');
       if (replace) window.history.replaceState(null, '', next);
       else window.history.pushState(null, '', next);
     },
@@ -228,6 +250,7 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
             filters={filters}
             topics={topics}
             onChange={setFilters}
+            contactName={contactName}
             onClear={() => setFilters(DEFAULT_QUEUE_FILTERS)}
           />
         </ConsoleListHeader>

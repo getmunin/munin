@@ -733,6 +733,47 @@ export class CmsService {
     return { nextCursor: page.nextCursor, items: page.items.map((r) => r.row) };
   }
 
+  async listEntryGroupsPage(input: {
+    collectionId?: string;
+    status?: EntryStatus;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<CmsEntryDirectoryRow>> {
+    const ctx = getCurrentContext();
+    const limit = clampLimit(input.limit, 50, 200);
+    const filters = entryDirectoryFilters(input);
+    const groupKey = schema.cmsEntries.translationGroupId;
+    const lastChange = sql<string>`max(date_trunc('milliseconds', ${schema.cmsEntries.updatedAt}))`;
+    let having: SQL | undefined;
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new CmsInvalidError('cursor is not valid', { code: 'cms_invalid_cursor' });
+      having = sql`(${lastChange}, ${groupKey}) < (${cursor.at}::timestamptz, ${cursor.id}::text)`;
+    }
+    const groups = await ctx.db
+      .select({ key: groupKey, at: lastChange })
+      .from(schema.cmsEntries)
+      .where(filters.length ? and(...filters) : undefined)
+      .groupBy(groupKey)
+      .having(having)
+      .orderBy(desc(lastChange), desc(groupKey))
+      .limit(limit + 1);
+    const page = toKeysetPage(groups, limit, (g) => ({ at: g.at, id: g.key }));
+    if (page.items.length === 0) return { items: [], nextCursor: null };
+    const rank = new Map(page.items.map((g, i) => [g.key, i]));
+    const rows = await this.selectDirectoryEntries(
+      [...filters, inArray(groupKey, [...rank.keys()])],
+      keysetOrder(schema.cmsEntries.updatedAt, schema.cmsEntries.id),
+      limit * 50,
+    );
+    return {
+      nextCursor: page.nextCursor,
+      items: rows
+        .map((r) => r.row)
+        .sort((a, b) => rank.get(a.translationGroupId)! - rank.get(b.translationGroupId)!),
+    };
+  }
+
   async findDirectoryEntries(input: {
     collectionId?: string;
     status?: EntryStatus;

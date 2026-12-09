@@ -19,6 +19,8 @@ import {
   RowGlyph,
 } from './content-shell';
 import { CmsEntryPane } from './cms-entry-pane';
+import { CmsGroupRow } from './cms-group-row';
+import { groupEntries } from '../../lib/cms-entry-groups';
 import { CmsStatusPill, LocaleChip } from './cms-status';
 import { usePagedList } from './use-paged-list';
 import { CMS_EVENT_PREFIXES, useContentEvents } from './use-content-events';
@@ -76,6 +78,7 @@ export function CmsView({
     if (collectionId) params.set('collectionId', collectionId);
     if (status) params.set('status', status);
     if (locale) params.set('locale', locale);
+    else if (!search.term) params.set('group', 'translation');
     const qs = params.toString();
     return `/v1/cms/entries${search.term ? '/search' : ''}${qs ? `?${qs}` : ''}`;
   }, [query, search.term, collectionId, status, locale]);
@@ -106,7 +109,20 @@ export function CmsView({
           ? statusCounts[status]
           : null;
 
-  const firstId = list.items[0]?.id ?? null;
+  const grouped = !locale;
+  const localeOrder = useMemo(
+    () =>
+      [...locales]
+        .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.position - b.position)
+        .map((l) => l.code),
+    [locales],
+  );
+  const groups = useMemo(
+    () => (grouped ? groupEntries(list.items, localeOrder) : []),
+    [grouped, list.items, localeOrder],
+  );
+  const localeName = (code: string) => locales.find((l) => l.code === code)?.name ?? code.toUpperCase();
+  const firstId = (grouped ? groups[0]?.primary.id : list.items[0]?.id) ?? null;
   useEffect(() => {
     if (!autoSelect || selectedId || !list.settled || !firstId) return;
     go(contentPath('cms', firstId), true);
@@ -196,44 +212,78 @@ export function CmsView({
             list.items.length === 0
               ? null
               : search.term
-                ? t('searchCount', { count: list.items.length })
-                : exactCount !== null
-                  ? t('cms.count', { count: exactCount })
-                  : t('cms.countShown')
+                ? t('searchCount', { count: grouped ? groups.length : list.items.length })
+                : grouped && list.nextCursor === null
+                  ? t('cms.groupCount', { groups: groups.length, entries: list.items.length })
+                  : exactCount !== null
+                    ? t('cms.count', { count: exactCount })
+                    : t('cms.countShown')
           }
           empty={emptyState}
           hasMore={list.nextCursor !== null}
           loadingMore={list.loadingMore}
           onLoadMore={() => void list.loadMore()}
         >
-          {list.items.map((entry) => (
-            <QueueRow
-              key={entry.id}
-              active={entry.id === selectedId}
-              onSelect={() => go(contentPath('cms', entry.id))}
-              codeWidth="icon"
-              code={
-                <RowGlyph>
-                  <FileText className="size-4" />
-                </RowGlyph>
-              }
-              title={entry.title}
-              meta={
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {multiLocale ? <LocaleChip code={entry.locale} /> : null}
-                  <span className="truncate">
-                    {entry.excerpt ?? (collectionId ? entry.slug : entry.collectionName)}
-                  </span>
-                </span>
-              }
-              trailing={
-                <span className="flex flex-col items-end gap-1.5">
-                  <RowTime>{relative(entry.updatedAt)}</RowTime>
-                  {entry.status !== 'published' ? <CmsStatusPill status={entry.status} /> : null}
-                </span>
-              }
-            />
-          ))}
+          {grouped
+            ? groups.map((group) => (
+                <CmsGroupRow
+                  key={group.id}
+                  group={group}
+                  selectedId={selectedId}
+                  localeName={localeName}
+                  showLocale={multiLocale}
+                  onSelect={(id) => go(contentPath('cms', id))}
+                  glyph={
+                    <RowGlyph>
+                      <FileText className="size-4" />
+                    </RowGlyph>
+                  }
+                  meta={
+                    group.variants.find((v) => v.excerpt)?.excerpt ??
+                    (collectionId ? group.primary.slug : group.primary.collectionName)
+                  }
+                  trailing={
+                    <span className="flex flex-col items-end gap-1.5">
+                      <RowTime>{relative(group.updatedAt)}</RowTime>
+                      {group.notes.map((note) => (
+                        <CmsStatusPill
+                          key={note.status}
+                          status={note.status}
+                          locales={note.locales}
+                        />
+                      ))}
+                    </span>
+                  }
+                />
+              ))
+            : list.items.map((entry) => (
+                <QueueRow
+                  key={entry.id}
+                  active={entry.id === selectedId}
+                  onSelect={() => go(contentPath('cms', entry.id))}
+                  codeWidth="icon"
+                  code={
+                    <RowGlyph>
+                      <FileText className="size-4" />
+                    </RowGlyph>
+                  }
+                  title={entry.title}
+                  meta={
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {multiLocale ? <LocaleChip code={entry.locale} /> : null}
+                      <span className="truncate">
+                        {entry.excerpt ?? (collectionId ? entry.slug : entry.collectionName)}
+                      </span>
+                    </span>
+                  }
+                  trailing={
+                    <span className="flex flex-col items-end gap-1.5">
+                      <RowTime>{relative(entry.updatedAt)}</RowTime>
+                      {entry.status !== 'published' ? <CmsStatusPill status={entry.status} /> : null}
+                    </span>
+                  }
+                />
+              ))}
         </ContentList>
       }
       pane={

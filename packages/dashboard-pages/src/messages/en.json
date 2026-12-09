@@ -1790,7 +1790,9 @@
         "loadFailed": "Couldn't load this entry",
         "gone": "This entry no longer exists.",
         "searchPlaceholder": "Search entries",
-        "searchLabel": "Search CMS entries"
+        "searchLabel": "Search CMS entries",
+        "groupCount": "{groups, plural, one {# article} other {# articles}} · {entries, plural, one {# language version} other {# language versions}}",
+        "openLocale": "Open {locale}"
       },
       "searchCount": "{count, plural, one {# match} other {# matches}}",
       "searchEmptyTitle": "Nothing matches “{query}”",

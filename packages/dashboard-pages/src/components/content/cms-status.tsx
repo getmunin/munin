@@ -11,11 +11,14 @@ const TONE: Record<CmsStatus, 'live' | 'draft' | 'ink'> = {
   archived: 'draft',
 };
 
-export function CmsStatusPill({ status }: { status: CmsStatus }) {
+export function CmsStatusPill({ status, locales }: { status: CmsStatus; locales?: string[] }) {
   const t = useTranslations('dashboard.content.cms.status');
   return (
     <Pill tone={TONE[status]} marker={status === 'archived' ? 'none' : 'dot'}>
       {t(status)}
+      {locales && locales.length > 0 ? (
+        <span className="uppercase"> · {locales.join(', ')}</span>
+      ) : null}
     </Pill>
   );
 }

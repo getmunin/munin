@@ -602,6 +602,33 @@ interface DocRow {
       }
     });
 
+    it('pages by translation group so an article and its translations stay on one page', async () => {
+      type Row = { id: string; translationGroupId: string; locale: string };
+      const first = await getJson<{ items: Row[]; nextCursor: string | null }>(
+        '/v1/cms/entries?group=translation&limit=1',
+      );
+      expect(first.nextCursor).not.toBeNull();
+      const second = await getJson<{ items: Row[]; nextCursor: string | null }>(
+        `/v1/cms/entries?group=translation&limit=1&cursor=${first.nextCursor}`,
+      );
+      expect(second.nextCursor).toBeNull();
+      const pages = [first.items, second.items].map((items) => items.map((r) => r.id).sort());
+      expect(pages).toContainEqual([ids['hello'], ids['helloEn']].sort());
+      expect(pages).toContainEqual([ids['second']]);
+      for (const items of [first.items, second.items]) {
+        expect(new Set(items.map((r) => r.translationGroupId)).size).toBe(1);
+      }
+
+      const drafts = await getJson<{ items: Row[] }>('/v1/cms/entries?group=translation&status=draft');
+      expect(drafts.items.map((r) => r.id).sort()).toEqual([ids['helloEn'], ids['second']].sort());
+
+      const english = await getJson<{ items: Row[] }>('/v1/cms/entries?group=translation&locale=en');
+      expect(english.items.map((r) => r.id)).toEqual([ids['helloEn']]);
+
+      const bad = await get('/v1/cms/entries?group=translation&cursor=nope!');
+      expect(bad.status).toBe(400);
+    });
+
     it('answers a missing entry with a coded 404', async () => {
       const res = await get('/v1/cms/entries/cme_missing');
       expect(res.status).toBe(404);

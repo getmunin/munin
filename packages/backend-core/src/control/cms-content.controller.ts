@@ -32,6 +32,7 @@ import {
 } from '../modules/cms/cms.service.ts';
 
 const EntryListQuery = z.object({
+  group: z.enum(['translation']).optional(),
   collectionId: z.string().min(1).max(128).optional(),
   status: z.enum(ENTRY_STATUSES).optional(),
   locale: z.string().min(1).max(35).optional(),
@@ -79,7 +80,11 @@ export class CmsContentController {
   async entries(@Query() query: Record<string, unknown>): Promise<KeysetPage<CmsEntryDirectoryRow>> {
     const parsed = EntryListQuery.safeParse(query);
     if (!parsed.success) throw invalidQuery(parsed.error);
-    return translate(() => this.cms.listEntriesPage(parsed.data));
+    const { group, ...scope } = parsed.data;
+    if (group === 'translation' && !scope.locale) {
+      return translate(() => this.cms.listEntryGroupsPage(scope));
+    }
+    return translate(() => this.cms.listEntriesPage(scope));
   }
 
   @Get('entries/search')

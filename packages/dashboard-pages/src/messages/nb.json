@@ -1790,7 +1790,9 @@
         "loadFailed": "Kunne ikke laste oppføringen",
         "gone": "Oppføringen finnes ikke lenger.",
         "searchPlaceholder": "Søk i oppføringer",
-        "searchLabel": "Søk i CMS-oppføringer"
+        "searchLabel": "Søk i CMS-oppføringer",
+        "groupCount": "{groups, plural, one {# artikkel} other {# artikler}} · {entries, plural, one {# språkversjon} other {# språkversjoner}}",
+        "openLocale": "Åpne {locale}"
       },
       "searchCount": "{count, plural, one {# treff} other {# treff}}",
       "searchEmptyTitle": "Ingen treff på «{query}»",

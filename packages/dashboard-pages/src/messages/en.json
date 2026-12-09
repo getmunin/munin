@@ -1871,7 +1871,7 @@
     },
     "contacts": {
       "title": "Contacts",
-      "searchPlaceholder": "Search name, email, phone or company",
+      "searchPlaceholder": "Search contacts",
       "searchLabel": "Search contacts",
       "count": "{count, plural, one {# contact} other {# contacts}}",
       "emptyTitle": "No contacts yet",

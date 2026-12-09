@@ -1871,7 +1871,7 @@
     },
     "contacts": {
       "title": "Kontakter",
-      "searchPlaceholder": "Søk på navn, e-post, telefon eller bedrift",
+      "searchPlaceholder": "Søk i kontakter",
       "searchLabel": "Søk i kontakter",
       "count": "{count, plural, one {# kontakt} other {# kontakter}}",
       "emptyTitle": "Ingen kontakter ennå",

@@ -28,6 +28,8 @@ import { useSince } from './use-since';
 import { ContactTimeline, TimelineFilter } from './contact-timeline';
 import { useContactTimeline } from './use-contact-timeline';
 import { useContactRecords } from './use-contact-records';
+import { useConsoleEvents } from '../../lib/use-console-events';
+import { CONTACT_PANE_EVENT_PREFIXES, eventsTouchContact } from '../../lib/contact-events';
 import { ContactRecords } from './contact-records';
 import type { ContactProfileDto } from './types';
 
@@ -190,7 +192,11 @@ export function ContactPane({
   const [retrying, setRetrying] = useState(false);
   const [paneRef, wide] = useWidthAtLeast<HTMLElement>(TWO_COLUMN_MIN_WIDTH);
   const [actorFilter, setActorFilter] = useState<TimelineActor | null>(null);
-  const timeline = useContactTimeline(contactId, actorFilter, refreshKey);
+  const [liveTick, setLiveTick] = useState(0);
+  useConsoleEvents(CONTACT_PANE_EVENT_PREFIXES, (events) => {
+    if (eventsTouchContact(events, contactId)) setLiveTick((n) => n + 1);
+  });
+  const timeline = useContactTimeline(contactId, actorFilter, refreshKey + liveTick);
   const records = useContactRecords(contactId, refreshKey);
   const entries = useMemo(() => collapseOutreachIntoConversations(timeline.items), [timeline.items]);
   useDocumentTitleDetail(profile ? (profile.contact.name ?? profile.contact.email) : null);
@@ -214,7 +220,7 @@ export function ContactPane({
     return () => {
       cancelled = true;
     };
-  }, [load, refreshKey]);
+  }, [load, refreshKey, liveTick]);
 
   const retry = async () => {
     setRetrying(true);
@@ -444,7 +450,7 @@ export function ContactPane({
           {stats.conversations > 0 ? (
             <Link
               href={`/dashboard/conversations?contact=${encodeURIComponent(contact.id)}`}
-              className={cn(ITEM_LINK, 'mt-3 inline-block text-[14.5px] font-medium text-ink dark:text-foreground')}
+              className={cn(ITEM_LINK, 'mt-3 inline-block py-0.5 text-[14.5px] font-medium text-ink dark:text-foreground')}
             >
               {t('allConversations', { count: stats.conversations })}
             </Link>

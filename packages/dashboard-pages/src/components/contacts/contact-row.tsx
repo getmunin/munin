@@ -51,8 +51,13 @@ export function ContactRow({
           >
             {label ?? t('unnamed')}
           </button>
-          <span className="flex min-w-0 items-center gap-1 truncate text-[14.5px] text-ink-mute dark:text-foreground/50">
-            {sub.title ? <span className="truncate">{sub.title}</span> : null}
+          <span
+            title={[sub.title, sub.company, sub.fallback].filter(Boolean).join(' · ') || undefined}
+            className="flex min-w-0 items-center gap-1 truncate text-[14.5px] text-ink-mute dark:text-foreground/50"
+          >
+            {sub.title ? (
+              <span className={cn('truncate', sub.company ? 'max-w-[60%] shrink-0' : null)}>{sub.title}</span>
+            ) : null}
             {sub.title && sub.company ? <span aria-hidden>·</span> : null}
             {sub.company && contact.companyId ? (
               <button

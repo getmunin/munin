@@ -25,7 +25,8 @@ import {
   type SegmentOption,
 } from '../components/contacts/types';
 import { usePagedList } from '../lib/use-paged-list';
-import { useRefreshOnFocus } from '../lib/use-console-events';
+import { useConsoleEvents, useRefreshOnFocus } from '../lib/use-console-events';
+import { CONTACT_LIST_EVENT_PREFIXES } from '../lib/contact-events';
 import { useQueryState, useSearchTerm } from '../lib/use-query-state';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import {
@@ -111,6 +112,7 @@ export function ContactsPage({ selectedId = null }: { selectedId?: string | null
   );
   const list = usePagedList<Row, ContactDirectoryHead>(path);
   useRefreshOnFocus(list.refresh);
+  useConsoleEvents(CONTACT_LIST_EVENT_PREFIXES, list.refresh);
 
   const firstId = list.items[0]?.id ?? null;
   useEffect(() => {

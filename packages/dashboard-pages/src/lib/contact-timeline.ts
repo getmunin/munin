@@ -68,6 +68,21 @@ export function mergeTimelinePages(
   return [...current, ...next.filter((item) => !seen.has(item.key))];
 }
 
+export function refreshTimelinePage(
+  current: readonly ContactTimelineItem[],
+  page: readonly ContactTimelineItem[],
+  pageHasMore: boolean,
+): ContactTimelineItem[] {
+  const last = page[page.length - 1];
+  if (!pageHasMore || !last) return [...page];
+  const fresh = new Set(page.map((item) => item.key));
+  const older = current.filter(
+    (item) =>
+      !fresh.has(item.key) && (item.at < last.at || (item.at === last.at && item.key < last.key)),
+  );
+  return [...page, ...older];
+}
+
 const CONVERSATION_KINDS: ReadonlySet<ContactTimelineKind> = new Set([
   'conversation',
   'outreach_sent',

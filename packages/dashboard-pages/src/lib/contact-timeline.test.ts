@@ -4,6 +4,7 @@ import {
   groupTimelineByDay,
   localDayKey,
   mergeTimelinePages,
+  refreshTimelinePage,
   relativeDay,
   timelineHref,
   timelinePath,
@@ -50,6 +51,29 @@ describe('mergeTimelinePages', () => {
       [item({ key: 'b' }), item({ key: 'c' })],
     );
     expect(merged.map((i) => i.key)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('refreshTimelinePage', () => {
+  const at = (h: number) => `2026-12-07T${String(h).padStart(2, '0')}:00:00.000Z`;
+
+  it('swaps in the fresh first page and keeps the older pages already loaded', () => {
+    const current = [
+      item({ key: 'activity:c', at: at(10) }),
+      item({ key: 'activity:b', at: at(9) }),
+      item({ key: 'activity:a', at: at(8) }),
+    ];
+    const page = [item({ key: 'activity:d', at: at(11), title: 'new' }), item({ key: 'activity:c', at: at(10), title: 'edited' })];
+    const next = refreshTimelinePage(current, page, true);
+    expect(next.map((i) => i.key)).toEqual(['activity:d', 'activity:c', 'activity:b', 'activity:a']);
+    expect(next[1]!.title).toBe('edited');
+  });
+
+  it('drops what the server no longer returns when the fresh page is the whole timeline', () => {
+    const current = [item({ key: 'activity:b', at: at(9) }), item({ key: 'activity:gone', at: at(8) })];
+    expect(refreshTimelinePage(current, [item({ key: 'activity:b', at: at(9) })], false).map((i) => i.key)).toEqual([
+      'activity:b',
+    ]);
   });
 });
 

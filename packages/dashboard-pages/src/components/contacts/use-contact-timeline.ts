@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../../api';
 import {
   mergeTimelinePages,
+  refreshTimelinePage,
   timelinePath,
   type ContactTimelineItem,
   type ContactTimelinePage,
@@ -35,18 +36,26 @@ export function useContactTimeline(
   const [attempt, setAttempt] = useState(0);
   const path = timelinePath(contactId, actor);
   const pathRef = useRef(path);
+  const loadedPathRef = useRef<string | null>(null);
 
   useEffect(() => {
     pathRef.current = path;
   }, [path]);
 
   useEffect(() => {
+    loadedPathRef.current = loadedPath;
+  }, [loadedPath]);
+
+  useEffect(() => {
     let cancelled = false;
     api<ContactTimelinePage>(path)
       .then((page) => {
         if (cancelled) return;
-        setItems(page.items);
-        setNextCursor(page.nextCursor);
+        const refreshing = loadedPathRef.current === path;
+        setItems((current) =>
+          refreshing ? refreshTimelinePage(current, page.items, page.nextCursor !== null) : page.items,
+        );
+        setNextCursor((cursor) => (refreshing && page.nextCursor !== null && cursor !== null ? cursor : page.nextCursor));
         setError(null);
         setMoreFailed(false);
         setLoadedPath(path);

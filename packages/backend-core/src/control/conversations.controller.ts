@@ -230,8 +230,9 @@ interface ConversationDetailResponse extends ConversationDetail {
   translations?: ConversationTranslations;
 }
 
-function parseContactId(raw: string | undefined): string | undefined {
+function parseContactId(raw: unknown): string | undefined {
   if (raw === undefined || raw === '') return undefined;
+  if (typeof raw !== 'string') throw new BadRequestException('conv_invalid: contactId must be a single value');
   if (raw.length > 64) throw new BadRequestException('conv_invalid: contactId is too long');
   return raw;
 }

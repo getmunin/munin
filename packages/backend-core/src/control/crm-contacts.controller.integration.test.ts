@@ -569,6 +569,12 @@ interface DirectoryPage {
       expect(await conversationIds(`/v1/conversations/queue?contactId=${ids['blank']}`)).toEqual([]);
     });
 
+    it('refuses a contactId given more than once on the list and the queue', async () => {
+      const twice = `contactId=${ids['kari']}&contactId=${ids['ola']}`;
+      expect((await get(`/v1/conversations?${twice}`)).status).toBe(400);
+      expect((await get(`/v1/conversations/queue?${twice}`)).status).toBe(400);
+    });
+
     it('adds the sender of a conversation as a contact and links the conversation to it', async () => {
       const [stranger] = await db
         .insert(schema.endUsers)

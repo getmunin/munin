@@ -21,6 +21,7 @@ import {
 import { CmsEntryPane } from './cms-entry-pane';
 import { CmsStatusPill, LocaleChip } from './cms-status';
 import { usePagedList } from './use-paged-list';
+import { CMS_EVENT_PREFIXES, useContentEvents } from './use-content-events';
 import { useQueryState, useSearchTerm } from './use-query-state';
 import { CMS_STATUSES, type CmsEntryRow, type CmsOverview, type CmsStatus } from './types';
 
@@ -47,6 +48,7 @@ export function CmsView({
   const buildLoadFailedProps = useSettingsLoadFailedProps();
   const [query, setQuery] = useQueryState(QUERY_KEYS);
   const [overview, setOverview] = useState<CmsOverview | null>(null);
+  const [overviewTick, setOverviewTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +62,7 @@ export function CmsView({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [overviewTick]);
 
   const commitSearch = useCallback((q: string | null) => setQuery({ q }), [setQuery]);
   const search = useSearchTerm(query?.q, commitSearch);
@@ -78,6 +80,10 @@ export function CmsView({
     return `/v1/cms/entries${search.term ? '/search' : ''}${qs ? `?${qs}` : ''}`;
   }, [query, search.term, collectionId, status, locale]);
   const list = usePagedList<CmsEntryRow>(path);
+  useContentEvents(CMS_EVENT_PREFIXES, () => {
+    list.refresh();
+    setOverviewTick((n) => n + 1);
+  });
 
   const collections = useMemo(() => overview?.collections ?? [], [overview]);
   const locales = useMemo(() => overview?.locales ?? [], [overview]);

@@ -21,6 +21,7 @@ import {
 } from './content-shell';
 import { KbDocumentPane } from './kb-document-pane';
 import { usePagedList } from './use-paged-list';
+import { KB_EVENT_PREFIXES, useContentEvents } from './use-content-events';
 import { useQueryState, useSearchTerm } from './use-query-state';
 import type { KbDocumentRow, KbSpaceSummary } from './types';
 
@@ -52,6 +53,7 @@ export function KbView({
   const buildLoadFailedProps = useSettingsLoadFailedProps();
   const [query, setQuery] = useQueryState(QUERY_KEYS);
   const [spaces, setSpaces] = useState<KbSpaceSummary[] | null>(null);
+  const [overviewTick, setOverviewTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +67,7 @@ export function KbView({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [overviewTick]);
 
   const commitSearch = useCallback((q: string | null) => setQuery({ q }), [setQuery]);
   const search = useSearchTerm(query?.q, commitSearch);
@@ -79,6 +81,10 @@ export function KbView({
     return `/v1/kb/documents${search.term ? '/search' : ''}${qs ? `?${qs}` : ''}`;
   }, [query, search.term, spaceId]);
   const list = usePagedList<KbDocumentRow>(path);
+  useContentEvents(KB_EVENT_PREFIXES, () => {
+    list.refresh();
+    setOverviewTick((n) => n + 1);
+  });
 
   const spaceById = useMemo(
     () => new Map((spaces ?? []).map((space) => [space.id, space])),

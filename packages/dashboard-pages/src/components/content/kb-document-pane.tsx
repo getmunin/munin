@@ -16,6 +16,7 @@ import { sourceHost, stripLeadingHeading } from '../../lib/content-route';
 import { ContentGone, ReadOnlyHint } from './content-shell';
 import { PaneTabs, usePaneTab } from './pane-tabs';
 import { VersionHistory, VersionValue } from './version-history';
+import { KB_EVENT_PREFIXES, eventTouches, useContentEvents } from './use-content-events';
 import type { KbDocumentDetail, KbDocumentVersion, KbSpaceSummary } from './types';
 
 export function useDetail<T>(path: string) {
@@ -29,7 +30,9 @@ export function useDetail<T>(path: string) {
       setData(next);
       setError(null);
     } catch (err) {
-      if (err instanceof ApiError) setError(err);
+      if (!(err instanceof ApiError)) return;
+      if (err.status === 404) setData(null);
+      setError(err);
     }
   }, [path]);
 
@@ -72,9 +75,12 @@ export function KbDocumentPane({
   const ago = useRelativeAgo();
   const buildPaneLoadFailedProps = usePaneLoadFailedProps();
   const [tab, setTab] = usePaneTab();
-  const { data: doc, error, retrying, retry } = useDetail<KbDocumentDetail>(
+  const { data: doc, error, retrying, retry, reload } = useDetail<KbDocumentDetail>(
     `/v1/kb/documents/${encodeURIComponent(documentId)}`,
   );
+  useContentEvents(KB_EVENT_PREFIXES, (events) => {
+    if (eventTouches(events, 'documentId', documentId)) void reload();
+  });
   useDocumentTitleDetail(doc?.title);
 
   if (error && !doc) {
@@ -147,6 +153,7 @@ export function KbDocumentPane({
       <PaneTabs tab={tab} onChange={setTab} />
       {tab === 'history' ? (
         <VersionHistory<KbDocumentVersion>
+          key={doc.version}
           listPath={`/v1/kb/documents/${encodeURIComponent(doc.id)}/versions`}
           versionPath={(version) =>
             `/v1/kb/documents/${encodeURIComponent(doc.id)}/versions/${version}`

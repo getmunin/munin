@@ -13,6 +13,7 @@ import { ContentHeader, ContentList, ContentPanePlaceholder, ContentSplit } from
 import { AssetKindIcon } from './asset-glyph';
 import { AssetPane } from './asset-pane';
 import { usePagedList } from './use-paged-list';
+import { useRefreshOnFocus } from './use-content-events';
 import { useQueryState, useSearchTerm } from './use-query-state';
 import type { AssetRow } from './types';
 
@@ -53,7 +54,7 @@ function AssetTile({
               className="size-full object-cover"
             />
           ) : (
-            <span className="flex flex-col items-center gap-1.5 text-ink-mute">
+            <span aria-hidden className="flex flex-col items-center gap-1.5 text-ink-mute">
               <AssetKindIcon kind={asset.kind} className="size-6" />
               <span className="text-[12px] font-medium tracking-wide">
                 {fileExtension(asset.name, asset.mime)}
@@ -101,6 +102,7 @@ export function MediaView({
     return `/v1/cms/assets${qs ? `?${qs}` : ''}`;
   }, [query, search.term, kind]);
   const list = usePagedList<AssetRow>(path);
+  useRefreshOnFocus(list.refresh);
   const filtering = Boolean(kind || search.term);
 
   const firstId = list.items[0]?.id ?? null;

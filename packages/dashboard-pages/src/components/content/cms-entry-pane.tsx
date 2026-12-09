@@ -17,6 +17,7 @@ import { PaneTabs, usePaneTab } from './pane-tabs';
 import { VersionHistory, VersionValue } from './version-history';
 import { CmsStatusPill } from './cms-status';
 import { useDetail } from './kb-document-pane';
+import { CMS_EVENT_PREFIXES, eventTouches, useContentEvents } from './use-content-events';
 import type { CmsEntryDetail, CmsEntryTranslation, CmsEntryVersion } from './types';
 
 function LocaleSwitcher({
@@ -80,9 +81,13 @@ export function CmsEntryPane({
     typeof value === 'boolean'
       ? tDrawer(value ? 'cmsBooleanYes' : 'cmsBooleanNo')
       : valueText(value);
-  const { data: entry, error, retrying, retry } = useDetail<CmsEntryDetail>(
+  const { data: entry, error, retrying, retry, reload } = useDetail<CmsEntryDetail>(
     `/v1/cms/entries/${encodeURIComponent(entryId)}`,
   );
+  useContentEvents(CMS_EVENT_PREFIXES, (events) => {
+    const siblings = entry?.translations.map((tr) => tr.id) ?? [entryId];
+    if (siblings.some((id) => eventTouches(events, 'entryId', id))) void reload();
+  });
   useDocumentTitleDetail(entry?.title);
 
   if (error && !entry) {
@@ -154,6 +159,7 @@ export function CmsEntryPane({
       <PaneTabs tab={tab} onChange={setTab} />
       {tab === 'history' ? (
         <VersionHistory<CmsEntryVersion>
+          key={entry.version}
           listPath={`/v1/cms/entries/${encodeURIComponent(entry.id)}/versions`}
           versionPath={(version) =>
             `/v1/cms/entries/${encodeURIComponent(entry.id)}/versions/${version}`

@@ -1762,7 +1762,8 @@
         "loadFailed": "Kunne ikke laste dokumentet",
         "gone": "Dokumentet finnes ikke lenger.",
         "searchPlaceholder": "Søk i kunnskapsbasen",
-        "searchLabel": "Søk i kunnskapsbasen"
+        "searchLabel": "Søk i kunnskapsbasen",
+        "metaBy": "Versjon {version} · oppdatert {when} av {who}"
       },
       "cms": {
         "collectionLabel": "Samling",
@@ -1792,7 +1793,14 @@
         "searchPlaceholder": "Søk i oppføringer",
         "searchLabel": "Søk i CMS-oppføringer",
         "groupCount": "{groups, plural, one {# artikkel} other {# artikler}} · {entries, plural, one {# språkversjon} other {# språkversjoner}}",
-        "openLocale": "Åpne {locale}"
+        "openLocale": "Åpne {locale}",
+        "languages": "Språk",
+        "localeStatus": {
+          "draft": "{locale} er et utkast",
+          "published": "{locale} er publisert",
+          "scheduled": "{locale} er planlagt",
+          "archived": "{locale} er arkivert"
+        }
       },
       "searchCount": "{count, plural, one {# treff} other {# treff}}",
       "searchEmptyTitle": "Ingen treff på «{query}»",
@@ -1815,7 +1823,9 @@
           "added": "fylt inn",
           "removed": "tømt",
           "changed": "endret"
-        }
+        },
+        "onlyCurrent": "Bare versjon {version} er lagret. Eldre versjoner ble ikke tatt vare på.",
+        "oldestStored": "Versjon {version}, den eldste som er lagret. Eldre versjoner ble ikke tatt vare på."
       },
       "media": {
         "searchPlaceholder": "Søk i filer",
@@ -1848,6 +1858,10 @@
         "variants": "Størrelser",
         "usedInTitle": "Brukt i",
         "usedInNone": "Ingen CMS-oppføringer bruker denne filen."
+      },
+      "editor": {
+        "agent": "en agent",
+        "person": "en person"
       }
     },
     "endUsers": {

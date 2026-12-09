@@ -15,7 +15,8 @@ import { contentPath } from '../../lib/content-route';
 import { dimensionsLabel, fileExtension, formatBytes } from '../../lib/asset-kind';
 import { ContentGone, ReadOnlyHint } from './content-shell';
 import { AssetKindIcon } from './asset-glyph';
-import { CmsStatusPill, LocaleChip } from './cms-status';
+import { CmsStatusPill } from './cms-status';
+import { LocaleTag } from '../locale-tag';
 import { useDetail } from './kb-document-pane';
 import type { AssetDetail } from './types';
 
@@ -173,7 +174,7 @@ export function AssetPane({
                         {use.title}
                       </span>
                       <span className="flex items-center gap-1.5 text-[13px] text-ink-mute">
-                        <LocaleChip code={use.locale} />
+                        <LocaleTag code={use.locale} />
                         <span className="truncate">
                           {use.collectionName} · {humanizeFieldName(use.fieldName)}
                         </span>

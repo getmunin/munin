@@ -1762,7 +1762,8 @@
         "loadFailed": "Couldn't load this document",
         "gone": "This document no longer exists.",
         "searchPlaceholder": "Search the knowledge base",
-        "searchLabel": "Search the knowledge base"
+        "searchLabel": "Search the knowledge base",
+        "metaBy": "Version {version} · updated {when} by {who}"
       },
       "cms": {
         "collectionLabel": "Collection",
@@ -1792,7 +1793,14 @@
         "searchPlaceholder": "Search entries",
         "searchLabel": "Search CMS entries",
         "groupCount": "{groups, plural, one {# article} other {# articles}} · {entries, plural, one {# language version} other {# language versions}}",
-        "openLocale": "Open {locale}"
+        "openLocale": "Open {locale}",
+        "languages": "Languages",
+        "localeStatus": {
+          "draft": "{locale} is a draft",
+          "published": "{locale} is published",
+          "scheduled": "{locale} is scheduled",
+          "archived": "{locale} is archived"
+        }
       },
       "searchCount": "{count, plural, one {# match} other {# matches}}",
       "searchEmptyTitle": "Nothing matches “{query}”",
@@ -1815,7 +1823,9 @@
           "added": "filled in",
           "removed": "cleared",
           "changed": "changed"
-        }
+        },
+        "onlyCurrent": "Only version {version} is stored. Earlier versions were not kept.",
+        "oldestStored": "Version {version}, the oldest one stored. Earlier versions were not kept."
       },
       "media": {
         "searchPlaceholder": "Search files",
@@ -1848,6 +1858,10 @@
         "variants": "Sizes",
         "usedInTitle": "Used in",
         "usedInNone": "No CMS entries use this file."
+      },
+      "editor": {
+        "agent": "an agent",
+        "person": "a person"
       }
     },
     "endUsers": {

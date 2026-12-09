@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@getmunin/ui';
 import type { EntryGroup } from '../../lib/cms-entry-groups';
-import { LocaleChip } from './cms-status';
+import { LocaleButton, LocaleTag } from '../locale-tag';
+import { useLocaleStatusLabel } from './cms-status';
 import type { CmsEntryRow } from './types';
 
 export function CmsGroupRow({
@@ -27,6 +28,7 @@ export function CmsGroupRow({
   onSelect: (entryId: string) => void;
 }) {
   const t = useTranslations('dashboard.content.cms');
+  const tStatus = useLocaleStatusLabel();
   const active = group.variants.some((v) => v.id === selectedId);
   const several = group.variants.length > 1;
   return (
@@ -49,30 +51,22 @@ export function CmsGroupRow({
           </button>
           <span className="flex min-w-0 items-center gap-1.5 text-[14.5px] text-ink-mute dark:text-foreground/50">
             {several ? (
-              <span role="group" aria-label={t('translationsLabel')} className="relative z-10 flex shrink-0 gap-1">
-                {group.variants.map((variant) => {
-                  const current = variant.id === selectedId;
-                  return (
-                    <button
-                      key={variant.id}
-                      type="button"
-                      aria-label={t('openLocale', { locale: localeName(variant.locale) })}
-                      aria-current={current ? 'true' : undefined}
-                      onClick={() => onSelect(variant.id)}
-                      className={cn(
-                        'rounded-[4px] border px-1 py-px text-[11px] font-medium uppercase leading-none tracking-wide transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        current
-                          ? 'border-ink bg-ink text-paper dark:border-foreground dark:bg-foreground dark:text-background'
-                          : 'border-rule-soft text-ink-label hover:border-ink-mute hover:text-ink dark:border-rule-on-dark dark:hover:text-foreground',
-                      )}
-                    >
-                      {variant.locale}
-                    </button>
-                  );
-                })}
+              <span role="group" aria-label={t('translationsLabel')} className="relative z-10 flex shrink-0 gap-2">
+                {group.variants.map((variant) => (
+                  <LocaleButton
+                    key={variant.id}
+                    size="sm"
+                    code={variant.locale}
+                    status={variant.status}
+                    statusLabel={tStatus(variant.status, variant.locale)}
+                    label={t('openLocale', { locale: localeName(variant.locale) })}
+                    active={variant.id === selectedId}
+                    onClick={() => onSelect(variant.id)}
+                  />
+                ))}
               </span>
             ) : showLocale ? (
-              <LocaleChip code={group.primary.locale} />
+              <LocaleTag code={group.primary.locale} />
             ) : null}
             <span className="truncate">{meta}</span>
           </span>

@@ -23,10 +23,7 @@ export function CmsStatusPill({ status, locales }: { status: CmsStatus; locales?
   );
 }
 
-export function LocaleChip({ code }: { code: string }) {
-  return (
-    <span className="rounded-[4px] border border-rule-soft px-1 py-px text-[11px] font-medium uppercase leading-none tracking-wide text-ink-label dark:border-rule-on-dark">
-      {code}
-    </span>
-  );
+export function useLocaleStatusLabel() {
+  const t = useTranslations('dashboard.content.cms.localeStatus');
+  return (status: CmsStatus, locale: string) => t(status, { locale: locale.toUpperCase() });
 }

@@ -42,7 +42,9 @@ export function VersionHistory<T>({
   versionPath,
   statusLabel,
   renderDiff,
+  currentVersion,
 }: {
+  currentVersion: number;
   listPath: string;
   versionPath: (version: number) => string;
   statusLabel?: (status: string) => string;
@@ -61,11 +63,15 @@ export function VersionHistory<T>({
   const previous = useVersion<T>(previousVersion !== null ? versionPath(previousVersion) : null);
 
   if (error && !data) {
-    return <p className="px-5 py-6 text-[14.5px] text-ink-mute md:px-7">{translateError(error)}</p>;
+    return <p className="flex-1 px-5 py-6 text-[14.5px] text-ink-mute md:px-7">{translateError(error)}</p>;
   }
   if (!data) return <PageSpinner className="flex-1" />;
   if (versions.length === 0) {
-    return <p className="px-5 py-6 text-[14.5px] text-ink-mute md:px-7">{t('empty')}</p>;
+    return (
+      <p className="flex-1 px-5 py-6 text-[14.5px] text-ink-mute md:px-7">
+        {currentVersion > 1 ? t('onlyCurrent', { version: currentVersion }) : t('empty')}
+      </p>
+    );
   }
 
   const author = (meta: VersionMeta) =>
@@ -116,7 +122,9 @@ export function VersionHistory<T>({
       <section aria-live="polite" className="min-w-0 space-y-3">
         <h3 className="text-[13px] font-medium text-ink-label">
           {previousVersion === null
-            ? t('firstVersion', { version: selected ?? 1 })
+            ? (selected ?? 1) > 1
+              ? t('oldestStored', { version: selected ?? 1 })
+              : t('firstVersion', { version: selected ?? 1 })
             : t('changesIn', { version: selected ?? 1, previous: previousVersion })}
         </h3>
         {diffError ? (

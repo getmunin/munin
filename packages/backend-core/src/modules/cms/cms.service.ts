@@ -407,6 +407,8 @@ export interface CmsEntryDetailDto extends EntryDto {
   collectionName: string;
   fields: FieldDef[];
   title: string;
+  titleFieldName: string | null;
+  updatedBy: { type: 'agent' | 'user'; name: string | null };
   liveUrl: string | null;
   translations: CmsEntryTranslationRow[];
 }
@@ -860,7 +862,7 @@ export class CmsService {
     const ctx = getCurrentContext();
     const entry = await this.getEntry(id, ['references']);
     const collection = await this.getCollectionById(entry.collectionId);
-    const [siblings, defaultLocale] = await Promise.all([
+    const [siblings, defaultLocale, editor] = await Promise.all([
       ctx.db
         .select({
           id: schema.cmsEntries.id,
@@ -878,15 +880,33 @@ export class CmsService {
         .from(schema.cmsLocales)
         .where(eq(schema.cmsLocales.isDefault, true))
         .limit(1),
+      ctx.db
+        .select({ type: schema.cmsEntries.updatedByType, name: schema.users.name })
+        .from(schema.cmsEntries)
+        .leftJoin(
+          schema.users,
+          and(
+            eq(schema.cmsEntries.updatedByType, 'user'),
+            eq(schema.users.id, schema.cmsEntries.updatedById),
+          ),
+        )
+        .where(eq(schema.cmsEntries.id, id))
+        .limit(1),
     ]);
     const defaultCode = defaultLocale[0]?.code ?? null;
+    const derivedTitle = deriveEntryTitle(collection.fields, entry.data ?? {});
     const titleOf = (data: Record<string, unknown> | null, slug: string) =>
       deriveEntryTitle(collection.fields, data ?? {}).title ?? slug;
     return {
       ...entry,
       collectionName: collection.name,
       fields: collection.fields,
-      title: titleOf(entry.data, entry.slug),
+      title: derivedTitle.title ?? entry.slug,
+      titleFieldName: derivedTitle.fieldName,
+      updatedBy: {
+        type: editor[0]?.type === 'user' ? 'user' : 'agent',
+        name: editor[0]?.name ?? null,
+      },
       liveUrl: renderLiveUrl(readLiveUrlTemplate(collection.settings, entry.locale), {
         slug: entry.slug,
         locale: entry.locale,

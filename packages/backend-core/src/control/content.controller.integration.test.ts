@@ -406,6 +406,22 @@ interface DocRow {
       expect(body.items).toEqual([]);
     });
 
+    it('says who last changed a document, by name for a person and as agent otherwise', async () => {
+      await db
+        .update(schema.kbDocuments)
+        .set({ updatedByType: 'user', updatedById: ids['user']! })
+        .where(eq(schema.kbDocuments.id, helpDocIds[0]!));
+      await db
+        .update(schema.kbDocuments)
+        .set({ updatedByType: 'agent', updatedById: 'agent_curator' })
+        .where(eq(schema.kbDocuments.id, helpDocIds[1]!));
+      type Doc = { id: string; updatedBy: { type: string; name: string | null } };
+      const person = await getJson<Doc>(`/v1/kb/documents/${helpDocIds[0]}`);
+      expect(person.updatedBy).toEqual({ type: 'user', name: 'Kari Nordmann' });
+      const agent = await getJson<Doc>(`/v1/kb/documents/${helpDocIds[1]}`);
+      expect(agent.updatedBy).toEqual({ type: 'agent', name: null });
+    });
+
     it('lists document versions newest first with who made them, without the body', async () => {
       const { versions } = await getJson<{
         versions: { version: number; authorType: string; authorName: string | null }[];
@@ -514,6 +530,19 @@ interface DocRow {
         ['en', 'Hello world', false],
         ['nb', 'Hei verden', true],
       ]);
+    });
+
+    it('names the title field and who last changed the entry', async () => {
+      await db
+        .update(schema.cmsEntries)
+        .set({ updatedByType: 'user', updatedById: ids['user']! })
+        .where(eq(schema.cmsEntries.id, ids['hello']!));
+      const entry = await getJson<{
+        titleFieldName: string | null;
+        updatedBy: { type: string; name: string | null };
+      }>(`/v1/cms/entries/${ids['hello']}`);
+      expect(entry.titleFieldName).toBe('title');
+      expect(entry.updatedBy).toEqual({ type: 'user', name: 'Kari Nordmann' });
     });
 
     it('searches entries by part of a word with an excerpt, inside the active filters', async () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { LocaleButton } from '../../locale-tag';
 import { useFormatter, useTranslations } from 'next-intl';
 import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { ApiError } from '../../../api';
@@ -278,48 +279,25 @@ export function CmsQueuePane({
   });
 
   const languageStrip = group ? (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1.5 text-[13px] font-medium text-ink-label">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-[13px] font-medium text-ink-label">
         {t('cmsLanguages')}
       </span>
-      {group.translations.map((tr) => {
-        const open = tr.id === item.id;
-        return (
-          <button
-            key={tr.id}
-            type="button"
-            onClick={() => group.onOpen(tr.id)}
-            aria-pressed={open}
-            title={t(`cmsLanguageStatus.${tr.status}`, { locale: tr.locale.toUpperCase() })}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-[2px] border-[1px] px-2.5 py-1 text-[13px] font-medium transition-colors duration-fast',
-              open
-                ? 'border-ink bg-ink text-paper dark:border-foreground dark:bg-foreground dark:text-background'
-                : 'border-rule-soft text-ink hover:border-ink dark:border-rule-on-dark dark:text-foreground dark:hover:border-foreground',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'size-[7px] rounded-full border-[1px]',
-                tr.status === 'published'
-                  ? 'border-verdigris bg-verdigris dark:border-verdigris-soft dark:bg-verdigris-soft'
-                  : tr.status === 'scheduled'
-                    ? 'border-cobalt bg-cobalt dark:border-cobalt-soft dark:bg-cobalt-soft'
-                    : tr.status === 'archived'
-                      ? 'border-current bg-current opacity-40'
-                      : 'border-current',
-              )}
-            />
-            {tr.locale}
-            {tr.id === group.yoursId ? (
-              <span className="text-[13px] normal-case tracking-normal opacity-70">
-                {t('cmsLanguageYours')}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+      {group.translations.map((tr) => (
+        <LocaleButton
+          key={tr.id}
+          code={tr.locale}
+          status={tr.status}
+          statusLabel={t(`cmsLanguageStatus.${tr.status}`, { locale: tr.locale.toUpperCase() })}
+          active={tr.id === item.id}
+          pressed={tr.id === item.id}
+          onClick={() => group.onOpen(tr.id)}
+        >
+          {tr.id === group.yoursId ? (
+            <span className="normal-case tracking-normal opacity-70">{t('cmsLanguageYours')}</span>
+          ) : null}
+        </LocaleButton>
+      ))}
     </div>
   ) : null;
 

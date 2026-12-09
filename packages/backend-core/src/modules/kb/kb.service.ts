@@ -190,6 +190,15 @@ export interface DocumentSummary {
   updatedAt: string;
 }
 
+export interface LastEditorDto {
+  type: 'agent' | 'user';
+  name: string | null;
+}
+
+export interface KbDocumentDetailDto extends DocumentDto {
+  updatedBy: LastEditorDto;
+}
+
 export interface VersionMetaDto {
   version: number;
   title: string;
@@ -429,6 +438,31 @@ export class KbService {
     const row = rows[0];
     if (!row) throw new KbNotFoundError('document', id);
     return toDocumentDto(row);
+  }
+
+  async getDocumentDetail(id: string): Promise<KbDocumentDetailDto> {
+    const ctx = getCurrentContext();
+    const rows = await ctx.db
+      .select({ document: schema.kbDocuments, editorName: schema.users.name })
+      .from(schema.kbDocuments)
+      .leftJoin(
+        schema.users,
+        and(
+          eq(schema.kbDocuments.updatedByType, 'user'),
+          eq(schema.users.id, schema.kbDocuments.updatedById),
+        ),
+      )
+      .where(eq(schema.kbDocuments.id, id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) throw new KbNotFoundError('document', id);
+    return {
+      ...toDocumentDto(row.document),
+      updatedBy: {
+        type: row.document.updatedByType === 'user' ? 'user' : 'agent',
+        name: row.editorName,
+      },
+    };
   }
 
   async createDocument(input: {

@@ -110,7 +110,7 @@ export function FieldViewer({
 
 export function ValueBox({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-4 py-3 font-sans text-sm leading-relaxed text-ink dark:text-foreground rounded-card bg-card">
+    <div className="font-sans text-[15px] leading-relaxed text-ink dark:text-foreground">
       {children}
     </div>
   );

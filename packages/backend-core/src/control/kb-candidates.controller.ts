@@ -32,6 +32,7 @@ import {
   type CurationDecisionDto,
   type DocumentDirectoryRow,
   type DocumentDto,
+  type KbDocumentDetailDto,
   type VersionDto,
   type VersionMetaDto,
   type SpaceDto,
@@ -234,8 +235,8 @@ export class KbDocumentsController {
   }
 
   @Get(':id')
-  async get(@Param('id') id: string): Promise<DocumentDto> {
-    return translateRead(() => this.kb.getDocument(id));
+  async get(@Param('id') id: string): Promise<KbDocumentDetailDto> {
+    return translateRead(() => this.kb.getDocumentDetail(id));
   }
 }
 

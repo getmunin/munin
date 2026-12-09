@@ -27,8 +27,14 @@ export interface KbDocumentRow {
   excerpt?: string | null;
 }
 
+export interface ContentEditor {
+  type: 'agent' | 'user';
+  name: string | null;
+}
+
 export interface KbDocumentDetail extends KbDocumentRow {
   body: string;
+  updatedBy?: ContentEditor;
 }
 
 export interface KbDocumentVersion {
@@ -100,6 +106,8 @@ export interface CmsEntryTranslation {
 }
 
 export interface CmsEntryDetail {
+  titleFieldName?: string | null;
+  updatedBy?: ContentEditor;
   id: string;
   collectionId: string;
   collectionSlug: string;

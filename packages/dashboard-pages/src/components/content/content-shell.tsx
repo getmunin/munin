@@ -164,3 +164,9 @@ export function ContentHeader({
     </>
   );
 }
+
+export function useEditorName() {
+  const t = useTranslations('dashboard.content.editor');
+  return (editor: { type: 'agent' | 'user'; name: string | null } | undefined) =>
+    editor?.type === 'user' ? (editor.name ?? t('person')) : t('agent');
+}

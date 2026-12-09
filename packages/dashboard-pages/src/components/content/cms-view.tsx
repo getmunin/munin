@@ -22,7 +22,8 @@ import {
 import { CmsEntryPane } from './cms-entry-pane';
 import { CmsGroupRow } from './cms-group-row';
 import { groupEntries } from '../../lib/cms-entry-groups';
-import { CmsStatusPill, LocaleChip } from './cms-status';
+import { CmsStatusPill } from './cms-status';
+import { LocaleTag } from '../locale-tag';
 import { usePagedList } from './use-paged-list';
 import { CMS_EVENT_PREFIXES, useContentEvents } from './use-content-events';
 import { useQueryState, useSearchTerm } from './use-query-state';
@@ -313,7 +314,7 @@ export function CmsView({
                   title={entry.title}
                   meta={
                     <span className="flex min-w-0 items-center gap-1.5">
-                      {multiLocale ? <LocaleChip code={entry.locale} /> : null}
+                      {multiLocale ? <LocaleTag code={entry.locale} /> : null}
                       <span className="truncate">
                         {entry.excerpt ?? (collectionId ? entry.slug : entry.collectionName)}
                       </span>

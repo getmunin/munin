@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Lock, Users } from 'lucide-react';
 import { BodyDiff, PageSpinner, Pill } from '@getmunin/ui';
 import { api, ApiError } from '../../api';
 import { LoadFailed } from '../load-failed';
@@ -13,7 +13,7 @@ import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
 import { useRelativeAgo } from '../../lib/use-relative';
 import { isAgentConfigDoc } from '../../lib/kb-spaces';
 import { sourceHost, stripLeadingHeading } from '../../lib/content-route';
-import { ContentGone, ReadOnlyHint } from './content-shell';
+import { ContentGone, ReadOnlyHint, useEditorName } from './content-shell';
 import { PaneTabs, usePaneTab } from './pane-tabs';
 import { VersionHistory, VersionValue } from './version-history';
 import { KB_EVENT_PREFIXES, eventTouches, useContentEvents } from './use-content-events';
@@ -73,6 +73,7 @@ export function KbDocumentPane({
 }) {
   const t = useTranslations('dashboard.content');
   const ago = useRelativeAgo();
+  const editorName = useEditorName();
   const buildPaneLoadFailedProps = usePaneLoadFailedProps();
   const [tab, setTab] = usePaneTab();
   const { data: doc, error, retrying, retry, reload } = useDetail<KbDocumentDetail>(
@@ -119,11 +120,20 @@ export function KbDocumentPane({
         kind="kb"
         pillLabel={space?.name ?? t('kb.unknownSpace')}
         title={doc.title || t('kb.untitled')}
-        meta={t('kb.meta', { version: doc.version, when: ago(doc.updatedAt) })}
+        meta={t('kb.metaBy', {
+          version: doc.version,
+          when: ago(doc.updatedAt),
+          who: editorName(doc.updatedBy),
+        })}
         closeLabel={t('backToList')}
         below={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Pill tone="draft" marker="none">
+            <Pill tone="ink" marker="none">
+              {doc.audiences.includes('self_service') ? (
+                <Users aria-hidden className="size-3.5" />
+              ) : (
+                <Lock aria-hidden className="size-3.5" />
+              )}
               {doc.audiences.includes('self_service')
                 ? t('kb.audienceCustomers')
                 : t('kb.audienceInternal')}
@@ -131,9 +141,9 @@ export function KbDocumentPane({
             {doc.tags
               .filter((tag) => !tag.includes(':'))
               .map((tag) => (
-                <Pill key={tag} tone="draft" marker="none">
-                  {tag}
-                </Pill>
+                <span key={tag} className="text-[13px] text-ink-mute">
+                  #{tag}
+                </span>
               ))}
             {doc.sourceUrl && host ? (
               <a
@@ -154,6 +164,7 @@ export function KbDocumentPane({
       {tab === 'history' ? (
         <VersionHistory<KbDocumentVersion>
           key={doc.version}
+          currentVersion={doc.version}
           listPath={`/v1/kb/documents/${encodeURIComponent(doc.id)}/versions`}
           versionPath={(version) =>
             `/v1/kb/documents/${encodeURIComponent(doc.id)}/versions/${version}`

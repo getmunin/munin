@@ -29,7 +29,6 @@ import {
   PaneHeader,
   PaneLoadFailed,
   PaneLoadingState,
-  Markdown,
   PreviewStage,
   ScheduledFooter,
   ScheduledNotice,
@@ -44,11 +43,19 @@ import { computePatch, defaultForField, seedBlock } from './cms-blocks';
 import { MetaArrow } from '../meta-arrow';
 import { PaneNotice } from '../pane-notice';
 import {
+  asAsset,
+  asString,
+  BlockCard,
+  BlockProp,
+  BlockPropLabel,
+  FieldViewer,
+  isEmpty,
+} from '../cms-field-viewers';
+import {
   asBlock,
   blockTypeDef,
   blockTypeLabel,
   humanizeFieldName,
-  readAssetField,
   type CmsAssetExpanded,
   type CmsBlockTypeDef,
   type CmsDraftDetailDto,
@@ -1142,243 +1149,12 @@ function FieldEditor({
   }
 }
 
-export function FieldViewer({
-  field,
-  value,
-  aspectLabel,
-  refs,
-  entryLocale,
-}: {
-  field: CmsFieldDef;
-  value: unknown;
-  aspectLabel: string;
-  refs: Record<string, CmsRefExpanded> | undefined;
-  entryLocale: string | undefined;
-}) {
-  switch (field.type) {
-    case 'markdown':
-    case 'rich_text':
-      return (
-        <ValueBox>
-          <Markdown refs={refs} locale={entryLocale}>
-            {asString(value)}
-          </Markdown>
-        </ValueBox>
-      );
-    case 'asset': {
-      const asset = asAsset(value);
-      if (!asset) return null;
-      return <AssetFigure asset={asset} aspectLabel={aspectLabel} />;
-    }
-    case 'blocks':
-      return (
-        <BlocksViewer
-          field={field}
-          value={value}
-          aspectLabel={aspectLabel}
-          refs={refs}
-          entryLocale={entryLocale}
-        />
-      );
-    case 'multi_select': {
-      const items = Array.isArray(value) ? (value as unknown[]) : [];
-      return <ValueBox>{items.map(scalarText).filter(Boolean).join(', ') || '—'}</ValueBox>;
-    }
-    case 'array':
-      return (
-        <ArrayViewer
-          field={field}
-          value={value}
-          aspectLabel={aspectLabel}
-          refs={refs}
-          entryLocale={entryLocale}
-        />
-      );
-    case 'boolean':
-      return <ValueBox>{value === true ? 'true' : 'false'}</ValueBox>;
-    case 'date':
-      return <ValueBox>{formatDateValue(value, false) || '—'}</ValueBox>;
-    case 'datetime':
-      return <ValueBox>{formatDateValue(value, true) || '—'}</ValueBox>;
-    case 'text':
-      if (field.inlineRefs) {
-        return (
-          <ValueBox>
-            <Markdown refs={refs} locale={entryLocale}>
-              {asString(value)}
-            </Markdown>
-          </ValueBox>
-        );
-      }
-      return <ValueBox>{asString(value) || '—'}</ValueBox>;
-    case 'select':
-    case 'integer':
-    case 'number':
-      return <ValueBox>{asString(value) || '—'}</ValueBox>;
-    default:
-      return (
-        <ValueBox>
-          <pre className="w-full overflow-x-auto font-mono text-[13px] text-ink-mute">
-            {JSON.stringify(value, null, 2)}
-          </pre>
-        </ValueBox>
-      );
-  }
-}
-
-function ValueBox({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="px-4 py-3 font-sans text-sm leading-relaxed text-ink dark:text-foreground rounded-card bg-card">
-      {children}
-    </div>
-  );
-}
-
 interface AssetLabels {
   aspectLabel: string;
   dropHintLabel: string;
   dropActiveLabel: string;
   uploadingLabel: string;
   replaceLabel: string;
-}
-
-function BlockCard({
-  label,
-  controls,
-  children,
-}: {
-  label: string;
-  controls?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-3 border-[1px] border-rule-soft bg-paper-deep/50 p-3 dark:border-rule-on-dark dark:bg-secondary/40 rounded-md">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-ink-label">
-          {label}
-        </span>
-        {controls}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function BlockProp({ children }: { children: React.ReactNode }) {
-  return <div className="space-y-1.5">{children}</div>;
-}
-
-function BlockPropLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="text-[13px] font-medium text-ink-label">{children}</p>
-  );
-}
-
-function BlocksViewer({
-  field,
-  value,
-  aspectLabel,
-  refs,
-  entryLocale,
-}: {
-  field: CmsFieldDef;
-  value: unknown;
-  aspectLabel: string;
-  refs: Record<string, CmsRefExpanded> | undefined;
-  entryLocale: string | undefined;
-}) {
-  const blocks: unknown[] = Array.isArray(value) ? (value as unknown[]) : [];
-  if (blocks.length === 0) return null;
-  return (
-    <div className="space-y-3">
-      {blocks.map((raw, index) => {
-        const block = asBlock(raw);
-        const bt = block ? blockTypeDef(field, block.type) : null;
-        const key = block?.key ?? `block-${index}`;
-        if (!block || !bt) {
-          return (
-            <BlockCard key={key} label={block?.type ?? 'block'}>
-              <pre className="w-full overflow-x-auto font-mono text-[13px] text-ink-mute">
-                {JSON.stringify(block?.props ?? raw, null, 2)}
-              </pre>
-            </BlockCard>
-          );
-        }
-        const visible = bt.fields.filter((pf) => !isEmpty(block.props[pf.name]));
-        return (
-          <BlockCard key={key} label={blockTypeLabel(bt)}>
-            {visible.length === 0 ? (
-              <p className="font-sans text-sm text-ink-mute">—</p>
-            ) : (
-              visible.map((pf) => (
-                <BlockProp key={pf.name}>
-                  <BlockPropLabel>{humanizeFieldName(pf.name)}</BlockPropLabel>
-                  <FieldViewer
-                    field={pf}
-                    value={block.props[pf.name]}
-                    aspectLabel={aspectLabel}
-                    refs={refs}
-                    entryLocale={entryLocale}
-                  />
-                </BlockProp>
-              ))
-            )}
-          </BlockCard>
-        );
-      })}
-    </div>
-  );
-}
-
-function ArrayViewer({
-  field,
-  value,
-  aspectLabel,
-  refs,
-  entryLocale,
-}: {
-  field: CmsFieldDef;
-  value: unknown;
-  aspectLabel: string;
-  refs: Record<string, CmsRefExpanded> | undefined;
-  entryLocale: string | undefined;
-}) {
-  const items: unknown[] = Array.isArray(value) ? (value as unknown[]) : [];
-  if (items.length === 0) return null;
-  const itemDef = field.options?.items;
-  if (itemDef?.type === 'asset') {
-    return (
-      <div className="space-y-2">
-        {items.map((it, index) => (
-          <FieldViewer
-            key={index}
-            field={itemDef}
-            value={it}
-            aspectLabel={aspectLabel}
-            refs={refs}
-            entryLocale={entryLocale}
-          />
-        ))}
-      </div>
-    );
-  }
-  return (
-    <ValueBox>
-      <ul className="list-disc space-y-1 pl-5">
-        {items.map((it, index) => (
-          <li key={index}>
-            {field.inlineRefs && typeof it === 'string' ? (
-              <Markdown refs={refs} locale={entryLocale}>
-                {it}
-              </Markdown>
-            ) : (
-              scalarText(it) || '—'
-            )}
-          </li>
-        ))}
-      </ul>
-    </ValueBox>
-  );
 }
 
 function MultiSelectEditor({
@@ -1668,29 +1444,6 @@ function BlockControl({
   );
 }
 
-function AssetFigure({
-  asset,
-  aspectLabel,
-}: {
-  asset: CmsAssetExpanded;
-  aspectLabel: string;
-}) {
-  return (
-    <figure className="border-[1px] border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-card rounded-sm">
-      <div className="relative aspect-[16/9] w-full overflow-hidden">
-        <img
-          src={asset.publicUrl}
-          alt={asset.altText ?? ''}
-          className="size-full object-cover"
-        />
-        <span className="absolute right-2 bottom-2 text-[13px] font-medium text-ink-label bg-paper/85 px-1.5 py-0.5 dark:bg-card/85">
-          {aspectLabel}
-        </span>
-      </div>
-    </figure>
-  );
-}
-
 function AssetDropZone({
   asset,
   invalid,
@@ -1819,40 +1572,6 @@ function AssetDropZone({
       />
     </>
   );
-}
-
-function asString(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
-
-function formatDateValue(value: unknown, withTime: boolean): string {
-  const raw = asString(value);
-  if (!raw) return '';
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return raw;
-  return withTime
-    ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-    : d.toLocaleDateString(undefined, { dateStyle: 'medium' });
-}
-
-function scalarText(value: unknown): string {
-  if (value == null) return '';
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number') return String(value);
-  if (typeof value === 'boolean') return value ? 'true' : 'false';
-  return JSON.stringify(value);
-}
-
-function asAsset(value: unknown): CmsAssetExpanded | null {
-  if (!value || typeof value !== 'object') return null;
-  return readAssetField({ v: value }, 'v');
-}
-
-export function isEmpty(value: unknown): boolean {
-  if (value == null) return true;
-  if (typeof value === 'string') return value.length === 0;
-  if (Array.isArray(value)) return value.length === 0;
-  return false;
 }
 
 function tomorrowLocal(): string {

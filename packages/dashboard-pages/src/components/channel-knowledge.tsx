@@ -16,6 +16,7 @@ import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { FormError, toFormError, type FormErrorDetail } from './form-error';
 import { dialogFooterClass } from '../lib/dialog-style';
+import { HIDDEN_SPACE_SLUGS } from '../lib/kb-spaces';
 
 export interface ChannelSources {
   channelId: string;
@@ -41,7 +42,6 @@ const BINDABLE_DOMAINS = ['commerce', 'bookings'] as const;
 type BindableDomain = (typeof BINDABLE_DOMAINS)[number];
 type PinnedConnections = Record<BindableDomain, string>;
 
-const HIDDEN_SPACE_SLUGS = new Set(['agent-runtime', 'kb-curation-inbox']);
 
 export type ChannelDialogTab = 'channel' | 'knowledge';
 

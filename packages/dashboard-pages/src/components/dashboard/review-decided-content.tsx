@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Input, PageSpinner } from '@getmunin/ui';
 import { contactLabel } from './inbox-helpers';
 import { Markdown } from './queue-panes/shared';
-import { FieldViewer, isEmpty } from './queue-panes/cms';
+import { FieldViewer, isEmpty } from './cms-field-viewers';
 import { socialMediaKind } from './queue-panes/social-actions';
 import { humanizeFieldName } from './queue-panes/types';
 import type {

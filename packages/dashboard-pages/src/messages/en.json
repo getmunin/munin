@@ -2071,7 +2071,23 @@
       },
       "inJourney": "In a journey",
       "selectNone": "Nothing to show yet.",
-      "allConversations": "All conversations ({count})"
+      "allConversations": "All conversations ({count})",
+      "records": {
+        "loading": "Orders and bookings",
+        "failed": "Couldn’t load orders and bookings.",
+        "groupFailed": "Couldn’t reach {name}.",
+        "noEmail": "This contact has no email address to look up.",
+        "orders": {
+          "title": "Orders",
+          "empty": "No orders.",
+          "items": "{count, plural, one {# item} other {# items}}"
+        },
+        "bookings": {
+          "title": "Bookings",
+          "empty": "No bookings.",
+          "party": "{count, plural, one {# guest} other {# guests}}"
+        }
+      }
     },
     "endUsers": {
       "eyebrow": "Access · End-users",

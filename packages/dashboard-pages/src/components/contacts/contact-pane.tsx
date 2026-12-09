@@ -27,6 +27,8 @@ import { ReachPill, WaitingPill } from './contact-status';
 import { useSince } from './use-since';
 import { ContactTimeline, TimelineFilter } from './contact-timeline';
 import { useContactTimeline } from './use-contact-timeline';
+import { useContactRecords } from './use-contact-records';
+import { ContactRecords } from './contact-records';
 import type { ContactProfileDto } from './types';
 
 const LIST = 'divide-y divide-rule-soft dark:divide-rule-on-dark';
@@ -189,6 +191,7 @@ export function ContactPane({
   const [paneRef, wide] = useWidthAtLeast<HTMLElement>(TWO_COLUMN_MIN_WIDTH);
   const [actorFilter, setActorFilter] = useState<TimelineActor | null>(null);
   const timeline = useContactTimeline(contactId, actorFilter, refreshKey);
+  const records = useContactRecords(contactId, refreshKey);
   const entries = useMemo(() => collapseOutreachIntoConversations(timeline.items), [timeline.items]);
   useDocumentTitleDetail(profile ? (profile.contact.name ?? profile.contact.email) : null);
 
@@ -625,6 +628,8 @@ export function ContactPane({
           {!linked ? (
             <p className="text-[14.5px] text-ink-mute dark:text-foreground/60">{t('affiliation.unlinked')}</p>
           ) : null}
+
+          <ContactRecords state={records} />
 
           <Group id="contact-about" title={t('about.title')}>
             <dl>

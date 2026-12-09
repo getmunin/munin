@@ -497,6 +497,43 @@ interface DirectoryPage {
     });
   });
 
+  describe('records', () => {
+    it('reports no connection per domain without calling any vendor, and 404s an unknown contact', async () => {
+      const res = await get(`/v1/crm/contacts/${ids['kari']}/records`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ orders: { state: 'none' }, bookings: { state: 'none' } });
+      const missing = await get('/v1/crm/contacts/cct_missing/records');
+      expect(missing.status).toBe(404);
+      expect(((await missing.json()) as { code: string }).code).toBe('crm_contact_not_found');
+    });
+
+    it('keeps a connection whose stored secret cannot be read to its own group instead of failing the request', async () => {
+      await db.insert(schema.connectorConnections).values({
+        id: 'cco_records_broken',
+        orgId,
+        vendor: 'shopify',
+        domain: 'commerce',
+        name: 'Acme shop',
+        config: { shopDomain: 'acme-shop.invalid', apiVersion: '2025-01', encryptedAccessToken: 'x' },
+        active: true,
+        credentialState: 'active',
+      });
+      try {
+        const res = await get(`/v1/crm/contacts/${ids['kari']}/records`);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({
+          orders: {
+            state: 'ready',
+            groups: [{ connection: { id: 'cco_records_broken', name: 'Acme shop', vendor: 'shopify' }, state: 'error' }],
+          },
+          bookings: { state: 'none' },
+        });
+      } finally {
+        await db.delete(schema.connectorConnections).where(eq(schema.connectorConnections.id, 'cco_records_broken'));
+      }
+    });
+  });
+
   describe('conversations', () => {
     async function post(path: string, body: unknown): Promise<Response> {
       return fetch(`${baseUrl}${path}`, {

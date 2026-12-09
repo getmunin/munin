@@ -123,3 +123,45 @@ export interface ContactProfileDto {
     lastMessageAt: string | null;
   };
 }
+
+export interface RecordConnection {
+  id: string;
+  name: string;
+  vendor: string;
+}
+
+export type RecordGroup<T> =
+  | { connection: RecordConnection; state: 'ok'; items: T[] }
+  | { connection: RecordConnection; state: 'error' };
+
+export type DomainRecords<T> =
+  | { state: 'none' }
+  | { state: 'no_email' }
+  | { state: 'ready'; groups: RecordGroup<T>[] };
+
+export interface ContactOrder {
+  orderRef: string;
+  orderNumber: string;
+  status: string;
+  financialStatus: string | null;
+  fulfillmentStatus: string | null;
+  currency: string;
+  total: string;
+  itemCount: number;
+  createdAt: string;
+}
+
+export interface ContactBooking {
+  bookingRef: string;
+  confirmationCode: string | null;
+  status: string;
+  venue: string | null;
+  startsAt: string;
+  durationMinutes: number | null;
+  partySize: number;
+}
+
+export interface ContactRecordsDto {
+  orders: DomainRecords<ContactOrder>;
+  bookings: DomainRecords<ContactBooking>;
+}

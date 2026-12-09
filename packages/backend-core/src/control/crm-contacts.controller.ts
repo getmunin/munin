@@ -30,6 +30,10 @@ import {
   type ContactProfileDto,
 } from '../modules/crm/contact-profile.service.ts';
 import {
+  ContactRecordsService,
+  type ContactRecordsDto,
+} from '../modules/crm/contact-records.service.ts';
+import {
   ContactTimelineService,
   TIMELINE_ACTORS,
   type ContactTimelinePage,
@@ -74,6 +78,7 @@ export class CrmContactsController {
     private readonly profiles: ContactProfileService,
     private readonly timelines: ContactTimelineService,
     private readonly crm: CrmService,
+    private readonly records: ContactRecordsService,
   ) {}
 
   @Get()
@@ -108,6 +113,11 @@ export class CrmContactsController {
     const parsed = TimelineQuery.safeParse(query);
     if (!parsed.success) throw invalidQuery(parsed.error);
     return translate(() => this.timelines.getContactTimeline({ contactId: id, ...parsed.data }));
+  }
+
+  @Get(':id/records')
+  async contactRecords(@Param('id') id: string): Promise<ContactRecordsDto> {
+    return translate(() => this.records.getContactRecords(id));
   }
 }
 

@@ -8130,6 +8130,37 @@
         ]
       }
     },
+    "/v1/crm/contacts/{id}/records": {
+      "get": {
+        "operationId": "CrmContactsController_contactRecords",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/outreach/unsubscribe": {
       "get": {
         "operationId": "OutreachUnsubscribeController_page",
@@ -10958,6 +10989,30 @@
         "security": []
       }
     },
+    "/v1/commerce/shopify/webhooks/{connectionId}": {
+      "post": {
+        "operationId": "ShopifyWebhookController_receive",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ShopifyWebhook"
+        ],
+        "security": []
+      }
+    },
     "/v1/slack/oauth/start": {
       "get": {
         "operationId": "SlackOAuthController_start",
@@ -11288,30 +11343,6 @@
             "session": []
           }
         ]
-      }
-    },
-    "/v1/commerce/shopify/webhooks/{connectionId}": {
-      "post": {
-        "operationId": "ShopifyWebhookController_receive",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ShopifyWebhook"
-        ],
-        "security": []
       }
     },
     "/v1/feedback": {

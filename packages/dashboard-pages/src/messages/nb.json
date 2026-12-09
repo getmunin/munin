@@ -2071,7 +2071,23 @@
       },
       "inJourney": "I kundereise",
       "selectNone": "Ingenting å vise ennå.",
-      "allConversations": "Alle samtaler ({count})"
+      "allConversations": "Alle samtaler ({count})",
+      "records": {
+        "loading": "Ordre og bookinger",
+        "failed": "Kunne ikke hente ordre og bookinger.",
+        "groupFailed": "Kunne ikke hente fra {name}.",
+        "noEmail": "Kontakten har ingen e-postadresse å slå opp med.",
+        "orders": {
+          "title": "Ordre",
+          "empty": "Ingen ordre.",
+          "items": "{count, plural, one {# vare} other {# varer}}"
+        },
+        "bookings": {
+          "title": "Bookinger",
+          "empty": "Ingen bookinger.",
+          "party": "{count, plural, one {# person} other {# personer}}"
+        }
+      }
     },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",

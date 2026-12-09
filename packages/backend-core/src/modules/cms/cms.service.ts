@@ -294,6 +294,38 @@ export interface AssetDto {
   createdAt: string;
 }
 
+export const ASSET_KINDS = ['image', 'video', 'audio', 'document'] as const;
+export type AssetKind = (typeof ASSET_KINDS)[number];
+
+export interface AssetDirectoryRow {
+  id: string;
+  name: string;
+  mime: string;
+  kind: AssetKind;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  altText: string | null;
+  publicUrl: string;
+  thumbnailUrl: string | null;
+  usageCount: number;
+  createdAt: string;
+}
+
+export interface AssetUsageEntry {
+  entryId: string;
+  title: string;
+  collectionName: string;
+  locale: string;
+  status: EntryStatus;
+  fieldName: string;
+}
+
+export interface AssetDetailDto extends AssetDirectoryRow {
+  variants: { width: number; height: number; publicUrl: string; sizeBytes: number }[];
+  usedIn: AssetUsageEntry[];
+}
+
 export interface AssetUploadHandle extends AssetDto {
   uploadUrl: string;
   uploadMethod: 'PUT' | 'POST';
@@ -1869,6 +1901,90 @@ export class CmsService {
     return rows.map(toAssetDto);
   }
 
+  async listAssetsPage(input: {
+    kind?: AssetKind;
+    contains?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<AssetDirectoryRow>> {
+    const ctx = getCurrentContext();
+    const limit = clampLimit(input.limit, 60, 200);
+    const filters: SQL[] = [eq(schema.cmsAssets.uploaded, true)];
+    if (input.kind) filters.push(assetKindFilter(input.kind));
+    const pattern = input.contains ? likePattern(input.contains) : null;
+    if (pattern) {
+      filters.push(or(ilike(schema.cmsAssets.name, pattern), ilike(schema.cmsAssets.altText, pattern))!);
+    }
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new CmsInvalidError('cursor is not valid', { code: 'cms_invalid_cursor' });
+      filters.push(keysetBefore(schema.cmsAssets.createdAt, schema.cmsAssets.id, cursor));
+    }
+    const usage = ctx.db
+      .select({
+        assetId: schema.cmsAssetReferences.assetId,
+        count: sql<number>`count(distinct ${schema.cmsAssetReferences.fromEntryId})::int`.as('count'),
+      })
+      .from(schema.cmsAssetReferences)
+      .groupBy(schema.cmsAssetReferences.assetId)
+      .as('usage');
+    const rows = await ctx.db
+      .select({ asset: schema.cmsAssets, usageCount: usage.count })
+      .from(schema.cmsAssets)
+      .leftJoin(usage, eq(usage.assetId, schema.cmsAssets.id))
+      .where(and(...filters))
+      .orderBy(...keysetOrder(schema.cmsAssets.createdAt, schema.cmsAssets.id))
+      .limit(limit + 1);
+    const page = toKeysetPage(rows, limit, (r) => ({ at: r.asset.createdAt, id: r.asset.id }));
+    return {
+      nextCursor: page.nextCursor,
+      items: page.items.map((r) => toAssetDirectoryRow(r.asset, r.usageCount ?? 0)),
+    };
+  }
+
+  async getAssetDetail(id: string): Promise<AssetDetailDto> {
+    const ctx = getCurrentContext();
+    const [asset] = await ctx.db
+      .select()
+      .from(schema.cmsAssets)
+      .where(and(eq(schema.cmsAssets.id, id), eq(schema.cmsAssets.uploaded, true)))
+      .limit(1);
+    if (!asset) throw new NotFoundException(`cms_not_found: asset ${id}`);
+    const refs = await ctx.db
+      .selectDistinct({
+        entryId: schema.cmsAssetReferences.fromEntryId,
+        fieldName: schema.cmsAssetReferences.fieldName,
+      })
+      .from(schema.cmsAssetReferences)
+      .where(eq(schema.cmsAssetReferences.assetId, id));
+    const entryIds = [...new Set(refs.map((r) => r.entryId))];
+    const entries = await this.findDirectoryEntries({ ids: entryIds, limit: entryIds.length || 1 });
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    const usedIn = refs
+      .flatMap((ref) => {
+        const entry = byId.get(ref.entryId);
+        if (!entry) return [];
+        return [
+          {
+            entryId: entry.id,
+            title: entry.title,
+            collectionName: entry.collectionName,
+            locale: entry.locale,
+            status: entry.status,
+            fieldName: ref.fieldName,
+          },
+        ];
+      })
+      .sort((a, b) => a.title.localeCompare(b.title) || a.fieldName.localeCompare(b.fieldName));
+    return {
+      ...toAssetDirectoryRow(asset, entryIds.filter((eid) => byId.has(eid)).length),
+      variants: [...asset.variants]
+        .sort((a, b) => a.width - b.width)
+        .map((v) => ({ width: v.width, height: v.height, publicUrl: v.publicUrl, sizeBytes: v.sizeBytes })),
+      usedIn,
+    };
+  }
+
   async requestAssetUpload(input: {
     name: string;
     mime: string;
@@ -3173,6 +3289,49 @@ function toVersionSummaryDto(
     data: summary.data,
     fieldSummary: summary.fieldSummary,
     truncated: summary.truncated,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function assetKindOf(mime: string): AssetKind {
+  const top = mime.toLowerCase().split('/')[0];
+  if (top === 'image' || top === 'video' || top === 'audio') return top;
+  return 'document';
+}
+
+export function pickAssetThumbnail(
+  mime: string,
+  publicUrl: string,
+  variants: readonly { width: number; publicUrl: string }[],
+): string | null {
+  if (assetKindOf(mime) !== 'image') return null;
+  const sorted = [...variants].sort((a, b) => a.width - b.width);
+  return (sorted.find((v) => v.width >= 320) ?? sorted[sorted.length - 1])?.publicUrl ?? publicUrl;
+}
+
+function assetKindFilter(kind: AssetKind): SQL {
+  if (kind === 'document') {
+    return sql`split_part(lower(${schema.cmsAssets.mime}), '/', 1) not in ('image', 'video', 'audio')`;
+  }
+  return ilike(schema.cmsAssets.mime, `${kind}/%`);
+}
+
+function toAssetDirectoryRow(
+  row: typeof schema.cmsAssets.$inferSelect,
+  usageCount: number,
+): AssetDirectoryRow {
+  return {
+    id: row.id,
+    name: row.name,
+    mime: row.mime,
+    kind: assetKindOf(row.mime),
+    sizeBytes: row.sizeBytes,
+    width: row.width,
+    height: row.height,
+    altText: row.altText,
+    publicUrl: row.publicUrl,
+    thumbnailUrl: pickAssetThumbnail(row.mime, row.publicUrl, row.variants),
+    usageCount,
     createdAt: row.createdAt.toISOString(),
   };
 }

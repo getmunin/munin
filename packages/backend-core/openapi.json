@@ -1359,6 +1359,59 @@
         ]
       }
     },
+    "/v1/cms/assets": {
+      "get": {
+        "operationId": "CmsContentController_assets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CmsContent"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/cms/assets/{id}": {
+      "get": {
+        "operationId": "CmsContentController_asset",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CmsContent"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/cms/drafts/{id}": {
       "get": {
         "operationId": "CmsDraftsController_get",

@@ -1814,6 +1814,38 @@
           "removed": "tømt",
           "changed": "endret"
         }
+      },
+      "media": {
+        "searchPlaceholder": "Søk i filer",
+        "searchLabel": "Søk i mediebiblioteket",
+        "kindLabel": "Filtype",
+        "allKinds": "Alle filtyper",
+        "kind": {
+          "image": "Bilde",
+          "video": "Video",
+          "audio": "Lyd",
+          "document": "Dokument"
+        },
+        "count": "{count, plural, one {# fil} other {# filer}}",
+        "countShown": "{count} filer vises",
+        "usedCount": "{count, plural, one {Brukt én gang} other {Brukt # ganger}}",
+        "unused": "Ikke i bruk",
+        "emptyTitle": "Ingen filer ennå",
+        "emptyBody": "Bilder og dokumenter agentene laster opp til CMS-et vises her.",
+        "emptyFilteredTitle": "Ingen filer av denne typen",
+        "emptyFilteredBody": "Velg en annen filtype for å se flere.",
+        "gone": "Denne filen finnes ikke lenger. Den kan ha blitt slettet.",
+        "loadFailed": "Kunne ikke laste filen",
+        "uploaded": "lastet opp {when}",
+        "openFile": "Åpne fil",
+        "noPreview": "Denne filen kan ikke forhåndsvises her.",
+        "altText": "Alt-tekst",
+        "altMissing": "Mangler. Skjermlesere har ingenting å lese opp for dette bildet.",
+        "altNotNeeded": "Brukes ikke for denne filtypen.",
+        "fileType": "Filtype",
+        "variants": "Størrelser",
+        "usedInTitle": "Brukt i",
+        "usedInNone": "Ingen CMS-oppføringer bruker denne filen."
       }
     },
     "endUsers": {

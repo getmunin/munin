@@ -6,6 +6,7 @@ import { useOrgHref, usePathname, useRouter } from '../i18n-navigation';
 import { ConsolePillTabs } from '../components/console-split';
 import { CmsView } from '../components/content/cms-view';
 import { KbView } from '../components/content/kb-view';
+import { MediaView } from '../components/content/media-view';
 import {
   CONTENT_BASE,
   contentPath,
@@ -66,11 +67,12 @@ export function ContentPage({ selectedId = null }: { selectedId?: string | null 
       tabs={[
         { value: 'kb', label: t('views.kb') },
         { value: 'cms', label: t('views.cms') },
+        { value: 'media', label: t('views.media') },
       ]}
     />
   );
 
-  const View = route.view === 'cms' ? CmsView : KbView;
+  const View = route.view === 'cms' ? CmsView : route.view === 'media' ? MediaView : KbView;
   return (
     <View
       key={route.view}

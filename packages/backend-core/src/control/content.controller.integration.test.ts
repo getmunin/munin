@@ -212,6 +212,57 @@ interface DocRow {
       .returning();
     ids['second'] = second!.id;
 
+    const assetBase = { orgId, storageProvider: 'local', ...actor };
+    const [photo] = await db
+      .insert(schema.cmsAssets)
+      .values({
+        ...assetBase,
+        name: 'kitchen.jpg',
+        mime: 'image/jpeg',
+        sizeBytes: 240_000,
+        width: 1600,
+        height: 900,
+        altText: 'An open kitchen',
+        storageKey: `${label}/kitchen.jpg`,
+        publicUrl: 'https://cdn.example.com/kitchen.jpg',
+        variants: [
+          { width: 1280, height: 720, format: 'webp', storageKey: `${label}/k-1280.webp`, publicUrl: 'https://cdn.example.com/k-1280.webp', sizeBytes: 90_000 },
+          { width: 320, height: 180, format: 'webp', storageKey: `${label}/k-320.webp`, publicUrl: 'https://cdn.example.com/k-320.webp', sizeBytes: 12_000 },
+        ],
+        uploaded: true,
+      })
+      .returning();
+    const [manual] = await db
+      .insert(schema.cmsAssets)
+      .values({
+        ...assetBase,
+        name: 'manual.pdf',
+        mime: 'application/pdf',
+        sizeBytes: 50_000,
+        storageKey: `${label}/manual.pdf`,
+        publicUrl: 'https://cdn.example.com/manual.pdf',
+        uploaded: true,
+      })
+      .returning();
+    const [pendingAsset] = await db
+      .insert(schema.cmsAssets)
+      .values({
+        ...assetBase,
+        name: 'half-uploaded.png',
+        mime: 'image/png',
+        storageKey: `${label}/half.png`,
+        publicUrl: 'https://cdn.example.com/half.png',
+      })
+      .returning();
+    ids['photo'] = photo!.id;
+    ids['manual'] = manual!.id;
+    ids['pendingAsset'] = pendingAsset!.id;
+    await db.insert(schema.cmsAssetReferences).values([
+      { orgId, fromEntryId: ids['hello'], assetId: photo!.id, fieldName: 'cover', kind: 'asset' },
+      { orgId, fromEntryId: ids['hello'], assetId: photo!.id, fieldName: 'gallery', kind: 'asset' },
+      { orgId, fromEntryId: ids['second'], assetId: photo!.id, fieldName: 'cover', kind: 'asset' },
+    ]);
+
     await db.insert(schema.kbDocumentVersions).values([
       {
         orgId,
@@ -499,6 +550,58 @@ interface DocRow {
       expect(((await missing.json()) as { code?: string }).code).toBe('cms_not_found');
     });
 
+    it('lists uploaded assets with kind, thumbnail and how many entries use them', async () => {
+      const page = await getJson<{
+        items: { id: string; kind: string; thumbnailUrl: string | null; usageCount: number }[];
+        nextCursor: string | null;
+      }>('/v1/cms/assets');
+      const byId = new Map(page.items.map((a) => [a.id, a]));
+      expect(byId.has(ids['pendingAsset']!)).toBe(false);
+      expect(byId.get(ids['photo']!)).toMatchObject({
+        kind: 'image',
+        thumbnailUrl: 'https://cdn.example.com/k-320.webp',
+        usageCount: 2,
+      });
+      expect(byId.get(ids['manual']!)).toMatchObject({ kind: 'document', thumbnailUrl: null, usageCount: 0 });
+
+      const docs = await getJson<{ items: { id: string }[] }>('/v1/cms/assets?kind=document');
+      expect(docs.items.map((a) => a.id)).toEqual([ids['manual']]);
+      const named = await getJson<{ items: { id: string }[] }>('/v1/cms/assets?q=open%20kit');
+      expect(named.items.map((a) => a.id)).toEqual([ids['photo']]);
+
+      const first = await getJson<{ items: { id: string }[]; nextCursor: string | null }>(
+        '/v1/cms/assets?limit=1',
+      );
+      expect(first.items).toHaveLength(1);
+      const rest = await getJson<{ items: { id: string }[]; nextCursor: string | null }>(
+        `/v1/cms/assets?limit=1&cursor=${first.nextCursor}`,
+      );
+      expect(rest.items[0]!.id).not.toBe(first.items[0]!.id);
+      expect(rest.nextCursor).toBeNull();
+
+      const bad = await get('/v1/cms/assets?kind=spreadsheet');
+      expect(bad.status).toBe(400);
+    });
+
+    it('shows where an asset is used, with entry title, collection and locale', async () => {
+      const detail = await getJson<{
+        variants: { width: number }[];
+        usedIn: { entryId: string; title: string; collectionName: string; locale: string; fieldName: string }[];
+      }>(`/v1/cms/assets/${ids['photo']}`);
+      expect(detail.variants.map((v) => v.width)).toEqual([320, 1280]);
+      expect(detail.usedIn.map((u) => [u.title, u.fieldName, u.locale, u.collectionName])).toEqual([
+        ['Andre artikkel', 'cover', 'nb', 'Articles'],
+        ['Hei verden', 'cover', 'nb', 'Articles'],
+        ['Hei verden', 'gallery', 'nb', 'Articles'],
+      ]);
+
+      for (const missing of [ids['pendingAsset'], 'cma_missing']) {
+        const res = await get(`/v1/cms/assets/${missing}`);
+        expect(res.status).toBe(404);
+        expect(((await res.json()) as { code?: string }).code).toBe('cms_not_found');
+      }
+    });
+
     it('answers a missing entry with a coded 404', async () => {
       const res = await get('/v1/cms/entries/cme_missing');
       expect(res.status).toBe(404);
@@ -511,6 +614,8 @@ interface DocRow {
         '/v1/cms/entries',
         '/v1/cms/entries/search?q=velkom',
         '/v1/cms/collections',
+        '/v1/cms/assets',
+        '/v1/cms/assets/cma_missing',
       ]) {
         const res = await fetch(`${baseUrl}${path}`);
         expect(res.status).toBe(401);

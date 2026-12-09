@@ -15,12 +15,15 @@ import { AdmitAdminKeyScope, ControlPlaneGuard } from '../common/auth/control-pl
 import { TenancyInterceptor } from '../common/tenancy/tenancy.interceptor.ts';
 import { AuditInterceptor } from '../common/audit/audit.interceptor.ts';
 import type { KeysetPage } from '../common/keyset-cursor.ts';
-import { CONTAINS_QUERY_MAX } from '../common/contains-search.ts';
+import { CONTAINS_QUERY_MAX, CONTAINS_QUERY_MIN } from '../common/contains-search.ts';
 import { CmsSearchService, type EntrySearchRow } from '../modules/cms/cms.search.ts';
 import {
+  ASSET_KINDS,
   CmsInvalidError,
   CmsService,
   ENTRY_STATUSES,
+  type AssetDetailDto,
+  type AssetDirectoryRow,
   type CmsDirectoryOverview,
   type CmsEntryDetailDto,
   type CmsEntryDirectoryRow,
@@ -41,6 +44,13 @@ const EntrySearchQuery = z.object({
   collectionId: z.string().min(1).max(128).optional(),
   status: z.enum(ENTRY_STATUSES).optional(),
   locale: z.string().min(1).max(35).optional(),
+});
+
+const AssetListQuery = z.object({
+  kind: z.enum(ASSET_KINDS).optional(),
+  q: z.string().max(CONTAINS_QUERY_MAX).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 
 function invalidQuery(error: z.ZodError): BadRequestException {
@@ -96,6 +106,25 @@ export class CmsContentController {
     @Param('version', ParseIntPipe) version: number,
   ): Promise<VersionDto> {
     return translate(() => this.cms.getVersion(id, version));
+  }
+
+  @Get('assets')
+  async assets(@Query() query: Record<string, unknown>): Promise<KeysetPage<AssetDirectoryRow>> {
+    const parsed = AssetListQuery.safeParse(query);
+    if (!parsed.success) throw invalidQuery(parsed.error);
+    const { q, ...rest } = parsed.data;
+    const contains = q?.trim();
+    return translate(() =>
+      this.cms.listAssetsPage({
+        ...rest,
+        contains: contains && contains.length >= CONTAINS_QUERY_MIN ? contains : undefined,
+      }),
+    );
+  }
+
+  @Get('assets/:id')
+  async asset(@Param('id') id: string): Promise<AssetDetailDto> {
+    return translate(() => this.cms.getAssetDetail(id));
   }
 }
 

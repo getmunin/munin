@@ -1814,6 +1814,38 @@
           "removed": "cleared",
           "changed": "changed"
         }
+      },
+      "media": {
+        "searchPlaceholder": "Search files",
+        "searchLabel": "Search the media library",
+        "kindLabel": "File type",
+        "allKinds": "All file types",
+        "kind": {
+          "image": "Image",
+          "video": "Video",
+          "audio": "Audio",
+          "document": "Document"
+        },
+        "count": "{count, plural, one {# file} other {# files}}",
+        "countShown": "{count} files shown",
+        "usedCount": "{count, plural, one {Used once} other {Used # times}}",
+        "unused": "Not in use",
+        "emptyTitle": "No files yet",
+        "emptyBody": "Images and documents the agents upload to the CMS show up here.",
+        "emptyFilteredTitle": "No files of this type",
+        "emptyFilteredBody": "Pick another file type to see more.",
+        "gone": "This file no longer exists. It may have been deleted.",
+        "loadFailed": "Couldn’t load this file",
+        "uploaded": "uploaded {when}",
+        "openFile": "Open file",
+        "noPreview": "This file can’t be previewed here.",
+        "altText": "Alt text",
+        "altMissing": "Missing. Screen readers have nothing to read for this image.",
+        "altNotNeeded": "Not used for this file type.",
+        "fileType": "File type",
+        "variants": "Sizes",
+        "usedInTitle": "Used in",
+        "usedInNone": "No CMS entries use this file."
       }
     },
     "endUsers": {

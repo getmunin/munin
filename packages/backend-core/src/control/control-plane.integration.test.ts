@@ -2131,6 +2131,7 @@ interface OrgFixture {
       '/v1/kb/documents',
       '/v1/cms/collections',
       '/v1/cms/entries',
+      '/v1/cms/assets',
       '/v1/crm/merge-proposals',
       '/v1/outreach/proposals',
       '/v1/curator/jobs',

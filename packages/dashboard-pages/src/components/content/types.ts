@@ -1,3 +1,4 @@
+import type { AssetKind } from '../../lib/asset-kind';
 import type { CmsFieldDef, CmsRefExpanded } from '../dashboard/queue-panes/types';
 
 
@@ -118,4 +119,33 @@ export interface CmsEntryDetail {
   createdAt: string;
   updatedAt: string;
   translations: CmsEntryTranslation[];
+}
+
+export interface AssetRow {
+  id: string;
+  name: string;
+  mime: string;
+  kind: AssetKind;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  altText: string | null;
+  publicUrl: string;
+  thumbnailUrl: string | null;
+  usageCount: number;
+  createdAt: string;
+}
+
+export interface AssetUsage {
+  entryId: string;
+  title: string;
+  collectionName: string;
+  locale: string;
+  status: CmsStatus;
+  fieldName: string;
+}
+
+export interface AssetDetail extends AssetRow {
+  variants: { width: number; height: number; publicUrl: string; sizeBytes: number }[];
+  usedIn: AssetUsage[];
 }

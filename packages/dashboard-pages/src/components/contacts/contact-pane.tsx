@@ -39,6 +39,7 @@ const ITEM_LINK =
 const REACH_LINK =
   'rounded-sm underline decoration-rule-field decoration-1 underline-offset-[3px] transition-colors duration-fast hover:text-ink hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-foreground';
 const TWO_COLUMN_MIN_WIDTH = 960;
+const HEADER_PILL = 'px-2.5 py-[5px] text-sm';
 const FIGURE_COLUMNS: Record<number, string> = {
   1: 'grid-cols-1',
   2: 'grid-cols-2',
@@ -48,7 +49,7 @@ const FIGURE_COLUMNS: Record<number, string> = {
 
 function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h3 id={id} className="mb-3 text-[13px] font-medium text-ink-label">
+    <h3 id={id} className="mb-4 text-base font-semibold text-ink dark:text-foreground">
       {children}
     </h3>
   );
@@ -69,7 +70,7 @@ function Figure({
 }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <dt className="order-2 mt-0.5 text-[13px] text-ink-mute dark:text-foreground/60">
+      <dt className="order-2 mt-1 text-sm text-ink-mute dark:text-foreground/60">
         {href ? (
           <Link
             href={href}
@@ -82,10 +83,10 @@ function Figure({
           label
         )}
       </dt>
-      <dd className="order-1 text-[22px] font-semibold leading-tight tracking-title tabular-nums text-ink dark:text-foreground">
+      <dd className="order-1 text-[28px] font-semibold leading-none tracking-title tabular-nums text-ink dark:text-foreground">
         {value}
       </dd>
-      {note ? <dd className="order-3 text-[13px] text-ink-mute dark:text-foreground/60">{note}</dd> : null}
+      {note ? <dd className="order-3 text-sm text-ink-mute dark:text-foreground/60">{note}</dd> : null}
     </div>
   );
 }
@@ -103,10 +104,10 @@ function Group({
 }) {
   return (
     <section aria-labelledby={id} className="min-w-0">
-      <h3 id={id} className="mb-1 flex items-baseline gap-1.5 text-[13px] font-medium text-ink-label">
+      <h3 id={id} className="mb-1 flex items-baseline gap-2 text-base font-semibold text-ink dark:text-foreground">
         {title}
         {count !== undefined && count > 1 ? (
-          <span className="tabular-nums text-ink-mute dark:text-foreground/50">{count}</span>
+          <span className="text-sm font-normal tabular-nums text-ink-mute dark:text-foreground/50">{count}</span>
         ) : null}
       </h3>
       {children}
@@ -116,10 +117,10 @@ function Group({
 
 function Item({ title, meta, trailing }: { title: ReactNode; meta?: ReactNode; trailing?: ReactNode }) {
   return (
-    <li className="flex min-w-0 items-start justify-between gap-3 py-2.5">
+    <li className="flex min-w-0 items-start justify-between gap-3 py-3">
       <div className="min-w-0">
-        <div className="break-words text-[14.5px] font-medium text-ink dark:text-foreground">{title}</div>
-        {meta ? <div className="mt-0.5 text-[13px] text-ink-mute dark:text-foreground/60">{meta}</div> : null}
+        <div className="break-words text-base font-medium text-ink dark:text-foreground">{title}</div>
+        {meta ? <div className="mt-0.5 text-sm text-ink-mute dark:text-foreground/60">{meta}</div> : null}
       </div>
       {trailing ? <div className="shrink-0 pt-px">{trailing}</div> : null}
     </li>
@@ -128,9 +129,9 @@ function Item({ title, meta, trailing }: { title: ReactNode; meta?: ReactNode; t
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-3 border-b border-rule-soft py-2.5 last:border-b-0 dark:border-rule-on-dark">
-      <dt className="text-[13px] text-ink-mute dark:text-foreground/60">{label}</dt>
-      <dd className="min-w-0 break-words text-[14.5px] text-ink dark:text-foreground">{children}</dd>
+    <div className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-3 border-b border-rule-soft py-3 last:border-b-0 dark:border-rule-on-dark">
+      <dt className="text-sm text-ink-mute dark:text-foreground/60">{label}</dt>
+      <dd className="min-w-0 break-words text-base text-ink dark:text-foreground">{children}</dd>
     </div>
   );
 }
@@ -169,12 +170,12 @@ function NextMove({ move }: { move: NonNullable<ContactProfileDto['nextMove']> }
   return (
     <Link
       href={`/dashboard/conversations/${move.conversationId}`}
-      className="group mb-5 flex items-center gap-2.5 rounded-sm text-[14.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group mb-6 flex items-center gap-3 rounded-lg bg-paper-deep px-4 py-3.5 text-base transition-colors duration-fast hover:bg-ink/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-white/[0.05] dark:hover:bg-white/[0.08]"
     >
       <span
         aria-hidden
         className={cn(
-          'size-2 shrink-0 rounded-full',
+          'size-2.5 shrink-0 rounded-full',
           onTeam ? 'bg-ink dark:bg-foreground' : 'bg-ink-mute/45 dark:bg-foreground/45',
         )}
       />
@@ -335,16 +336,16 @@ export function ContactPane({
           <div className="flex min-w-0 items-center gap-4">
             <span
               aria-hidden
-              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-paper-deep text-[16px] font-medium text-ink dark:bg-white/[0.08] dark:text-foreground"
+              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-paper-deep text-lg font-medium text-ink dark:bg-white/[0.08] dark:text-foreground"
             >
               {initialsOf(displayName)}
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-[24px] font-semibold leading-[1.14] tracking-title text-ink md:text-[28px] dark:text-foreground">
+              <h2 className="truncate text-[28px] font-semibold leading-[1.1] tracking-display text-ink md:text-[32px] dark:text-foreground">
                 {displayName}
               </h2>
               {contact.title || company ? (
-                <p className="break-words text-[14.5px] text-ink md:truncate dark:text-foreground">
+                <p className="mt-1 break-words text-base text-ink md:truncate dark:text-foreground">
                   {contact.title}
                   {contact.title && company ? ' · ' : null}
                   {company ? (
@@ -360,7 +361,7 @@ export function ContactPane({
                 </p>
               ) : null}
               {reachEmail || phone ? (
-                <p className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-[14.5px] text-ink-mute dark:text-foreground/60">
+                <p className="mt-1 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-mute dark:text-foreground/60">
                   {reachEmail ? (
                     <a href={`mailto:${reachEmail}`} className={cn(REACH_LINK, 'min-w-0 break-all')}>
                       {reachEmail}
@@ -375,16 +376,16 @@ export function ContactPane({
               ) : null}
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <ReachPill reach={profile.reach} />
-            {profile.nextMove ? <WaitingPill waitingOn={profile.nextMove.waitingOn} /> : null}
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            <ReachPill reach={profile.reach} className={HEADER_PILL} />
+            {profile.nextMove ? <WaitingPill waitingOn={profile.nextMove.waitingOn} className={HEADER_PILL} /> : null}
             {isInJourney(journeys) ? (
-              <Pill tone="ink" marker="none">
+              <Pill tone="ink" marker="none" className={HEADER_PILL}>
                 {t('inJourney')}
               </Pill>
             ) : null}
             {contact.tags.map((tag) => (
-              <Pill key={tag} tone="draft" marker="none">
+              <Pill key={tag} tone="draft" marker="none" className={HEADER_PILL}>
                 {tag}
               </Pill>
             ))}
@@ -393,7 +394,7 @@ export function ContactPane({
         {header ? (
           <Link
             href={`/dashboard/conversations/${header.id}`}
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0 self-start')}
+            className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0 self-start')}
           >
             {header.kind === 'reply'
               ? t('replyToContact')
@@ -411,7 +412,7 @@ export function ContactPane({
               tone="info"
               eyebrow={t('notices.mergedTitle')}
               action={
-                <Link href={contactPath(profile.mergedInto.id)} className={cn(ITEM_LINK, 'text-[13px] font-medium')}>
+                <Link href={contactPath(profile.mergedInto.id)} className={cn(ITEM_LINK, 'text-sm font-medium')}>
                   {t('notices.openKept', { name: profile.mergedInto.name ?? t('unnamed') })}
                 </Link>
               }
@@ -427,7 +428,7 @@ export function ContactPane({
               action={
                 <Link
                   href={`/dashboard/review/${duplicate.proposalId}`}
-                  className={cn(ITEM_LINK, 'text-[13px] font-medium')}
+                  className={cn(ITEM_LINK, 'text-sm font-medium')}
                 >
                   {t('notices.reviewDuplicate')}
                 </Link>
@@ -444,8 +445,8 @@ export function ContactPane({
 
       <div
         className={cn(
-          'grid flex-1 gap-10 px-5 py-6 md:px-8',
-          wide ? 'grid-cols-[minmax(0,1fr)_340px] grid-rows-[auto_1fr]' : '',
+          'grid flex-1 gap-12 px-5 py-8 md:px-8',
+          wide ? 'grid-cols-[minmax(0,1fr)_360px] grid-rows-[auto_1fr]' : '',
         )}
       >
         <section
@@ -472,25 +473,25 @@ export function ContactPane({
               ))}
             </dl>
           ) : (
-            <p className="text-[14.5px] text-ink-mute dark:text-foreground/60">{t('insight.quiet')}</p>
+            <p className="text-base text-ink-mute dark:text-foreground/60">{t('insight.quiet')}</p>
           )}
           {recency.length > 0 ? (
-            <p className="mt-4 text-[13px] text-ink-mute dark:text-foreground/60">{recency.join(' · ')}</p>
+            <p className="mt-5 text-sm text-ink-mute dark:text-foreground/60">{recency.join(' · ')}</p>
           ) : null}
           {contact.aiSummary || contact.aiNextAction ? (
             <div className="mt-5 space-y-3 rounded-xl bg-paper-deep px-5 py-4 dark:bg-white/[0.04]">
               {contact.aiSummary ? (
                 <div>
-                  <p className="text-[13px] font-medium text-ink-label">{t('insight.summary')}</p>
-                  <p className="mt-1 whitespace-pre-line text-[14.5px] leading-relaxed text-ink dark:text-foreground">
+                  <p className="text-sm font-semibold text-ink dark:text-foreground">{t('insight.summary')}</p>
+                  <p className="mt-1 whitespace-pre-line text-base leading-relaxed text-ink dark:text-foreground">
                     {contact.aiSummary}
                   </p>
                 </div>
               ) : null}
               {contact.aiNextAction ? (
                 <div>
-                  <p className="text-[13px] font-medium text-ink-label">{t('insight.nextAction')}</p>
-                  <p className="mt-1 text-[14.5px] leading-relaxed text-ink dark:text-foreground">
+                  <p className="text-sm font-semibold text-ink dark:text-foreground">{t('insight.nextAction')}</p>
+                  <p className="mt-1 text-base leading-relaxed text-ink dark:text-foreground">
                     {contact.aiNextAction}
                   </p>
                 </div>
@@ -506,8 +507,8 @@ export function ContactPane({
             wide ? 'col-start-1 row-start-2' : 'order-last border-t border-rule-soft pt-8 dark:border-rule-on-dark',
           )}
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h3 id="contact-timeline" className="text-[13px] font-medium text-ink-label">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h3 id="contact-timeline" className="text-base font-semibold text-ink dark:text-foreground">
               {tTimeline('title')}
             </h3>
             <TimelineFilter value={actorFilter} onChange={setActorFilter} />
@@ -526,7 +527,7 @@ export function ContactPane({
             />
           ) : timeline.error ? (
             <div role="alert" className="flex flex-wrap items-center gap-3">
-              <p className="text-[14.5px] text-ink-mute dark:text-foreground/60">{tTimeline('failed')}</p>
+              <p className="text-base text-ink-mute dark:text-foreground/60">{tTimeline('failed')}</p>
               <Button variant="outline" size="sm" onClick={timeline.retry}>
                 {tCommon('retry')}
               </Button>
@@ -538,7 +539,7 @@ export function ContactPane({
 
         <aside
           className={cn(
-            'grid min-w-0 content-start gap-8 border-rule-soft dark:border-rule-on-dark',
+            'grid min-w-0 content-start gap-10 border-rule-soft dark:border-rule-on-dark',
             wide ? 'col-start-2 row-span-2 row-start-1 border-l pl-8' : 'border-t pt-8',
           )}
         >
@@ -563,7 +564,7 @@ export function ContactPane({
               </ul>
               {colleagues.length > 0 ? (
                 <div className="mt-3">
-                  <p className="mb-1.5 text-[13px] text-ink-mute dark:text-foreground/60">
+                  <p className="mb-2 text-sm text-ink-mute dark:text-foreground/60">
                     {t('affiliation.colleagues', { count: colleagues.length })}
                   </p>
                   <ul className="space-y-1.5">
@@ -577,7 +578,7 @@ export function ContactPane({
                           >
                             {initialsOf(colleagueName)}
                           </span>
-                          <span className="min-w-0 truncate text-[14.5px] text-ink dark:text-foreground">
+                          <span className="min-w-0 truncate text-base text-ink dark:text-foreground">
                             <ContactLink contactId={colleague.id}>{colleagueName}</ContactLink>
                             {colleague.title ? (
                               <span className="text-ink-mute dark:text-foreground/60"> · {colleague.title}</span>
@@ -633,7 +634,7 @@ export function ContactPane({
                     }
                     trailing={
                       deal.amountCents !== null ? (
-                        <span className="text-[14.5px] font-medium tabular-nums text-ink dark:text-foreground">
+                        <span className="text-base font-medium tabular-nums text-ink dark:text-foreground">
                           {money(deal.amountCents, deal.currency)}
                         </span>
                       ) : null
@@ -657,7 +658,7 @@ export function ContactPane({
           ) : null}
 
           {!linked ? (
-            <p className="text-[14.5px] text-ink-mute dark:text-foreground/60">{t('affiliation.unlinked')}</p>
+            <p className="text-base text-ink-mute dark:text-foreground/60">{t('affiliation.unlinked')}</p>
           ) : null}
 
           <ContactRecords state={records} />

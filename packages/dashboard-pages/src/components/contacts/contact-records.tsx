@@ -6,12 +6,12 @@ import type { ContactBooking, ContactOrder, DomainRecords, RecordGroup } from '.
 import type { ContactRecordsState } from './use-contact-records';
 
 const LIST = 'divide-y divide-rule-soft dark:divide-rule-on-dark';
-const MUTE = 'text-[13px] text-ink-mute dark:text-foreground/60';
+const MUTE = 'text-sm text-ink-mute dark:text-foreground/60';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0">
-      <h3 id={id} className="mb-1 text-[13px] font-medium text-ink-label">
+      <h3 id={id} className="mb-1 text-base font-semibold text-ink dark:text-foreground">
         {title}
       </h3>
       {children}
@@ -21,12 +21,12 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 function Row({ title, meta, trailing }: { title: ReactNode; meta?: ReactNode; trailing?: ReactNode }) {
   return (
-    <li className="flex min-w-0 items-start justify-between gap-3 py-2.5">
+    <li className="flex min-w-0 items-start justify-between gap-3 py-3">
       <div className="min-w-0">
-        <div className="break-words text-[14.5px] font-medium text-ink dark:text-foreground">{title}</div>
+        <div className="break-words text-base font-medium text-ink dark:text-foreground">{title}</div>
         {meta ? <div className={`mt-0.5 ${MUTE}`}>{meta}</div> : null}
       </div>
-      {trailing ? <div className="shrink-0 pt-px text-[14.5px] tabular-nums text-ink dark:text-foreground">{trailing}</div> : null}
+      {trailing ? <div className="shrink-0 pt-px text-base tabular-nums text-ink dark:text-foreground">{trailing}</div> : null}
     </li>
   );
 }

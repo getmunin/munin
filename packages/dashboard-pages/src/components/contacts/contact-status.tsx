@@ -12,19 +12,23 @@ const REACH_TONE: Record<ContactReach, 'live' | 'draft' | 'warning' | 'danger'> 
   do_not_contact: 'danger',
 };
 
-export function ReachPill({ reach }: { reach: ContactReach }) {
+export function ReachPill({ reach, className }: { reach: ContactReach; className?: string }) {
   const t = useTranslations('dashboard.contacts.reach');
   return (
-    <Pill tone={REACH_TONE[reach]} marker={reach === 'no_consent' ? 'none' : 'dot'}>
+    <Pill tone={REACH_TONE[reach]} marker={reach === 'no_consent' ? 'none' : 'dot'} className={className}>
       {t(reach)}
     </Pill>
   );
 }
 
-export function WaitingPill({ waitingOn }: { waitingOn: WaitingOn }) {
+export function WaitingPill({ waitingOn, className }: { waitingOn: WaitingOn; className?: string }) {
   const t = useTranslations('dashboard.contacts.waiting');
   return (
-    <Pill tone={waitingOn === 'team' ? 'ink' : 'draft'} marker={waitingOn === 'team' ? 'dot' : 'none'}>
+    <Pill
+      tone={waitingOn === 'team' ? 'ink' : 'draft'}
+      marker={waitingOn === 'team' ? 'dot' : 'none'}
+      className={className}
+    >
       {t(waitingOn)}
     </Pill>
   );

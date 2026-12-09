@@ -180,7 +180,7 @@ function TimelineEvent({ item, awaitingTeam }: { item: TimelineEntry; awaitingTe
     title
   );
   const time = (
-    <time dateTime={item.at} className="whitespace-nowrap pt-1 text-[13px] tabular-nums text-ink-mute">
+    <time dateTime={item.at} className="whitespace-nowrap pt-0.5 text-sm tabular-nums text-ink-mute dark:text-foreground/60">
       {format.dateTime(new Date(item.at), { hour: '2-digit', minute: '2-digit' })}
     </time>
   );
@@ -191,7 +191,7 @@ function TimelineEvent({ item, awaitingTeam }: { item: TimelineEntry; awaitingTe
         <span className="relative z-10 flex w-8 justify-center pt-0.5" title={t(`actor.${actor}`)}>
           <EventIcon item={item} actor={actor} compact />
         </span>
-        <p className="min-w-0 pt-1 text-[13px] leading-snug text-ink-mute dark:text-foreground/60">
+        <p className="min-w-0 pt-0.5 text-sm leading-snug text-ink-mute dark:text-foreground/60">
           <span className="sr-only">{t(`actor.${actor}`)}: </span>
           <span className="text-ink-soft dark:text-foreground/75">{titleNode}</span>
           {meta.length > 0 ? ` · ${meta.join(' · ')}` : null}
@@ -207,12 +207,12 @@ function TimelineEvent({ item, awaitingTeam }: { item: TimelineEntry; awaitingTe
         <EventIcon item={item} actor={actor} />
       </span>
       <div className="min-w-0 pt-1">
-        <p className="text-[14.5px] font-medium leading-snug text-ink dark:text-foreground">
+        <p className="text-base font-medium leading-snug text-ink dark:text-foreground">
           <span className="sr-only">{t(`actor.${actor}`)}: </span>
           {titleNode}
         </p>
         {meta.length > 0 || flag ? (
-          <p className="mt-0.5 text-[13px] leading-snug text-ink-mute dark:text-foreground/60">
+          <p className="mt-0.5 text-sm leading-snug text-ink-mute dark:text-foreground/60">
             {meta.join(' · ')}
             {meta.length > 0 && flag ? ' · ' : null}
             {flag ? <span className="font-medium text-ink dark:text-foreground">{flag}</span> : null}
@@ -255,7 +255,7 @@ export function TimelineFilter({
             aria-pressed={selected}
             onClick={() => onChange(actor)}
             className={cn(
-              'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium outline-none transition-colors duration-fast ease-munin focus-visible:ring-2 focus-visible:ring-ring',
+              'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium outline-none transition-colors duration-fast ease-munin focus-visible:ring-2 focus-visible:ring-ring',
               selected
                 ? 'bg-ink text-paper dark:bg-foreground dark:text-background'
                 : 'text-ink-soft hover:bg-paper-deep hover:text-ink dark:text-foreground/70 dark:hover:bg-white/[0.08] dark:hover:text-foreground',
@@ -309,7 +309,7 @@ export function ContactTimeline({
         {moreFailed ? tCommon('retry') : tCommon('loadMore')}
       </Button>
       {moreFailed ? (
-        <p role="alert" className="text-[13px] text-ink-mute dark:text-foreground/60">
+        <p role="alert" className="text-sm text-ink-mute dark:text-foreground/60">
           {t('moreFailed')}
         </p>
       ) : null}
@@ -319,7 +319,7 @@ export function ContactTimeline({
   if (items.length === 0) {
     return (
       <div className="space-y-4">
-        <p className="text-[14.5px] text-ink-mute">{filtered ? t('filteredEmpty') : t('empty')}</p>
+        <p className="text-base text-ink-mute dark:text-foreground/60">{filtered ? t('filteredEmpty') : t('empty')}</p>
         {more}
       </div>
     );
@@ -341,7 +341,7 @@ export function ContactTimeline({
     <div className="space-y-5">
       {days.map((group) => (
         <section key={group.day} aria-label={dayLabel(group.day)}>
-          <h4 className="mb-1 text-[13px] font-medium text-ink-label first-letter:uppercase">
+          <h4 className="mb-2 text-sm font-semibold text-ink first-letter:uppercase dark:text-foreground">
             {dayLabel(group.day)}
           </h4>
           <ol

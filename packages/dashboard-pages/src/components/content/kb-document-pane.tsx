@@ -12,11 +12,14 @@ import { PaneNotice } from '../dashboard/pane-notice';
 import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
 import { useRelativeAgo } from '../../lib/use-relative';
 import { isAgentConfigDoc } from '../../lib/kb-spaces';
-import { sourceHost, stripLeadingHeading } from '../../lib/content-route';
-import { ContentGone, ReadOnlyHint, useEditorName } from './content-shell';
+import { KB_EVENT_PREFIXES, sourceHost, stripLeadingHeading } from '../../lib/content-route';
+import {
+  ConsoleGone,
+} from '../console-list';
+import { ReadOnlyHint, useEditorName } from './content-shell';
 import { PaneTabs, usePaneTab } from './pane-tabs';
 import { VersionHistory, VersionValue } from './version-history';
-import { KB_EVENT_PREFIXES, eventTouches, useContentEvents } from './use-content-events';
+import { eventTouches, useConsoleEvents } from '../../lib/use-console-events';
 import type { KbDocumentDetail, KbDocumentVersion, KbSpaceSummary } from './types';
 
 export function useDetail<T>(path: string) {
@@ -79,13 +82,13 @@ export function KbDocumentPane({
   const { data: doc, error, retrying, retry, reload } = useDetail<KbDocumentDetail>(
     `/v1/kb/documents/${encodeURIComponent(documentId)}`,
   );
-  useContentEvents(KB_EVENT_PREFIXES, (events) => {
+  useConsoleEvents(KB_EVENT_PREFIXES, (events) => {
     if (eventTouches(events, 'documentId', documentId)) void reload();
   });
   useDocumentTitleDetail(doc?.title);
 
   if (error && !doc) {
-    if (error.status === 404) return <ContentGone>{t('kb.gone')}</ContentGone>;
+    if (error.status === 404) return <ConsoleGone>{t('kb.gone')}</ConsoleGone>;
     return (
       <section className="flex min-h-0 flex-col justify-center bg-paper px-8 dark:bg-background" role="alert">
         <LoadFailed

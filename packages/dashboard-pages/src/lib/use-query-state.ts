@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mergeSearch } from '../../lib/content-route';
-import { useDebounced } from '../../lib/use-debounced';
+import { mergeSearch } from './query-string';
+import { useDebounced } from './use-debounced';
 
 export const SEARCH_DEBOUNCE_MS = 300;
 export const SEARCH_MIN_CHARS = 2;

@@ -12,18 +12,18 @@ import { QueueRow, RowTime } from '../dashboard/queue-row';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
 import { useRelative } from '../../lib/use-relative';
 import { classifySpace, type SpaceKind } from '../../lib/kb-spaces';
-import { contentPath, sourceHost } from '../../lib/content-route';
+import { KB_EVENT_PREFIXES, contentPath, sourceHost } from '../../lib/content-route';
 import {
-  ContentHeader,
-  ContentList,
-  ContentPanePlaceholder,
-  ContentSplit,
+  ConsoleHeader,
+  ConsoleList,
+  ConsolePanePlaceholder,
+  ConsoleSplitView,
   RowGlyph,
-} from './content-shell';
+} from '../console-list';
 import { KbDocumentPane } from './kb-document-pane';
-import { usePagedList } from './use-paged-list';
-import { KB_EVENT_PREFIXES, useContentEvents } from './use-content-events';
-import { useQueryState, useSearchTerm } from './use-query-state';
+import { usePagedList } from '../../lib/use-paged-list';
+import { useConsoleEvents } from '../../lib/use-console-events';
+import { useQueryState, useSearchTerm } from '../../lib/use-query-state';
 import type { KbDocumentRow, KbSpaceSummary } from './types';
 
 const QUERY_KEYS = ['space', 'q'] as const;
@@ -82,7 +82,7 @@ export function KbView({
     return `/v1/kb/documents${search.term ? '/search' : ''}${qs ? `?${qs}` : ''}`;
   }, [query, search.term, spaceId]);
   const list = usePagedList<KbDocumentRow>(path);
-  useContentEvents(KB_EVENT_PREFIXES, () => {
+  useConsoleEvents(KB_EVENT_PREFIXES, () => {
     list.refresh();
     setOverviewTick((n) => n + 1);
   });
@@ -124,7 +124,7 @@ export function KbView({
   );
 
   const header = (
-    <ContentHeader
+    <ConsoleHeader
       title={t('title')}
       tabs={tabs}
       search={
@@ -183,12 +183,12 @@ export function KbView({
       : empty;
 
   return (
-    <ContentSplit
+    <ConsoleSplitView
       split={split}
       selectedId={selectedId}
       header={header}
       list={
-        <ContentList
+        <ConsoleList
           busy={!list.settled}
           loaded={list.loaded}
           countLabel={
@@ -223,15 +223,15 @@ export function KbView({
               />
             );
           })}
-        </ContentList>
+        </ConsoleList>
       }
       pane={
         selectedId ? (
           <KbDocumentPane key={selectedId} documentId={selectedId} spaces={spaceById} />
         ) : (
-          <ContentPanePlaceholder>
+          <ConsolePanePlaceholder>
             {list.loaded && list.items.length === 0 ? t('selectNone') : t('selectEmpty')}
-          </ContentPanePlaceholder>
+          </ConsolePanePlaceholder>
         )
       }
     />

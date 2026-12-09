@@ -3,6 +3,9 @@ export type ContentView = (typeof CONTENT_VIEWS)[number];
 
 export const CONTENT_BASE = '/dashboard/content';
 
+export const KB_EVENT_PREFIXES = ['kb.document.'] as const;
+export const CMS_EVENT_PREFIXES = ['cms.entry.', 'cms.collection.'] as const;
+
 export interface ContentRoute {
   view: ContentView;
   id: string | null;
@@ -21,16 +24,6 @@ export function parseContentRoute(pathname: string): ContentRoute {
 
 export function contentPath(view: ContentView, id?: string | null): string {
   return id ? `${CONTENT_BASE}/${view}/${encodeURIComponent(id)}` : `${CONTENT_BASE}/${view}`;
-}
-
-export function mergeSearch(search: string, updates: Record<string, string | null>): string {
-  const params = new URLSearchParams(search);
-  for (const [key, value] of Object.entries(updates)) {
-    if (value === null || value === '') params.delete(key);
-    else params.set(key, value);
-  }
-  const next = params.toString();
-  return next ? `?${next}` : '';
 }
 
 export function stripLeadingHeading(body: string, title: string): string {

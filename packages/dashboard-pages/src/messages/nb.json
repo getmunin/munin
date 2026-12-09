@@ -2379,10 +2379,6 @@
         "detailFailed": "Samtalen ble ikke lastet.",
         "customerTyping": "{name} skriver …",
         "filters": {
-          "label": "Filtre",
-          "showing": "Viser",
-          "clearAll": "Nullstill alt",
-          "removeFilter": "Fjern filteret for {dimension}",
           "status": "Status",
           "statusOption": {
             "any": "Alle unntatt søppelpost",
@@ -2448,6 +2444,12 @@
         "translationStalled": "Fikk ikke oversatt samtalen",
         "retryTranslation": "Prøv igjen",
         "searchLabel": "Søk i samtaler"
+      },
+      "filterBar": {
+        "label": "Filtre",
+        "showing": "Viser",
+        "removeFilter": "Fjern filteret for {dimension}",
+        "clearAll": "Nullstill alt"
       }
     },
     "firstRun": {

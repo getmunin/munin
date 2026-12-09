@@ -1,9 +1,13 @@
 'use client';
 
-import { Funnel, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { cn } from '@getmunin/ui';
-import { NativeSelect } from '../native-select';
+import {
+  ConsoleFilterField,
+  ConsoleFiltersPanel,
+  ConsoleFiltersReceipt,
+  ConsoleFiltersTrigger,
+  type ConsoleFilterToken,
+} from '../console-filters';
 import {
   DEFAULT_QUEUE_FILTERS,
   QUEUE_CHANNEL_FILTERS,
@@ -24,12 +28,6 @@ export interface TopicOption {
   name: string;
 }
 
-const LABEL_CLASS =
-  'text-[13px] font-medium text-ink-label';
-const FIELD_CLASS = 'h-10 w-full text-sm';
-const MONO_ACTION_CLASS =
-  'shrink-0 text-[13px] font-medium text-ink-mute transition-colors duration-fast hover:text-ink dark:hover:text-foreground';
-
 export function ConversationFiltersTrigger({
   filters,
   open,
@@ -39,24 +37,12 @@ export function ConversationFiltersTrigger({
   open: boolean;
   onToggle: () => void;
 }) {
-  const t = useTranslations('dashboard.console.queue.filters');
-  const highlight = open || activeQueueFilterCount(filters) > 0;
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      aria-label={t('label')}
-      title={t('label')}
-      className={cn(
-        'flex size-9 shrink-0 items-center justify-center rounded-full transition-colors duration-fast',
-        highlight
-          ? 'bg-cobalt-tint text-cobalt dark:text-cobalt-soft'
-          : 'bg-paper-deep text-ink-mute hover:bg-paper-deeper hover:text-ink dark:bg-secondary dark:hover:text-foreground',
-      )}
-    >
-      <Funnel aria-hidden className="size-4" />
-    </button>
+    <ConsoleFiltersTrigger
+      active={activeQueueFilterCount(filters) > 0}
+      open={open}
+      onToggle={onToggle}
+    />
   );
 }
 
@@ -72,13 +58,16 @@ export function ConversationFiltersReceipt({
   onClear: () => void;
 }) {
   const t = useTranslations('dashboard.console.queue.filters');
-  const tokens: Array<{ key: keyof QueueFilters; dimension: string; value: string }> = [];
+  const tokens: ConsoleFilterToken[] = [];
+  const reset = (key: keyof QueueFilters) => () =>
+    onChange({ ...filters, [key]: DEFAULT_QUEUE_FILTERS[key] });
 
   if (filters.status !== 'any') {
     tokens.push({
       key: 'status',
       dimension: t('status'),
       value: t(`statusOption.${filters.status}`),
+      onRemove: reset('status'),
     });
   }
   if (filters.origin !== 'any') {
@@ -86,6 +75,7 @@ export function ConversationFiltersReceipt({
       key: 'origin',
       dimension: t('origin'),
       value: t(`originOption.${filters.origin}`),
+      onRemove: reset('origin'),
     });
   }
   if (filters.channelType !== 'any') {
@@ -93,6 +83,7 @@ export function ConversationFiltersReceipt({
       key: 'channelType',
       dimension: t('channel'),
       value: t(`channelOption.${filters.channelType}`),
+      onRemove: reset('channelType'),
     });
   }
   if (filters.since !== 'any') {
@@ -100,6 +91,7 @@ export function ConversationFiltersReceipt({
       key: 'since',
       dimension: t('since'),
       value: t(`sinceOption.${filters.since}`),
+      onRemove: reset('since'),
     });
   }
   if (filters.topicId !== 'any') {
@@ -107,37 +99,11 @@ export function ConversationFiltersReceipt({
       key: 'topicId',
       dimension: t('topic'),
       value: topics.find((topic) => topic.id === filters.topicId)?.name ?? filters.topicId,
+      onRemove: reset('topicId'),
     });
   }
 
-  if (tokens.length === 0) return null;
-
-  return (
-    <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2">
-      <span className="shrink-0 text-[13px] font-medium text-ink-mute">
-        {t('showing')}
-      </span>
-      {tokens.map((token) => (
-        <span
-          key={token.key}
-          className="inline-flex items-center gap-2 rounded-full bg-cobalt-tint px-3 py-1 text-[13px] font-medium text-cobalt dark:text-cobalt-soft"
-        >
-          {token.dimension} · {token.value}
-          <button
-            type="button"
-            onClick={() => onChange({ ...filters, [token.key]: DEFAULT_QUEUE_FILTERS[token.key] })}
-            aria-label={t('removeFilter', { dimension: token.dimension })}
-            className="-mr-0.5 opacity-70 transition-opacity duration-fast hover:opacity-100"
-          >
-            <X aria-hidden className="size-3" />
-          </button>
-        </span>
-      ))}
-      <button type="button" onClick={onClear} className={MONO_ACTION_CLASS}>
-        {t('clearAll')}
-      </button>
-    </div>
-  );
+  return <ConsoleFiltersReceipt tokens={tokens} onClear={onClear} />;
 }
 
 export function ConversationFiltersPanel({
@@ -154,86 +120,66 @@ export function ConversationFiltersPanel({
     onChange({ ...filters, [key]: value });
 
   return (
-    <div className="shrink-0 border-b border-rule-soft bg-paper-deep px-5 py-4 dark:border-rule-on-dark dark:bg-secondary">
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5">
-          <span className={LABEL_CLASS}>{t('status')}</span>
-          <NativeSelect
-            className={FIELD_CLASS}
-            value={filters.status}
-            onChange={(e) => set('status', e.target.value as QueueStatusFilter)}
-          >
-            {QUEUE_STATUS_FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {t(`statusOption.${value}`)}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-
-        <label className="flex flex-col gap-1.5">
-          <span className={LABEL_CLASS}>{t('origin')}</span>
-          <NativeSelect
-            className={FIELD_CLASS}
-            value={filters.origin}
-            onChange={(e) => onChange(withQueueOrigin(filters, e.target.value as QueueOriginFilter))}
-          >
-            {QUEUE_ORIGIN_FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {t(`originOption.${value}`)}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-
-        <label className="flex flex-col gap-1.5">
-          <span className={LABEL_CLASS}>{t('channel')}</span>
-          <NativeSelect
-            className={FIELD_CLASS}
-            value={filters.channelType}
-            onChange={(e) => set('channelType', e.target.value as QueueChannelFilter)}
-          >
-            {QUEUE_CHANNEL_FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {t(`channelOption.${value}`)}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-
-        <label className="flex flex-col gap-1.5">
-          <span className={LABEL_CLASS}>{t('since')}</span>
-          <NativeSelect
-            className={FIELD_CLASS}
-            value={filters.since}
-            onChange={(e) => set('since', e.target.value as QueueSinceFilter)}
-          >
-            {QUEUE_SINCE_FILTERS.map((value) => (
-              <option key={value} value={value}>
-                {t(`sinceOption.${value}`)}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-
-        {topics.length > 0 ? (
-          <label className="flex flex-col gap-1.5 sm:col-span-2">
-            <span className={LABEL_CLASS}>{t('topic')}</span>
-            <NativeSelect
-              className={FIELD_CLASS}
-              value={filters.topicId}
-              onChange={(e) => set('topicId', e.target.value)}
-            >
-              <option value="any">{t('topicOption.any')}</option>
-              {topics.map((topic) => (
-                <option key={topic.id} value={topic.id}>
-                  {topic.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-        ) : null}
-      </div>
-    </div>
+    <ConsoleFiltersPanel>
+      <ConsoleFilterField
+        label={t('status')}
+        value={filters.status}
+        onChange={(value) => set('status', value as QueueStatusFilter)}
+      >
+        {QUEUE_STATUS_FILTERS.map((value) => (
+          <option key={value} value={value}>
+            {t(`statusOption.${value}`)}
+          </option>
+        ))}
+      </ConsoleFilterField>
+      <ConsoleFilterField
+        label={t('origin')}
+        value={filters.origin}
+        onChange={(value) => onChange(withQueueOrigin(filters, value as QueueOriginFilter))}
+      >
+        {QUEUE_ORIGIN_FILTERS.map((value) => (
+          <option key={value} value={value}>
+            {t(`originOption.${value}`)}
+          </option>
+        ))}
+      </ConsoleFilterField>
+      <ConsoleFilterField
+        label={t('channel')}
+        value={filters.channelType}
+        onChange={(value) => set('channelType', value as QueueChannelFilter)}
+      >
+        {QUEUE_CHANNEL_FILTERS.map((value) => (
+          <option key={value} value={value}>
+            {t(`channelOption.${value}`)}
+          </option>
+        ))}
+      </ConsoleFilterField>
+      <ConsoleFilterField
+        label={t('since')}
+        value={filters.since}
+        onChange={(value) => set('since', value as QueueSinceFilter)}
+      >
+        {QUEUE_SINCE_FILTERS.map((value) => (
+          <option key={value} value={value}>
+            {t(`sinceOption.${value}`)}
+          </option>
+        ))}
+      </ConsoleFilterField>
+      {topics.length > 0 ? (
+        <ConsoleFilterField
+          label={t('topic')}
+          value={filters.topicId}
+          onChange={(value) => set('topicId', value)}
+          wide
+        >
+          <option value="any">{t('topicOption.any')}</option>
+          {topics.map((topic) => (
+            <option key={topic.id} value={topic.id}>
+              {topic.name}
+            </option>
+          ))}
+        </ConsoleFilterField>
+      ) : null}
+    </ConsoleFiltersPanel>
   );
 }

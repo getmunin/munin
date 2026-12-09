@@ -9,10 +9,10 @@ const COBALT = /(?<![\w:/-])(?:dark:)?(?:text|bg|fill|stroke|border)-cobalt(?:-s
 
 const ALLOWED: Record<string, number> = {
   'components/agent-config/provider-card.tsx': 5,
+  'components/console-filters.tsx': 6,
   'components/content/cms-group-row.tsx': 2,
   'components/content/media-view.tsx': 1,
   'components/content/version-history.tsx': 2,
-  'components/dashboard/conversation-filters.tsx': 6,
   'components/dashboard/conversation-pane.tsx': 4,
   'components/dashboard/queue-panes/cms.tsx': 13,
   'components/dashboard/queue-panes/kb.tsx': 1,

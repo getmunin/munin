@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { cn } from '@getmunin/ui';
 import { useConsoleSplit } from '../console-split';
-import { ConsoleFilterSelect, ConsoleSearchInput } from '../console-search-input';
+import { ConsoleSearchInput } from '../console-search-input';
+import { ConsoleFilterField } from '../console-filters';
 import { LoadFailed } from '../load-failed';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
 import { contentPath } from '../../lib/content-route';
@@ -120,27 +121,46 @@ export function MediaView({
   }
 
   const header = (
-    <ContentHeader title={t('title')} tabs={tabs}>
-      <ConsoleSearchInput
-        value={search.draft}
-        onChange={search.setDraft}
-        placeholder={t('media.searchPlaceholder')}
-        label={t('media.searchLabel')}
-        className="flex-[1_1_100%]"
-      />
-      <ConsoleFilterSelect
-        value={kind}
-        onChange={(value) => setQuery({ kind: value || null })}
-        label={t('media.kindLabel')}
-      >
-        <option value="">{t('media.allKinds')}</option>
-        {ASSET_KINDS.map((k) => (
-          <option key={k} value={k}>
-            {t(`media.kind.${k}`)}
-          </option>
-        ))}
-      </ConsoleFilterSelect>
-    </ContentHeader>
+    <ContentHeader
+      title={t('title')}
+      tabs={tabs}
+      search={
+        <ConsoleSearchInput
+          value={search.draft}
+          onChange={search.setDraft}
+          placeholder={t('media.searchPlaceholder')}
+          label={t('media.searchLabel')}
+        />
+      }
+      filters={{
+        tokens: kind
+          ? [
+              {
+                key: 'kind',
+                dimension: t('media.kindLabel'),
+                value: t(`media.kind.${kind}`),
+                onRemove: () => setQuery({ kind: null }),
+              },
+            ]
+          : [],
+        onClear: () => setQuery({ kind: null }),
+        panel: (
+          <ConsoleFilterField
+            label={t('media.kindLabel')}
+            value={kind}
+            onChange={(value) => setQuery({ kind: value || null })}
+            wide
+          >
+            <option value="">{t('media.allKinds')}</option>
+            {ASSET_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`media.kind.${k}`)}
+              </option>
+            ))}
+          </ConsoleFilterField>
+        ),
+      }}
+    />
   );
 
   const empty =

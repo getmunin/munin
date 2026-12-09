@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { BookOpen, Bot, Globe } from 'lucide-react';
 import { api } from '../../api';
 import { useConsoleSplit } from '../console-split';
-import { ConsoleFilterSelect, ConsoleSearchInput } from '../console-search-input';
+import { ConsoleSearchInput } from '../console-search-input';
+import { ConsoleFilterField } from '../console-filters';
 import { LoadFailed } from '../load-failed';
 import { QueueRow, RowTime } from '../dashboard/queue-row';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
@@ -123,31 +124,50 @@ export function KbView({
   );
 
   const header = (
-    <ContentHeader title={t('title')} tabs={tabs}>
-      <ConsoleSearchInput
-        value={search.draft}
-        onChange={search.setDraft}
-        placeholder={t('kb.searchPlaceholder')}
-        label={t('kb.searchLabel')}
-        className="flex-[1_1_100%]"
-      />
-      <ConsoleFilterSelect
-        value={spaceId}
-        onChange={(value) => setQuery({ space: value || null })}
-        label={t('kb.spaceLabel')}
-      >
-        <option value="">{t('kb.allSpaces', { count: allCount })}</option>
-        {grouped.knowledge.length > 0 ? (
-          <optgroup label={t('kb.groupKnowledge')}>{grouped.knowledge.map(option)}</optgroup>
-        ) : null}
-        {grouped.imported.length > 0 ? (
-          <optgroup label={t('kb.groupImported')}>{grouped.imported.map(option)}</optgroup>
-        ) : null}
-        {grouped.agent.length > 0 ? (
-          <optgroup label={t('kb.groupAgent')}>{grouped.agent.map(option)}</optgroup>
-        ) : null}
-      </ConsoleFilterSelect>
-    </ContentHeader>
+    <ContentHeader
+      title={t('title')}
+      tabs={tabs}
+      search={
+        <ConsoleSearchInput
+          value={search.draft}
+          onChange={search.setDraft}
+          placeholder={t('kb.searchPlaceholder')}
+          label={t('kb.searchLabel')}
+        />
+      }
+      filters={{
+        tokens: spaceId
+          ? [
+              {
+                key: 'space',
+                dimension: t('kb.spaceLabel'),
+                value: spaces?.find((s) => s.id === spaceId)?.name ?? spaceId,
+                onRemove: () => setQuery({ space: null }),
+              },
+            ]
+          : [],
+        onClear: () => setQuery({ space: null }),
+        panel: (
+          <ConsoleFilterField
+            label={t('kb.spaceLabel')}
+            value={spaceId}
+            onChange={(value) => setQuery({ space: value || null })}
+            wide
+          >
+            <option value="">{t('kb.allSpaces', { count: allCount })}</option>
+            {grouped.knowledge.length > 0 ? (
+              <optgroup label={t('kb.groupKnowledge')}>{grouped.knowledge.map(option)}</optgroup>
+            ) : null}
+            {grouped.imported.length > 0 ? (
+              <optgroup label={t('kb.groupImported')}>{grouped.imported.map(option)}</optgroup>
+            ) : null}
+            {grouped.agent.length > 0 ? (
+              <optgroup label={t('kb.groupAgent')}>{grouped.agent.map(option)}</optgroup>
+            ) : null}
+          </ConsoleFilterField>
+        ),
+      }}
+    />
   );
 
   const filtering = spaceId.length > 0 || search.term.length > 0;

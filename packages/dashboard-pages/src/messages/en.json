@@ -2379,10 +2379,6 @@
         "detailFailed": "This conversation didn't load.",
         "customerTyping": "{name} is typing…",
         "filters": {
-          "label": "Filters",
-          "showing": "Showing",
-          "clearAll": "Clear all",
-          "removeFilter": "Remove the {dimension} filter",
           "status": "Status",
           "statusOption": {
             "any": "All except spam",
@@ -2448,6 +2444,12 @@
         "translationStalled": "Couldn't translate this conversation",
         "retryTranslation": "Try again",
         "searchLabel": "Search conversations"
+      },
+      "filterBar": {
+        "label": "Filters",
+        "showing": "Showing",
+        "removeFilter": "Remove the {dimension} filter",
+        "clearAll": "Clear all"
       }
     },
     "firstRun": {

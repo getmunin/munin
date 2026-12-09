@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { FileText } from 'lucide-react';
 import { api } from '../../api';
 import { useConsoleSplit } from '../console-split';
-import { ConsoleFilterSelect, ConsoleSearchInput } from '../console-search-input';
+import { ConsoleSearchInput } from '../console-search-input';
+import { ConsoleFilterField } from '../console-filters';
 import { LoadFailed } from '../load-failed';
 import { QueueRow, RowTime } from '../dashboard/queue-row';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
@@ -137,55 +138,97 @@ export function CmsView({
   }
 
   const header = (
-    <ContentHeader title={t('title')} tabs={tabs}>
-      <ConsoleSearchInput
-        value={search.draft}
-        onChange={search.setDraft}
-        placeholder={t('cms.searchPlaceholder')}
-        label={t('cms.searchLabel')}
-        className="flex-[1_1_100%]"
-      />
-      <ConsoleFilterSelect
-        value={collectionId}
-        onChange={(value) => setQuery({ collection: value || null })}
-        label={t('cms.collectionLabel')}
-        className="flex-[2_1_12rem]"
-      >
-        <option value="">{t('cms.allCollections', { count: totalAll })}</option>
-        {collections.map((c) => (
-          <option key={c.id} value={c.id}>
-            {t('kb.spaceOption', { name: c.name, count: c.total })}
-          </option>
-        ))}
-      </ConsoleFilterSelect>
-      <ConsoleFilterSelect
-        value={status}
-        onChange={(value) => setQuery({ status: value || null })}
-        label={t('cms.statusLabel')}
-      >
-        <option value="">{t('cms.allStatuses')}</option>
-        {CMS_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {t('kb.spaceOption', { name: t(`cms.status.${s}`), count: statusCounts[s] })}
-          </option>
-        ))}
-      </ConsoleFilterSelect>
-      {multiLocale ? (
-        <ConsoleFilterSelect
-          value={locale}
-          onChange={(value) => setQuery({ locale: value || null })}
-          label={t('cms.localeLabel')}
-          className="flex-[1_1_7rem]"
-        >
-          <option value="">{t('cms.allLocales')}</option>
-          {locales.map((l) => (
-            <option key={l.code} value={l.code}>
-              {t('kb.spaceOption', { name: l.name, count: l.entryCount })}
-            </option>
-          ))}
-        </ConsoleFilterSelect>
-      ) : null}
-    </ContentHeader>
+    <ContentHeader
+      title={t('title')}
+      tabs={tabs}
+      search={
+        <ConsoleSearchInput
+          value={search.draft}
+          onChange={search.setDraft}
+          placeholder={t('cms.searchPlaceholder')}
+          label={t('cms.searchLabel')}
+        />
+      }
+      filters={{
+        tokens: [
+          ...(collectionId
+            ? [
+                {
+                  key: 'collection',
+                  dimension: t('cms.collectionLabel'),
+                  value: selectedCollection?.name ?? collectionId,
+                  onRemove: () => setQuery({ collection: null }),
+                },
+              ]
+            : []),
+          ...(status
+            ? [
+                {
+                  key: 'status',
+                  dimension: t('cms.statusLabel'),
+                  value: t(`cms.status.${status}`),
+                  onRemove: () => setQuery({ status: null }),
+                },
+              ]
+            : []),
+          ...(locale
+            ? [
+                {
+                  key: 'locale',
+                  dimension: t('cms.localeLabel'),
+                  value: localeName(locale),
+                  onRemove: () => setQuery({ locale: null }),
+                },
+              ]
+            : []),
+        ],
+        onClear: () => setQuery({ collection: null, status: null, locale: null }),
+        panel: (
+          <>
+            <ConsoleFilterField
+              label={t('cms.collectionLabel')}
+              value={collectionId}
+              onChange={(value) => setQuery({ collection: value || null })}
+              wide
+            >
+              <option value="">{t('cms.allCollections', { count: totalAll })}</option>
+              {collections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {t('kb.spaceOption', { name: c.name, count: c.total })}
+                </option>
+              ))}
+            </ConsoleFilterField>
+            <ConsoleFilterField
+              label={t('cms.statusLabel')}
+              value={status}
+              onChange={(value) => setQuery({ status: value || null })}
+              wide={!multiLocale}
+            >
+              <option value="">{t('cms.allStatuses')}</option>
+              {CMS_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t('kb.spaceOption', { name: t(`cms.status.${s}`), count: statusCounts[s] })}
+                </option>
+              ))}
+            </ConsoleFilterField>
+            {multiLocale ? (
+              <ConsoleFilterField
+                label={t('cms.localeLabel')}
+                value={locale}
+                onChange={(value) => setQuery({ locale: value || null })}
+              >
+                <option value="">{t('cms.allLocales')}</option>
+                {locales.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {t('kb.spaceOption', { name: l.name, count: l.entryCount })}
+                  </option>
+                ))}
+              </ConsoleFilterField>
+            ) : null}
+          </>
+        ),
+      }}
+    />
   );
 
   const empty =

@@ -1,12 +1,18 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, cn } from '@getmunin/ui';
 import { ConsoleListHeader, ConsoleSplitHandle, type ConsoleSplit } from '../console-split';
 import { ConsoleRowsSkeleton } from '../console-skeleton';
 import { ConsoleSectionLabel } from '../console-section-label';
 import { ConsoleListEmpty } from '../console-empty';
+import {
+  ConsoleFiltersPanel,
+  ConsoleFiltersReceipt,
+  ConsoleFiltersTrigger,
+  type ConsoleFilterToken,
+} from '../console-filters';
 
 export function ContentSplit({
   split,
@@ -129,21 +135,32 @@ export function ContentGone({ children }: { children: ReactNode }) {
 export function ContentHeader({
   title,
   tabs,
-  children,
+  search,
+  filters,
 }: {
   title: string;
   tabs: ReactNode;
-  children?: ReactNode;
+  search: ReactNode;
+  filters?: { tokens: ConsoleFilterToken[]; onClear: () => void; panel: ReactNode };
 }) {
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <ConsoleListHeader title={title} />
-      {tabs}
-      {children ? (
-        <div className="flex shrink-0 flex-wrap items-stretch gap-2 border-b border-rule-soft px-5 py-3 dark:border-rule-on-dark">
-          {children}
+      <ConsoleListHeader title={title}>
+        <div className="flex items-stretch gap-2">
+          {search}
+          {filters ? (
+            <ConsoleFiltersTrigger
+              active={filters.tokens.length > 0}
+              open={open}
+              onToggle={() => setOpen((v) => !v)}
+            />
+          ) : null}
         </div>
-      ) : null}
+        {filters ? <ConsoleFiltersReceipt tokens={filters.tokens} onClear={filters.onClear} /> : null}
+      </ConsoleListHeader>
+      {tabs}
+      {filters && open ? <ConsoleFiltersPanel>{filters.panel}</ConsoleFiltersPanel> : null}
     </>
   );
 }

@@ -37,6 +37,13 @@ import {
 } from '../../common/review-decision.ts';
 import { STORAGE } from '../../common/storage/storage.token.ts';
 import {
+  decodeKeysetCursor,
+  keysetBefore,
+  keysetOrder,
+  toKeysetPage,
+  type KeysetPage,
+} from '../../common/keyset-cursor.ts';
+import {
   assetExtensionFromName,
   checkCmsAssetType,
   CMS_ASSET_TYPES_SUMMARY,
@@ -315,6 +322,54 @@ export interface EntryTranslationsResult {
   translations: EntryTranslationDto[];
 }
 
+export interface CollectionWithCountsDto {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  localized: boolean;
+  total: number;
+  counts: Record<EntryStatus, number>;
+}
+
+export interface LocaleWithCountDto extends LocaleDto {
+  entryCount: number;
+}
+
+export interface CmsDirectoryOverview {
+  collections: CollectionWithCountsDto[];
+  locales: LocaleWithCountDto[];
+}
+
+export interface CmsEntryDirectoryRow {
+  id: string;
+  collectionId: string;
+  collectionSlug: string;
+  collectionName: string;
+  slug: string;
+  locale: string;
+  translationGroupId: string;
+  status: EntryStatus;
+  title: string;
+  version: number;
+  scheduledAt: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CmsEntryTranslationRow extends EntryTranslationDto {
+  title: string;
+  isDefaultLocale: boolean;
+}
+
+export interface CmsEntryDetailDto extends EntryDto {
+  collectionName: string;
+  fields: FieldDef[];
+  title: string;
+  liveUrl: string | null;
+  translations: CmsEntryTranslationRow[];
+}
+
 export interface CmsLocaleExport {
   id: string;
   code: string;
@@ -561,6 +616,169 @@ export class CmsService {
       returned: items.length,
       dropped,
       truncated: dropped > 0 || items.some((e) => e.truncated),
+    };
+  }
+
+  async listCollectionsWithCounts(): Promise<CmsDirectoryOverview> {
+    const ctx = getCurrentContext();
+    const [collections, statusRows, locales, localeRows] = await Promise.all([
+      ctx.db.select().from(schema.cmsCollections).orderBy(asc(schema.cmsCollections.name)),
+      ctx.db
+        .select({
+          collectionId: schema.cmsEntries.collectionId,
+          status: schema.cmsEntries.status,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(schema.cmsEntries)
+        .groupBy(schema.cmsEntries.collectionId, schema.cmsEntries.status),
+      this.listLocales(),
+      ctx.db
+        .select({ locale: schema.cmsEntries.locale, count: sql<number>`count(*)::int` })
+        .from(schema.cmsEntries)
+        .groupBy(schema.cmsEntries.locale),
+    ]);
+    const emptyCounts = (): Record<EntryStatus, number> => ({
+      draft: 0,
+      published: 0,
+      scheduled: 0,
+      archived: 0,
+    });
+    const byCollection = new Map<string, Record<EntryStatus, number>>();
+    for (const row of statusRows) {
+      const counts = byCollection.get(row.collectionId) ?? emptyCounts();
+      if ((ENTRY_STATUSES as readonly string[]).includes(row.status)) {
+        counts[row.status as EntryStatus] += Number(row.count);
+      }
+      byCollection.set(row.collectionId, counts);
+    }
+    const byLocale = new Map(localeRows.map((r) => [r.locale, Number(r.count)]));
+    return {
+      collections: collections.map((c) => {
+        const counts = byCollection.get(c.id) ?? emptyCounts();
+        return {
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          description: c.description,
+          localized: c.localized,
+          counts,
+          total: Object.values(counts).reduce((sum, n) => sum + n, 0),
+        };
+      }),
+      locales: locales.map((l) => ({ ...l, entryCount: byLocale.get(l.code) ?? 0 })),
+    };
+  }
+
+  async listEntriesPage(input: {
+    collectionId?: string;
+    status?: EntryStatus;
+    locale?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<CmsEntryDirectoryRow>> {
+    const ctx = getCurrentContext();
+    const limit = clampLimit(input.limit, 50, 200);
+    const filters: SQL[] = [];
+    if (input.collectionId) filters.push(eq(schema.cmsEntries.collectionId, input.collectionId));
+    if (input.status) filters.push(eq(schema.cmsEntries.status, input.status));
+    if (input.locale) filters.push(eq(schema.cmsEntries.locale, input.locale));
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new CmsInvalidError('cursor is not valid', { code: 'cms_invalid_cursor' });
+      filters.push(keysetBefore(schema.cmsEntries.updatedAt, schema.cmsEntries.id, cursor));
+    }
+    const rows = await ctx.db
+      .select({
+        id: schema.cmsEntries.id,
+        collectionId: schema.cmsEntries.collectionId,
+        slug: schema.cmsEntries.slug,
+        locale: schema.cmsEntries.locale,
+        translationGroupId: schema.cmsEntries.translationGroupId,
+        status: schema.cmsEntries.status,
+        data: schema.cmsEntries.data,
+        version: schema.cmsEntries.version,
+        scheduledAt: schema.cmsEntries.scheduledAt,
+        publishedAt: schema.cmsEntries.publishedAt,
+        updatedAt: schema.cmsEntries.updatedAt,
+        collectionSlug: schema.cmsCollections.slug,
+        collectionName: schema.cmsCollections.name,
+        collectionFields: schema.cmsCollections.fields,
+      })
+      .from(schema.cmsEntries)
+      .innerJoin(
+        schema.cmsCollections,
+        eq(schema.cmsCollections.id, schema.cmsEntries.collectionId),
+      )
+      .where(filters.length === 0 ? undefined : and(...filters))
+      .orderBy(...keysetOrder(schema.cmsEntries.updatedAt, schema.cmsEntries.id))
+      .limit(limit + 1);
+    const page = toKeysetPage(rows, limit, (r) => ({ at: r.updatedAt, id: r.id }));
+    return {
+      nextCursor: page.nextCursor,
+      items: page.items.map((r) => ({
+        id: r.id,
+        collectionId: r.collectionId,
+        collectionSlug: r.collectionSlug,
+        collectionName: r.collectionName,
+        slug: r.slug,
+        locale: r.locale,
+        translationGroupId: r.translationGroupId,
+        status: r.status as EntryStatus,
+        title:
+          deriveEntryTitle((r.collectionFields ?? []) as FieldDef[], r.data ?? {}).title ?? r.slug,
+        version: r.version,
+        scheduledAt: r.scheduledAt?.toISOString() ?? null,
+        publishedAt: r.publishedAt?.toISOString() ?? null,
+        updatedAt: r.updatedAt.toISOString(),
+      })),
+    };
+  }
+
+  async getEntryDetail(id: string): Promise<CmsEntryDetailDto> {
+    const ctx = getCurrentContext();
+    const entry = await this.getEntry(id, ['references']);
+    const collection = await this.getCollectionById(entry.collectionId);
+    const [siblings, defaultLocale] = await Promise.all([
+      ctx.db
+        .select({
+          id: schema.cmsEntries.id,
+          locale: schema.cmsEntries.locale,
+          slug: schema.cmsEntries.slug,
+          status: schema.cmsEntries.status,
+          data: schema.cmsEntries.data,
+          updatedAt: schema.cmsEntries.updatedAt,
+        })
+        .from(schema.cmsEntries)
+        .where(eq(schema.cmsEntries.translationGroupId, entry.translationGroupId))
+        .orderBy(asc(schema.cmsEntries.locale)),
+      ctx.db
+        .select({ code: schema.cmsLocales.code })
+        .from(schema.cmsLocales)
+        .where(eq(schema.cmsLocales.isDefault, true))
+        .limit(1),
+    ]);
+    const defaultCode = defaultLocale[0]?.code ?? null;
+    const titleOf = (data: Record<string, unknown> | null, slug: string) =>
+      deriveEntryTitle(collection.fields, data ?? {}).title ?? slug;
+    return {
+      ...entry,
+      collectionName: collection.name,
+      fields: collection.fields,
+      title: titleOf(entry.data, entry.slug),
+      liveUrl: renderLiveUrl(readLiveUrlTemplate(collection.settings, entry.locale), {
+        slug: entry.slug,
+        locale: entry.locale,
+        collectionSlug: collection.slug,
+      }),
+      translations: siblings.map((row) => ({
+        id: row.id,
+        locale: row.locale,
+        slug: row.slug,
+        status: row.status as EntryStatus,
+        updatedAt: row.updatedAt.toISOString(),
+        title: titleOf(row.data, row.slug),
+        isDefaultLocale: row.locale === defaultCode,
+      })),
     };
   }
 

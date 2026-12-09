@@ -1,0 +1,76 @@
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Query,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { AuthGuard } from '../common/auth/auth.guard.ts';
+import { AdmitAdminKeyScope, ControlPlaneGuard } from '../common/auth/control-plane.guard.ts';
+import { TenancyInterceptor } from '../common/tenancy/tenancy.interceptor.ts';
+import { AuditInterceptor } from '../common/audit/audit.interceptor.ts';
+import type { KeysetPage } from '../common/keyset-cursor.ts';
+import {
+  CmsInvalidError,
+  CmsService,
+  ENTRY_STATUSES,
+  type CmsDirectoryOverview,
+  type CmsEntryDetailDto,
+  type CmsEntryDirectoryRow,
+} from '../modules/cms/cms.service.ts';
+
+const EntryListQuery = z.object({
+  collectionId: z.string().min(1).max(128).optional(),
+  status: z.enum(ENTRY_STATUSES).optional(),
+  locale: z.string().min(1).max(35).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+@Controller('v1/cms')
+@UseGuards(AuthGuard, ControlPlaneGuard)
+@UseInterceptors(TenancyInterceptor, AuditInterceptor)
+@AdmitAdminKeyScope('cms:read')
+export class CmsContentController {
+  constructor(private readonly cms: CmsService) {}
+
+  @Get('collections')
+  async collections(): Promise<CmsDirectoryOverview> {
+    return this.cms.listCollectionsWithCounts();
+  }
+
+  @Get('entries')
+  async entries(@Query() query: Record<string, unknown>): Promise<KeysetPage<CmsEntryDirectoryRow>> {
+    const parsed = EntryListQuery.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: `cms_invalid: ${parsed.error.issues[0]?.message ?? 'invalid query'}`,
+        code: 'cms_invalid',
+      });
+    }
+    return translate(() => this.cms.listEntriesPage(parsed.data));
+  }
+
+  @Get('entries/:id')
+  async entry(@Param('id') id: string): Promise<CmsEntryDetailDto> {
+    return translate(() => this.cms.getEntryDetail(id));
+  }
+}
+
+async function translate<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof CmsInvalidError) {
+      throw new BadRequestException({ message: err.message, code: err.code });
+    }
+    if (err instanceof NotFoundException) {
+      throw new NotFoundException({ message: err.message, code: 'cms_not_found' });
+    }
+    throw err;
+  }
+}

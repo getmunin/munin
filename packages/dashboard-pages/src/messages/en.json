@@ -530,7 +530,9 @@
         },
         "authorAgent": "Agent",
         "authorTeammate": "Teammate",
-        "authorSystem": "System"
+        "authorSystem": "System",
+        "cmsBooleanYes": "Yes",
+        "cmsBooleanNo": "No"
       },
       "relative": {
         "justNow": "just now",
@@ -1759,6 +1761,32 @@
         "emptyBodyText": "This document has no text.",
         "loadFailed": "Couldn't load this document",
         "gone": "This document no longer exists."
+      },
+      "cms": {
+        "collectionLabel": "Collection",
+        "allCollections": "All collections ({count})",
+        "statusLabel": "Status",
+        "allStatuses": "All statuses",
+        "localeLabel": "Language",
+        "allLocales": "All languages",
+        "status": {
+          "draft": "Draft",
+          "published": "Published",
+          "scheduled": "Scheduled",
+          "archived": "Archived"
+        },
+        "count": "{count, plural, one {# entry} other {# entries}}",
+        "countShown": "Matching entries",
+        "emptyTitle": "No CMS content yet",
+        "emptyBody": "When your agents create collections and entries, they show up here.",
+        "emptyFilteredTitle": "No entries match",
+        "emptyFilteredBody": "Loosen a filter to see more.",
+        "translationsLabel": "Translations",
+        "openLive": "Open live page",
+        "scheduledFor": "Publishes {when}",
+        "noFields": "This entry has no content yet.",
+        "loadFailed": "Couldn't load this entry",
+        "gone": "This entry no longer exists."
       }
     },
     "endUsers": {
@@ -3193,7 +3221,8 @@
     "outreach_broadcast_state": "Someone already decided on this broadcast. Refresh to see where it stands.",
     "journeys_draft_changed": "This journey changed while you were editing it. Reload to see the latest draft, then make your change again.",
     "journeys_node_exists": "A step with that id already exists. Choose another id.",
-    "kb_not_found": "We couldn't find this in the knowledge base. It may have been deleted."
+    "kb_not_found": "We couldn't find this in the knowledge base. It may have been deleted.",
+    "cms_not_found": "We couldn't find this in the CMS. It may have been deleted."
   },
   "footer": {
     "privacy": "Privacy",

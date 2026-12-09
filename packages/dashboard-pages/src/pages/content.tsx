@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useOrgHref, usePathname, useRouter } from '../i18n-navigation';
 import { ConsolePillTabs } from '../components/console-split';
+import { CmsView } from '../components/content/cms-view';
 import { KbView } from '../components/content/kb-view';
 import {
   CONTENT_BASE,
@@ -65,13 +66,13 @@ export function ContentPage({ selectedId = null }: { selectedId?: string | null 
       tabs={[
         { value: 'kb', label: t('views.kb') },
         { value: 'cms', label: t('views.cms') },
-        { value: 'media', label: t('views.media') },
       ]}
     />
   );
 
+  const View = route.view === 'cms' ? CmsView : KbView;
   return (
-    <KbView
+    <View
       key={route.view}
       selectedId={routeSelectedId}
       tabs={tabs}

@@ -1,3 +1,6 @@
+import type { CmsFieldDef, CmsRefExpanded } from '../dashboard/queue-panes/types';
+
+
 export type KbAudience = 'admin' | 'self_service';
 
 export interface KbSpaceSummary {
@@ -24,4 +27,79 @@ export interface KbDocumentRow {
 
 export interface KbDocumentDetail extends KbDocumentRow {
   body: string;
+}
+
+export const CMS_STATUSES = ['draft', 'published', 'scheduled', 'archived'] as const;
+export type CmsStatus = (typeof CMS_STATUSES)[number];
+
+export interface CmsCollectionSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  localized: boolean;
+  total: number;
+  counts: Record<CmsStatus, number>;
+}
+
+export interface CmsLocaleSummary {
+  id: string;
+  code: string;
+  name: string;
+  isDefault: boolean;
+  position: number;
+  entryCount: number;
+}
+
+export interface CmsOverview {
+  collections: CmsCollectionSummary[];
+  locales: CmsLocaleSummary[];
+}
+
+export interface CmsEntryRow {
+  id: string;
+  collectionId: string;
+  collectionSlug: string;
+  collectionName: string;
+  slug: string;
+  locale: string;
+  translationGroupId: string;
+  status: CmsStatus;
+  title: string;
+  version: number;
+  scheduledAt: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CmsEntryTranslation {
+  id: string;
+  locale: string;
+  slug: string;
+  status: CmsStatus;
+  updatedAt: string;
+  title: string;
+  isDefaultLocale: boolean;
+}
+
+export interface CmsEntryDetail {
+  id: string;
+  collectionId: string;
+  collectionSlug: string;
+  collectionName: string;
+  slug: string;
+  locale: string;
+  translationGroupId: string;
+  status: CmsStatus;
+  data: Record<string, unknown>;
+  refs?: Record<string, CmsRefExpanded>;
+  fields: CmsFieldDef[];
+  title: string;
+  liveUrl: string | null;
+  version: number;
+  scheduledAt: string | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  translations: CmsEntryTranslation[];
 }

@@ -8,6 +8,7 @@ import {
   type CmsFieldDef,
   type CmsRefExpanded,
 } from './queue-panes/types';
+import { useTranslations } from 'next-intl';
 import { Markdown } from './queue-panes/shared';
 
 export function FieldViewer({
@@ -23,6 +24,7 @@ export function FieldViewer({
   refs: Record<string, CmsRefExpanded> | undefined;
   entryLocale: string | undefined;
 }) {
+  const t = useTranslations('dashboard.overview.drawer');
   switch (field.type) {
     case 'markdown':
     case 'rich_text':
@@ -63,7 +65,7 @@ export function FieldViewer({
         />
       );
     case 'boolean':
-      return <ValueBox>{value === true ? 'true' : 'false'}</ValueBox>;
+      return <ValueBox>{value === true ? t('cmsBooleanYes') : t('cmsBooleanNo')}</ValueBox>;
     case 'date':
       return <ValueBox>{formatDateValue(value, false) || '—'}</ValueBox>;
     case 'datetime':
@@ -94,7 +96,7 @@ export function FieldViewer({
     case 'select':
     case 'integer':
     case 'number':
-      return <ValueBox>{asString(value) || '—'}</ValueBox>;
+      return <ValueBox>{scalarText(value) || '—'}</ValueBox>;
     default:
       return (
         <ValueBox>

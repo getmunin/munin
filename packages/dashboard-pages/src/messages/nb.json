@@ -530,7 +530,9 @@
         },
         "authorAgent": "Agent",
         "authorTeammate": "Teammedlem",
-        "authorSystem": "System"
+        "authorSystem": "System",
+        "cmsBooleanYes": "Ja",
+        "cmsBooleanNo": "Nei"
       },
       "relative": {
         "justNow": "akkurat nå",
@@ -1759,6 +1761,32 @@
         "emptyBodyText": "Dokumentet har ingen tekst.",
         "loadFailed": "Kunne ikke laste dokumentet",
         "gone": "Dokumentet finnes ikke lenger."
+      },
+      "cms": {
+        "collectionLabel": "Samling",
+        "allCollections": "Alle samlinger ({count})",
+        "statusLabel": "Status",
+        "allStatuses": "Alle statuser",
+        "localeLabel": "Språk",
+        "allLocales": "Alle språk",
+        "status": {
+          "draft": "Utkast",
+          "published": "Publisert",
+          "scheduled": "Planlagt",
+          "archived": "Arkivert"
+        },
+        "count": "{count, plural, one {# oppføring} other {# oppføringer}}",
+        "countShown": "Treff",
+        "emptyTitle": "Ingen CMS-innhold ennå",
+        "emptyBody": "Når agentene lager samlinger og oppføringer, dukker de opp her.",
+        "emptyFilteredTitle": "Ingen oppføringer passer",
+        "emptyFilteredBody": "Løsne på et filter for å se flere.",
+        "translationsLabel": "Oversettelser",
+        "openLive": "Åpne publisert side",
+        "scheduledFor": "Publiseres {when}",
+        "noFields": "Oppføringen har ikke noe innhold ennå.",
+        "loadFailed": "Kunne ikke laste oppføringen",
+        "gone": "Oppføringen finnes ikke lenger."
       }
     },
     "endUsers": {
@@ -3193,7 +3221,8 @@
     "outreach_broadcast_state": "Noen har allerede tatt stilling til denne utsendelsen. Oppdater for å se status.",
     "journeys_draft_changed": "Kundereisen ble endret mens du redigerte den. Last inn på nytt for å se siste utkast, og gjør endringen igjen.",
     "journeys_node_exists": "Et steg med den id-en finnes allerede. Velg en annen id.",
-    "kb_not_found": "Fant ikke dette i kunnskapsbasen. Det kan ha blitt slettet."
+    "kb_not_found": "Fant ikke dette i kunnskapsbasen. Det kan ha blitt slettet.",
+    "cms_not_found": "Fant ikke dette i CMS-et. Det kan ha blitt slettet."
   },
   "footer": {
     "privacy": "Personvern",

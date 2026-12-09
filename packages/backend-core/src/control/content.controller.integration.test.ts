@@ -148,6 +148,66 @@ interface DocRow {
       .returning();
     ids['candidate'] = candidate!.id;
 
+    await db.insert(schema.cmsLocales).values([
+      { orgId, code: 'nb', name: 'Norsk', isDefault: true, position: 0 },
+      { orgId, code: 'en', name: 'English', position: 1 },
+    ]);
+    const [collection] = await db
+      .insert(schema.cmsCollections)
+      .values({
+        orgId,
+        name: 'Articles',
+        slug: 'articles',
+        localized: true,
+        fields: [
+          { name: 'title', type: 'text', required: true },
+          { name: 'body', type: 'markdown' },
+        ],
+        settings: { liveUrl: 'https://acme.example.com/{locale}/{slug}' },
+      })
+      .returning();
+    ids['collection'] = collection!.id;
+    const cmsActor = { ...actor, contentHash: 'hash-cms' };
+    const [hello] = await db
+      .insert(schema.cmsEntries)
+      .values({
+        orgId,
+        collectionId: collection!.id,
+        slug: 'hello',
+        locale: 'nb',
+        status: 'published',
+        publishedAt: new Date('2026-02-01T09:00:00Z'),
+        data: { title: 'Hei verden', body: 'Velkommen.' },
+        ...cmsActor,
+      })
+      .returning();
+    ids['hello'] = hello!.id;
+    const [helloEn] = await db
+      .insert(schema.cmsEntries)
+      .values({
+        orgId,
+        collectionId: collection!.id,
+        slug: 'hello',
+        locale: 'en',
+        translationGroupId: hello!.translationGroupId,
+        data: { title: 'Hello world', body: 'Welcome.' },
+        ...cmsActor,
+      })
+      .returning();
+    ids['helloEn'] = helloEn!.id;
+    const [second] = await db
+      .insert(schema.cmsEntries)
+      .values({
+        orgId,
+        collectionId: collection!.id,
+        slug: 'second',
+        locale: 'nb',
+        data: { title: 'Andre artikkel' },
+        ...cmsActor,
+      })
+      .returning();
+    ids['second'] = second!.id;
+
     app = await createApp(AppModule, { logger: false });
     await app.listen(0, '127.0.0.1');
     const server = app.getHttpServer() as { address(): AddressInfo | string | null };
@@ -230,6 +290,103 @@ interface DocRow {
       const res = await get('/v1/kb/documents/kbd_missing');
       expect(res.status).toBe(404);
       expect(((await res.json()) as { code?: string }).code).toBe('kb_not_found');
+    });
+  });
+
+  describe('CMS', () => {
+    interface EntryRow {
+      id: string;
+      title: string;
+      status: string;
+      locale: string;
+      collectionName: string;
+    }
+
+    it('counts entries per collection, status and locale', async () => {
+      const body = await getJson<{
+        collections: { slug: string; total: number; counts: Record<string, number> }[];
+        locales: { code: string; entryCount: number; isDefault: boolean }[];
+      }>('/v1/cms/collections');
+      expect(body.collections).toEqual([
+        expect.objectContaining({
+          slug: 'articles',
+          total: 3,
+          counts: { draft: 2, published: 1, scheduled: 0, archived: 0 },
+        }),
+      ]);
+      expect(body.locales.map((l) => [l.code, l.entryCount, l.isDefault])).toEqual([
+        ['nb', 2, true],
+        ['en', 1, false],
+      ]);
+    });
+
+    it('lists entries with a derived title and filters by status, locale and collection', async () => {
+      const all = await getJson<Page<EntryRow>>('/v1/cms/entries');
+      expect(all.items).toHaveLength(3);
+      expect(all.items.find((e) => e.id === ids['hello'])).toMatchObject({
+        title: 'Hei verden',
+        collectionName: 'Articles',
+      });
+      expect(all.items[0]).not.toHaveProperty('data');
+
+      const drafts = await getJson<Page<EntryRow>>('/v1/cms/entries?status=draft');
+      expect(drafts.items.map((e) => e.id).sort()).toEqual([ids['helloEn'], ids['second']].sort());
+
+      const english = await getJson<Page<EntryRow>>('/v1/cms/entries?locale=en');
+      expect(english.items.map((e) => e.id)).toEqual([ids['helloEn']]);
+
+      const scoped = await getJson<Page<EntryRow>>(
+        `/v1/cms/entries?collectionId=${ids['collection']}&limit=2`,
+      );
+      expect(scoped.items).toHaveLength(2);
+      expect(scoped.nextCursor).not.toBeNull();
+      const rest = await getJson<Page<EntryRow>>(
+        `/v1/cms/entries?collectionId=${ids['collection']}&limit=2&cursor=${scoped.nextCursor}`,
+      );
+      expect(rest.items).toHaveLength(1);
+      expect(rest.nextCursor).toBeNull();
+    });
+
+    it('rejects an unknown status and a malformed cursor with coded 400s', async () => {
+      const status = await get('/v1/cms/entries?status=deleted');
+      expect(status.status).toBe(400);
+      expect(((await status.json()) as { code?: string }).code).toBe('cms_invalid');
+      const cursor = await get('/v1/cms/entries?cursor=nope');
+      expect(cursor.status).toBe(400);
+      expect(((await cursor.json()) as { code?: string }).code).toBe('cms_invalid_cursor');
+    });
+
+    it('returns an entry with its fields, live link and translations', async () => {
+      const entry = await getJson<{
+        title: string;
+        collectionName: string;
+        fields: { name: string }[];
+        data: Record<string, unknown>;
+        liveUrl: string | null;
+        translations: { id: string; locale: string; title: string; isDefaultLocale: boolean }[];
+      }>(`/v1/cms/entries/${ids['hello']}`);
+      expect(entry.title).toBe('Hei verden');
+      expect(entry.collectionName).toBe('Articles');
+      expect(entry.fields.map((f) => f.name)).toEqual(['title', 'body']);
+      expect(entry.data).toMatchObject({ body: 'Velkommen.' });
+      expect(entry.liveUrl).toBe('https://acme.example.com/nb/hello');
+      expect(entry.translations.map((t) => [t.locale, t.title, t.isDefaultLocale])).toEqual([
+        ['en', 'Hello world', false],
+        ['nb', 'Hei verden', true],
+      ]);
+    });
+
+    it('answers a missing entry with a coded 404', async () => {
+      const res = await get('/v1/cms/entries/cme_missing');
+      expect(res.status).toBe(404);
+      expect(((await res.json()) as { code?: string }).code).toBe('cms_not_found');
+    });
+
+    it('requires a session instead of falling through to the public delivery routes', async () => {
+      for (const path of ['/v1/cms/entries/cme_missing', '/v1/cms/entries', '/v1/cms/collections']) {
+        const res = await fetch(`${baseUrl}${path}`);
+        expect(res.status).toBe(401);
+      }
     });
   });
 });

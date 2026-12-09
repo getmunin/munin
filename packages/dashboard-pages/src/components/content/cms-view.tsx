@@ -1,0 +1,226 @@
+'use client';
+
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { FileText } from 'lucide-react';
+import { api } from '../../api';
+import { useConsoleSplit } from '../console-split';
+import { ConsoleFilterSelect } from '../console-search-input';
+import { LoadFailed } from '../load-failed';
+import { QueueRow, RowTime } from '../dashboard/queue-row';
+import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
+import { useRelative } from '../../lib/use-relative';
+import { contentPath } from '../../lib/content-route';
+import {
+  ContentHeader,
+  ContentList,
+  ContentPanePlaceholder,
+  ContentSplit,
+  RowGlyph,
+} from './content-shell';
+import { CmsEntryPane } from './cms-entry-pane';
+import { CmsStatusPill, LocaleChip } from './cms-status';
+import { usePagedList } from './use-paged-list';
+import { useQueryState } from './use-query-state';
+import { CMS_STATUSES, type CmsEntryRow, type CmsOverview, type CmsStatus } from './types';
+
+const QUERY_KEYS = ['collection', 'status', 'locale'] as const;
+
+function isStatus(value: string): value is CmsStatus {
+  return (CMS_STATUSES as readonly string[]).includes(value);
+}
+
+export function CmsView({
+  selectedId,
+  tabs,
+  go,
+  autoSelect,
+}: {
+  selectedId: string | null;
+  tabs: ReactNode;
+  go: (path: string, replace?: boolean) => void;
+  autoSelect: boolean;
+}) {
+  const t = useTranslations('dashboard.content');
+  const split = useConsoleSplit();
+  const relative = useRelative();
+  const buildLoadFailedProps = useSettingsLoadFailedProps();
+  const [query, setQuery] = useQueryState(QUERY_KEYS);
+  const [overview, setOverview] = useState<CmsOverview | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api<CmsOverview>('/v1/cms/collections')
+      .then((res) => {
+        if (!cancelled) setOverview(res);
+      })
+      .catch(() => {
+        if (!cancelled) setOverview({ collections: [], locales: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const collectionId = query?.collection ?? '';
+  const status = query && isStatus(query.status) ? query.status : '';
+  const locale = query?.locale ?? '';
+  const path = useMemo(() => {
+    if (!query) return null;
+    const params = new URLSearchParams();
+    if (collectionId) params.set('collectionId', collectionId);
+    if (status) params.set('status', status);
+    if (locale) params.set('locale', locale);
+    const search = params.toString();
+    return `/v1/cms/entries${search ? `?${search}` : ''}`;
+  }, [query, collectionId, status, locale]);
+  const list = usePagedList<CmsEntryRow>(path);
+
+  const collections = useMemo(() => overview?.collections ?? [], [overview]);
+  const locales = useMemo(() => overview?.locales ?? [], [overview]);
+  const selectedCollection = collections.find((c) => c.id === collectionId);
+  const statusCounts = useMemo(() => {
+    const scope = selectedCollection ? [selectedCollection] : collections;
+    const counts: Record<CmsStatus, number> = { draft: 0, published: 0, scheduled: 0, archived: 0 };
+    for (const c of scope) for (const s of CMS_STATUSES) counts[s] += c.counts[s];
+    return counts;
+  }, [collections, selectedCollection]);
+  const totalAll = collections.reduce((sum, c) => sum + c.total, 0);
+  const multiLocale = locales.length > 1;
+  const filtering = Boolean(collectionId || status || locale);
+  const exactCount =
+    !locale && !filtering
+      ? totalAll
+      : !locale && selectedCollection && !status
+        ? selectedCollection.total
+        : !locale && status
+          ? statusCounts[status]
+          : null;
+
+  const firstId = list.items[0]?.id ?? null;
+  useEffect(() => {
+    if (!autoSelect || selectedId || !list.settled || !firstId) return;
+    go(contentPath('cms', firstId), true);
+  }, [autoSelect, selectedId, list.settled, firstId, go]);
+
+  if (list.error && !list.loaded) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4 py-12 md:px-10">
+        <LoadFailed {...buildLoadFailedProps('content', list.error, list.retry, list.retrying)} />
+      </div>
+    );
+  }
+
+  const header = (
+    <ContentHeader title={t('title')} tabs={tabs}>
+      <ConsoleFilterSelect
+        value={collectionId}
+        onChange={(value) => setQuery({ collection: value || null })}
+        label={t('cms.collectionLabel')}
+        className="flex-[2_1_12rem]"
+      >
+        <option value="">{t('cms.allCollections', { count: totalAll })}</option>
+        {collections.map((c) => (
+          <option key={c.id} value={c.id}>
+            {t('kb.spaceOption', { name: c.name, count: c.total })}
+          </option>
+        ))}
+      </ConsoleFilterSelect>
+      <ConsoleFilterSelect
+        value={status}
+        onChange={(value) => setQuery({ status: value || null })}
+        label={t('cms.statusLabel')}
+      >
+        <option value="">{t('cms.allStatuses')}</option>
+        {CMS_STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {t('kb.spaceOption', { name: t(`cms.status.${s}`), count: statusCounts[s] })}
+          </option>
+        ))}
+      </ConsoleFilterSelect>
+      {multiLocale ? (
+        <ConsoleFilterSelect
+          value={locale}
+          onChange={(value) => setQuery({ locale: value || null })}
+          label={t('cms.localeLabel')}
+          className="flex-[1_1_7rem]"
+        >
+          <option value="">{t('cms.allLocales')}</option>
+          {locales.map((l) => (
+            <option key={l.code} value={l.code}>
+              {t('kb.spaceOption', { name: l.name, count: l.entryCount })}
+            </option>
+          ))}
+        </ConsoleFilterSelect>
+      ) : null}
+    </ContentHeader>
+  );
+
+  const empty =
+    list.items.length > 0
+      ? null
+      : filtering
+        ? { title: t('cms.emptyFilteredTitle'), body: t('cms.emptyFilteredBody') }
+        : { title: t('cms.emptyTitle'), body: t('cms.emptyBody'), tone: 'welcome' as const };
+
+  return (
+    <ContentSplit
+      split={split}
+      selectedId={selectedId}
+      header={header}
+      list={
+        <ContentList
+          busy={!list.settled}
+          loaded={list.loaded}
+          countLabel={
+            list.items.length > 0
+              ? exactCount !== null
+                ? t('cms.count', { count: exactCount })
+                : t('cms.countShown')
+              : null
+          }
+          empty={empty}
+          hasMore={list.nextCursor !== null}
+          loadingMore={list.loadingMore}
+          onLoadMore={() => void list.loadMore()}
+        >
+          {list.items.map((entry) => (
+            <QueueRow
+              key={entry.id}
+              active={entry.id === selectedId}
+              onSelect={() => go(contentPath('cms', entry.id))}
+              codeWidth="icon"
+              code={
+                <RowGlyph>
+                  <FileText className="size-4" />
+                </RowGlyph>
+              }
+              title={entry.title}
+              meta={
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {multiLocale ? <LocaleChip code={entry.locale} /> : null}
+                  <span className="truncate">{collectionId ? entry.slug : entry.collectionName}</span>
+                </span>
+              }
+              trailing={
+                <span className="flex flex-col items-end gap-1.5">
+                  <RowTime>{relative(entry.updatedAt)}</RowTime>
+                  {entry.status !== 'published' ? <CmsStatusPill status={entry.status} /> : null}
+                </span>
+              }
+            />
+          ))}
+        </ContentList>
+      }
+      pane={
+        selectedId ? (
+          <CmsEntryPane key={selectedId} entryId={selectedId} go={go} />
+        ) : (
+          <ContentPanePlaceholder>
+            {list.loaded && list.items.length === 0 ? t('selectNone') : t('selectEmpty')}
+          </ContentPanePlaceholder>
+        )
+      }
+    />
+  );
+}

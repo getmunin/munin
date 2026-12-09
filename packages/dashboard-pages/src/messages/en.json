@@ -195,6 +195,7 @@
     "skills": "Skills",
     "partner": "Partner",
     "journeys": "Journeys",
+    "content": "Content",
     "automation": "Automation",
     "review": "Review",
     "openMenu": "Open menu",
@@ -1724,6 +1725,42 @@
         }
       }
     },
+    "content": {
+      "title": "Content",
+      "viewsLabel": "Content views",
+      "views": {
+        "kb": "Knowledge base",
+        "cms": "CMS",
+        "media": "Media"
+      },
+      "backToList": "Back to the list",
+      "selectEmpty": "Pick something in the list to read it.",
+      "selectNone": "Nothing to show here yet.",
+      "readOnlyHint": "Changes are made by your agents and approved in Review.",
+      "opensInNewTab": "(opens in a new tab)",
+      "kb": {
+        "spaceLabel": "Space",
+        "allSpaces": "All knowledge ({count})",
+        "spaceOption": "{name} ({count})",
+        "groupKnowledge": "Knowledge",
+        "groupImported": "Imported from website",
+        "groupAgent": "Agent setup",
+        "count": "{count, plural, one {# document} other {# documents}}",
+        "emptyTitle": "The knowledge base is empty",
+        "emptyBody": "When your agents write articles or import your website, the documents show up here.",
+        "emptyFilteredTitle": "No documents in this space",
+        "emptyFilteredBody": "Pick another space, or show all knowledge.",
+        "untitled": "Untitled",
+        "unknownSpace": "Knowledge base",
+        "meta": "Version {version} · updated {when}",
+        "audienceInternal": "Internal only",
+        "audienceCustomers": "Customer-facing",
+        "agentConfigNotice": "This document configures your support agent. Changing it changes how the agent answers.",
+        "emptyBodyText": "This document has no text.",
+        "loadFailed": "Couldn't load this document",
+        "gone": "This document no longer exists."
+      }
+    },
     "endUsers": {
       "eyebrow": "Access · End-users",
       "title": "Everyone you've <em>talked to</em>.",
@@ -3155,7 +3192,8 @@
     "outreach_broadcast_empty_audience": "Nobody in the segment can receive this broadcast, so there's nothing to approve.",
     "outreach_broadcast_state": "Someone already decided on this broadcast. Refresh to see where it stands.",
     "journeys_draft_changed": "This journey changed while you were editing it. Reload to see the latest draft, then make your change again.",
-    "journeys_node_exists": "A step with that id already exists. Choose another id."
+    "journeys_node_exists": "A step with that id already exists. Choose another id.",
+    "kb_not_found": "We couldn't find this in the knowledge base. It may have been deleted."
   },
   "footer": {
     "privacy": "Privacy",

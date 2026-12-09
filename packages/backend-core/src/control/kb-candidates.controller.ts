@@ -5,6 +5,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -28,9 +29,12 @@ import {
   type CurationCandidateDto,
   type CurationCandidateSummary,
   type CurationDecisionDto,
+  type DocumentDirectoryRow,
   type DocumentDto,
   type SpaceDto,
+  type SpaceWithCountDto,
 } from '../modules/kb/kb.service.ts';
+import type { KeysetPage } from '../common/keyset-cursor.ts';
 
 class PublishCandidateBody extends createZodDto(
   z.object({
@@ -62,6 +66,13 @@ class DismissCandidateBody extends createZodDto(
     reason: z.string().min(1).max(500).optional(),
   }),
 ) {}
+
+const DocumentListQuery = z.object({
+  spaceId: z.string().min(1).max(128).optional(),
+  tag: z.string().min(1).max(200).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().positive().max(200).optional(),
+});
 
 interface CandidateListResponse {
   items: CurationCandidateSummary[];
@@ -168,6 +179,11 @@ export class KbSpacesController {
   async list(): Promise<SpaceDto[]> {
     return this.kb.listSpaces();
   }
+
+  @Get('summary')
+  async summary(): Promise<{ spaces: SpaceWithCountDto[] }> {
+    return { spaces: await this.kb.listSpacesWithCounts() };
+  }
 }
 
 @Controller('v1/kb/documents')
@@ -177,9 +193,16 @@ export class KbSpacesController {
 export class KbDocumentsController {
   constructor(private readonly kb: KbService) {}
 
+  @Get()
+  async list(@Query() query: unknown): Promise<KeysetPage<DocumentDirectoryRow>> {
+    const parsed = DocumentListQuery.safeParse(query);
+    if (!parsed.success) throw new BadRequestException(parsed.error.message);
+    return translate(() => this.kb.listDocumentsPage(parsed.data));
+  }
+
   @Get(':id')
   async get(@Param('id') id: string): Promise<DocumentDto> {
-    return translate(() => this.kb.getDocument(id));
+    return translateRead(() => this.kb.getDocument(id));
   }
 }
 
@@ -206,6 +229,19 @@ export class KbCurationDecisionsController {
     );
     return { items };
   }
+}
+
+function translateRead<T>(fn: () => Promise<T>): Promise<T> {
+  return translate(async () => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof KbNotFoundError) {
+        throw new NotFoundException({ message: err.message, code: err.code });
+      }
+      throw err;
+    }
+  });
 }
 
 async function translate<T>(fn: () => Promise<T>): Promise<T> {

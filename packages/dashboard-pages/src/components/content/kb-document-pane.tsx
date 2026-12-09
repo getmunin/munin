@@ -1,0 +1,161 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { ExternalLink } from 'lucide-react';
+import { PageSpinner, Pill } from '@getmunin/ui';
+import { api, ApiError } from '../../api';
+import { LoadFailed } from '../load-failed';
+import { useDocumentTitleDetail } from '../document-title';
+import { Markdown, PaneHeader } from '../dashboard/queue-panes/shared';
+import { PaneNotice } from '../dashboard/pane-notice';
+import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
+import { useRelativeAgo } from '../../lib/use-relative';
+import { isAgentConfigDoc } from '../../lib/kb-spaces';
+import { sourceHost, stripLeadingHeading } from '../../lib/content-route';
+import { ContentGone, ReadOnlyHint } from './content-shell';
+import type { KbDocumentDetail, KbSpaceSummary } from './types';
+
+export function useDetail<T>(path: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [retrying, setRetrying] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const next = await api<T>(path);
+      setData(next);
+      setError(null);
+    } catch (err) {
+      if (err instanceof ApiError) setError(err);
+    }
+  }, [path]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api<T>(path)
+      .then((next) => {
+        if (cancelled) return;
+        setData(next);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled && err instanceof ApiError) setError(err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [path]);
+
+  const retry = useCallback(async () => {
+    setRetrying(true);
+    try {
+      await load();
+    } finally {
+      setRetrying(false);
+    }
+  }, [load]);
+
+  return { data, error, retrying, retry, reload: load };
+}
+
+export function KbDocumentPane({
+  documentId,
+  spaces,
+}: {
+  documentId: string;
+  spaces: Map<string, KbSpaceSummary>;
+}) {
+  const t = useTranslations('dashboard.content');
+  const ago = useRelativeAgo();
+  const buildPaneLoadFailedProps = usePaneLoadFailedProps();
+  const { data: doc, error, retrying, retry } = useDetail<KbDocumentDetail>(
+    `/v1/kb/documents/${encodeURIComponent(documentId)}`,
+  );
+  useDocumentTitleDetail(doc?.title);
+
+  if (error && !doc) {
+    if (error.status === 404) return <ContentGone>{t('kb.gone')}</ContentGone>;
+    return (
+      <section className="flex min-h-0 flex-col justify-center bg-paper px-8 dark:bg-background" role="alert">
+        <LoadFailed
+          {...buildPaneLoadFailedProps(
+            t('kb.loadFailed'),
+            'Content · document fetch failed',
+            error,
+            () => void retry(),
+            retrying,
+          )}
+        />
+      </section>
+    );
+  }
+
+  if (!doc) {
+    return (
+      <section className="flex min-h-0 flex-col bg-paper dark:bg-background">
+        <PageSpinner className="flex-1" />
+      </section>
+    );
+  }
+
+  const space = spaces.get(doc.spaceId);
+  const agentConfig = isAgentConfigDoc(space?.slug, doc.slug, doc.isSystem);
+  const host = sourceHost(doc.sourceUrl);
+  const body = stripLeadingHeading(doc.body, doc.title);
+
+  return (
+    <section className="flex min-h-0 flex-col overflow-y-auto bg-paper dark:bg-background">
+      <PaneHeader
+        kind="kb"
+        pillLabel={space?.name ?? t('kb.unknownSpace')}
+        title={doc.title || t('kb.untitled')}
+        meta={t('kb.meta', { version: doc.version, when: ago(doc.updatedAt) })}
+        closeLabel={t('backToList')}
+        below={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Pill tone="draft" marker="none">
+              {doc.audiences.includes('self_service')
+                ? t('kb.audienceCustomers')
+                : t('kb.audienceInternal')}
+            </Pill>
+            {doc.tags
+              .filter((tag) => !tag.includes(':'))
+              .map((tag) => (
+                <Pill key={tag} tone="draft" marker="none">
+                  {tag}
+                </Pill>
+              ))}
+            {doc.sourceUrl && host ? (
+              <a
+                href={doc.sourceUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-ink-label underline-offset-2 hover:text-ink hover:underline dark:hover:text-foreground"
+              >
+                {host}
+                <ExternalLink aria-hidden className="size-3" />
+                <span className="sr-only">{t('opensInNewTab')}</span>
+              </a>
+            ) : null}
+          </div>
+        }
+      />
+      {agentConfig ? (
+        <PaneNotice tone="info" className="mx-5 mt-5 md:mx-7">
+          {t('kb.agentConfigNotice')}
+        </PaneNotice>
+      ) : null}
+      <article className="flex-1 px-5 py-6 text-[15px] leading-relaxed text-ink md:px-7 dark:text-foreground">
+        <div className="max-w-[68ch]">
+          {body.trim() ? (
+            <Markdown variant="document">{body}</Markdown>
+          ) : (
+            <p className="text-ink-mute">{t('kb.emptyBodyText')}</p>
+          )}
+        </div>
+      </article>
+      <ReadOnlyHint />
+    </section>
+  );
+}

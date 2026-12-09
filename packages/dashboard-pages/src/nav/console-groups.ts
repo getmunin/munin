@@ -27,6 +27,7 @@ export const OSS_CONSOLE_GROUPS: ConsoleNavGroup[] = [
       { href: '/dashboard/review', labelKey: 'review', badge: 'review', adminOnly: true },
       { href: '/dashboard/automation', labelKey: 'automation', adminOnly: true },
       { href: '/dashboard/journeys', labelKey: 'journeys', adminOnly: true },
+      { href: '/dashboard/content', labelKey: 'content', adminOnly: true },
     ],
   },
   {

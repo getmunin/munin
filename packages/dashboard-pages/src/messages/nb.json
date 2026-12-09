@@ -195,6 +195,7 @@
     "skills": "Ferdigheter",
     "partner": "Partner",
     "journeys": "Kundereiser",
+    "content": "Innhold",
     "automation": "Automatisering",
     "review": "Godkjenning",
     "openMenu": "Åpne meny",
@@ -1724,6 +1725,42 @@
         }
       }
     },
+    "content": {
+      "title": "Innhold",
+      "viewsLabel": "Innholdsvisninger",
+      "views": {
+        "kb": "Kunnskapsbase",
+        "cms": "CMS",
+        "media": "Medier"
+      },
+      "backToList": "Tilbake til listen",
+      "selectEmpty": "Velg noe i listen for å lese det.",
+      "selectNone": "Ingenting å vise her ennå.",
+      "readOnlyHint": "Endringer gjøres av agentene og godkjennes under Godkjenning.",
+      "opensInNewTab": "(åpnes i ny fane)",
+      "kb": {
+        "spaceLabel": "Område",
+        "allSpaces": "All kunnskap ({count})",
+        "spaceOption": "{name} ({count})",
+        "groupKnowledge": "Kunnskap",
+        "groupImported": "Importert fra nettsted",
+        "groupAgent": "Agentoppsett",
+        "count": "{count, plural, one {# dokument} other {# dokumenter}}",
+        "emptyTitle": "Kunnskapsbasen er tom",
+        "emptyBody": "Når agentene skriver artikler eller importerer nettstedet ditt, dukker dokumentene opp her.",
+        "emptyFilteredTitle": "Ingen dokumenter i dette området",
+        "emptyFilteredBody": "Velg et annet område, eller vis all kunnskap.",
+        "untitled": "Uten tittel",
+        "unknownSpace": "Kunnskapsbase",
+        "meta": "Versjon {version} · oppdatert {when}",
+        "audienceInternal": "Bare internt",
+        "audienceCustomers": "Brukes mot kunder",
+        "agentConfigNotice": "Dette dokumentet styrer supportagenten. Endrer du det, endrer du hvordan agenten svarer.",
+        "emptyBodyText": "Dokumentet har ingen tekst.",
+        "loadFailed": "Kunne ikke laste dokumentet",
+        "gone": "Dokumentet finnes ikke lenger."
+      }
+    },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",
       "title": "Alle du har <em>snakket med</em>.",
@@ -3155,7 +3192,8 @@
     "outreach_broadcast_empty_audience": "Ingen i segmentet kan motta denne utsendelsen, så det er ingenting å godkjenne.",
     "outreach_broadcast_state": "Noen har allerede tatt stilling til denne utsendelsen. Oppdater for å se status.",
     "journeys_draft_changed": "Kundereisen ble endret mens du redigerte den. Last inn på nytt for å se siste utkast, og gjør endringen igjen.",
-    "journeys_node_exists": "Et steg med den id-en finnes allerede. Velg en annen id."
+    "journeys_node_exists": "Et steg med den id-en finnes allerede. Velg en annen id.",
+    "kb_not_found": "Fant ikke dette i kunnskapsbasen. Det kan ha blitt slettet."
   },
   "footer": {
     "privacy": "Personvern",

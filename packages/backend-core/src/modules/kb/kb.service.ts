@@ -1,5 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { schema } from '@getmunin/db';
 import { newImportResult, resolveId } from '../../common/transfer/transfer.helpers.ts';
 import {
@@ -12,6 +12,7 @@ import type { IdMap, ImportResult } from '../../common/transfer/transfer.types.t
 import {
   chunkDocument,
   contentHash,
+  AGENT_RUNTIME_PROMPT_SPACE_SLUG,
   getCurrentContext,
   isSystemRuntimeDoc,
   WebhookDispatcher,
@@ -25,6 +26,13 @@ import {
   type TextReplacement,
 } from '../../common/text-replacements.ts';
 import { countWords, SUMMARY_LEAD_CHARS } from '../cms/cms.summary.ts';
+import {
+  decodeKeysetCursor,
+  keysetBefore,
+  keysetOrder,
+  toKeysetPage,
+  type KeysetPage,
+} from '../../common/keyset-cursor.ts';
 
 const AUDIENCES: readonly Audience[] = ['admin', 'self_service'];
 
@@ -168,6 +176,15 @@ export interface DocumentSummary {
   updatedAt: string;
 }
 
+export interface SpaceWithCountDto extends SpaceDto {
+  documentCount: number;
+}
+
+export interface DocumentDirectoryRow extends DocumentSummary {
+  isSystem: boolean;
+  createdAt: string;
+}
+
 export interface VersionDto {
   id: string;
   documentId: string;
@@ -289,6 +306,85 @@ export class KbService {
       tags: r.tags,
       updatedAt: r.updatedAt.toISOString(),
     }));
+  }
+
+  async listSpacesWithCounts(): Promise<SpaceWithCountDto[]> {
+    const ctx = getCurrentContext();
+    const documentCount = sql<number>`count(${schema.kbDocuments.id})::int`;
+    const rows = await ctx.db
+      .select({ space: schema.kbSpaces, documentCount })
+      .from(schema.kbSpaces)
+      .leftJoin(schema.kbDocuments, eq(schema.kbDocuments.spaceId, schema.kbSpaces.id))
+      .where(ne(schema.kbSpaces.slug, CURATION_INBOX_SLUG))
+      .groupBy(schema.kbSpaces.id)
+      .orderBy(asc(schema.kbSpaces.name));
+    return rows.map((r) => ({ ...toSpaceDto(r.space), documentCount: Number(r.documentCount) }));
+  }
+
+  async listDocumentsPage(input: {
+    spaceId?: string;
+    tag?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<DocumentDirectoryRow>> {
+    const ctx = getCurrentContext();
+    const limit = clampLimit(input.limit, 50, 200);
+    const hiddenSlugs = input.spaceId
+      ? [CURATION_INBOX_SLUG]
+      : [CURATION_INBOX_SLUG, AGENT_RUNTIME_PROMPT_SPACE_SLUG];
+    const filters = [
+      notInArray(
+        schema.kbDocuments.spaceId,
+        ctx.db
+          .select({ id: schema.kbSpaces.id })
+          .from(schema.kbSpaces)
+          .where(inArray(schema.kbSpaces.slug, hiddenSlugs)),
+      ),
+    ];
+    if (input.spaceId) filters.push(eq(schema.kbDocuments.spaceId, input.spaceId));
+    if (input.tag) {
+      filters.push(sql`${schema.kbDocuments.tags} @> ${JSON.stringify([input.tag])}::jsonb`);
+    }
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new KbInvalidError('cursor is not valid', 'kb_invalid_cursor');
+      filters.push(keysetBefore(schema.kbDocuments.updatedAt, schema.kbDocuments.id, cursor));
+    }
+    const rows = await ctx.db
+      .select({
+        id: schema.kbDocuments.id,
+        spaceId: schema.kbDocuments.spaceId,
+        slug: schema.kbDocuments.slug,
+        title: schema.kbDocuments.title,
+        sourceUrl: schema.kbDocuments.sourceUrl,
+        audiences: schema.kbDocuments.audiences,
+        version: schema.kbDocuments.version,
+        tags: schema.kbDocuments.tags,
+        isSystem: schema.kbDocuments.isSystem,
+        createdAt: schema.kbDocuments.createdAt,
+        updatedAt: schema.kbDocuments.updatedAt,
+      })
+      .from(schema.kbDocuments)
+      .where(and(...filters))
+      .orderBy(...keysetOrder(schema.kbDocuments.updatedAt, schema.kbDocuments.id))
+      .limit(limit + 1);
+    const page = toKeysetPage(rows, limit, (r) => ({ at: r.updatedAt, id: r.id }));
+    return {
+      nextCursor: page.nextCursor,
+      items: page.items.map((r) => ({
+        id: r.id,
+        spaceId: r.spaceId,
+        slug: r.slug,
+        title: r.title,
+        sourceUrl: r.sourceUrl,
+        audiences: r.audiences,
+        version: r.version,
+        tags: r.tags,
+        isSystem: r.isSystem,
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+      })),
+    };
   }
 
   async getDocument(id: string): Promise<DocumentDto> {

@@ -9290,6 +9290,50 @@
         ]
       }
     },
+    "/v1/kb/spaces/summary": {
+      "get": {
+        "operationId": "KbSpacesController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "KbSpaces"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/kb/documents": {
+      "get": {
+        "operationId": "KbDocumentsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "KbDocuments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/kb/documents/{id}": {
       "get": {
         "operationId": "KbDocumentsController_get",

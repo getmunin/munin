@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { ArrowRight } from 'lucide-react';
 import { Button, PageSpinner, Pill, buttonVariants, cn } from '@getmunin/ui';
 import { api, ApiError } from '../../api';
 import { Link } from '../../i18n-navigation';
@@ -119,7 +120,7 @@ function Item({ title, meta, trailing }: { title: ReactNode; meta?: ReactNode; t
   return (
     <li className="flex min-w-0 items-start justify-between gap-3 py-3">
       <div className="min-w-0">
-        <div className="break-words text-base font-medium text-ink dark:text-foreground">{title}</div>
+        <div className="break-words text-base text-ink dark:text-foreground">{title}</div>
         {meta ? <div className="mt-0.5 text-sm text-ink-mute dark:text-foreground/60">{meta}</div> : null}
       </div>
       {trailing ? <div className="shrink-0 pt-px">{trailing}</div> : null}
@@ -179,7 +180,7 @@ function NextMove({ move }: { move: NonNullable<ContactProfileDto['nextMove']> }
           onTeam ? 'bg-ink dark:bg-foreground' : 'bg-ink-mute/45 dark:bg-foreground/45',
         )}
       />
-      <span className="min-w-0">
+      <span className="min-w-0 flex-1">
         <span className="font-medium text-ink underline-offset-[3px] group-hover:underline dark:text-foreground">
           {onTeam ? t('team') : t('contact')}
         </span>
@@ -188,6 +189,10 @@ function NextMove({ move }: { move: NonNullable<ContactProfileDto['nextMove']> }
           {onTeam ? t('teamSince', { when: since(move.since) }) : t('contactSince', { when: since(move.since) })}
         </span>
       </span>
+      <ArrowRight
+        aria-hidden
+        className="size-4 shrink-0 text-ink-mute transition-transform duration-fast ease-munin group-hover:translate-x-0.5 dark:text-foreground/60"
+      />
     </Link>
   );
 }
@@ -306,17 +311,17 @@ export function ContactPane({
     {
       key: 'conversations',
       value: stats.conversations,
-      label: t('insight.conversations'),
+      label: t('insight.conversations', { count: stats.conversations }),
       note: stats.openConversations > 0 ? t('insight.open', { count: stats.openConversations }) : null,
     },
-    { key: 'messages', value: stats.messagesFromContact, label: t('insight.messages'), note: null },
+    { key: 'messages', value: stats.messagesFromContact, label: t('insight.messages', { count: stats.messagesFromContact }), note: null },
     {
       key: 'emails',
       value: stats.outreachSent + stats.broadcastsReceived,
-      label: t('insight.emailsSent'),
+      label: t('insight.emailsSent', { count: stats.outreachSent + stats.broadcastsReceived }),
       note: null,
     },
-    { key: 'pageViews', value: stats.pageViews30d, label: t('insight.pageViews'), note: null },
+    { key: 'pageViews', value: stats.pageViews30d, label: t('insight.pageViews', { count: stats.pageViews30d }), note: null },
   ].filter((figure) => figure.value > 0);
   const header = headerConversation(profile.nextMove, stats);
   const conversationsHref = `/dashboard/conversations?contact=${encodeURIComponent(contact.id)}`;
@@ -406,13 +411,14 @@ export function ContactPane({
       </header>
 
       {profile.mergedInto || profile.duplicates.length > 0 ? (
-        <div className="flex flex-col gap-2 px-5 pt-5 md:px-8">
+        <div className="flex flex-col gap-3 px-5 pt-6 md:px-8">
           {profile.mergedInto ? (
             <PaneNotice
               tone="info"
+              size="md"
               eyebrow={t('notices.mergedTitle')}
               action={
-                <Link href={contactPath(profile.mergedInto.id)} className={cn(ITEM_LINK, 'text-sm font-medium')}>
+                <Link href={contactPath(profile.mergedInto.id)} className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}>
                   {t('notices.openKept', { name: profile.mergedInto.name ?? t('unnamed') })}
                 </Link>
               }
@@ -424,11 +430,12 @@ export function ContactPane({
             <PaneNotice
               key={duplicate.proposalId}
               tone="info"
+              size="md"
               eyebrow={t('notices.duplicateTitle')}
               action={
                 <Link
                   href={`/dashboard/review/${duplicate.proposalId}`}
-                  className={cn(ITEM_LINK, 'text-sm font-medium')}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0')}
                 >
                   {t('notices.reviewDuplicate')}
                 </Link>

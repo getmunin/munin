@@ -23,7 +23,7 @@ function Row({ title, meta, trailing }: { title: ReactNode; meta?: ReactNode; tr
   return (
     <li className="flex min-w-0 items-start justify-between gap-3 py-3">
       <div className="min-w-0">
-        <div className="break-words text-base font-medium text-ink dark:text-foreground">{title}</div>
+        <div className="break-words text-base text-ink dark:text-foreground">{title}</div>
         {meta ? <div className={`mt-0.5 ${MUTE}`}>{meta}</div> : null}
       </div>
       {trailing ? <div className="shrink-0 pt-px text-base tabular-nums text-ink dark:text-foreground">{trailing}</div> : null}

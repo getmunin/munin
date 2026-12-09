@@ -55,6 +55,7 @@ export function ContentList({
   busy,
   loaded,
   countLabel,
+  countNote,
   empty,
   hasMore,
   loadingMore,
@@ -64,6 +65,7 @@ export function ContentList({
   busy: boolean;
   loaded: boolean;
   countLabel: string | null;
+  countNote?: ReactNode;
   empty: { title: string; body: string; tone?: 'quiet' | 'welcome' } | null;
   hasMore: boolean;
   loadingMore: boolean;
@@ -77,7 +79,9 @@ export function ContentList({
       className="relative pb-6 md:min-h-0 md:flex-1 md:overflow-y-auto"
     >
       {!loaded ? <ConsoleRowsSkeleton /> : null}
-      {loaded && countLabel ? <ConsoleSectionLabel>{countLabel}</ConsoleSectionLabel> : null}
+      {loaded && countLabel ? (
+        <ConsoleSectionLabel note={countNote}>{countLabel}</ConsoleSectionLabel>
+      ) : null}
       {loaded && empty ? (
         <ConsoleListEmpty title={empty.title} body={empty.body} tone={empty.tone} />
       ) : null}

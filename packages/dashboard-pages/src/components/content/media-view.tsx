@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { LayoutGrid, List } from 'lucide-react';
 import { cn } from '@getmunin/ui';
 import { useConsoleSplit } from '../console-split';
 import { ConsoleSearchInput } from '../console-search-input';
@@ -10,7 +11,9 @@ import { LoadFailed } from '../load-failed';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
 import { contentPath } from '../../lib/content-route';
 import { ASSET_KINDS, fileExtension, formatBytes, isAssetKind } from '../../lib/asset-kind';
-import { ContentHeader, ContentList, ContentPanePlaceholder, ContentSplit } from './content-shell';
+import { ContentHeader, ContentList, ContentPanePlaceholder, ContentSplit, RowGlyph } from './content-shell';
+import { QueueRow, RowTime } from '../dashboard/queue-row';
+import { useRelative } from '../../lib/use-relative';
 import { AssetKindIcon } from './asset-glyph';
 import { AssetPane } from './asset-pane';
 import { usePagedList } from './use-paged-list';
@@ -19,6 +22,87 @@ import { useQueryState, useSearchTerm } from './use-query-state';
 import type { AssetRow } from './types';
 
 const QUERY_KEYS = ['kind', 'q'] as const;
+const LAYOUT_KEY = 'munin.content.mediaLayout';
+
+type MediaLayout = 'grid' | 'list';
+
+function useMediaLayout(): [MediaLayout, (next: MediaLayout) => void] {
+  const [layout, setLayout] = useState<MediaLayout>('grid');
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(LAYOUT_KEY) === 'list') setLayout('list');
+    } catch {
+      return;
+    }
+  }, []);
+  const choose = useCallback((next: MediaLayout) => {
+    setLayout(next);
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      return;
+    }
+  }, []);
+  return [layout, choose];
+}
+
+function LayoutToggle({
+  value,
+  onChange,
+}: {
+  value: MediaLayout;
+  onChange: (next: MediaLayout) => void;
+}) {
+  const t = useTranslations('dashboard.content.media');
+  const options: { value: MediaLayout; label: string; icon: ReactNode }[] = [
+    { value: 'grid', label: t('layoutGrid'), icon: <LayoutGrid aria-hidden className="size-4" /> },
+    { value: 'list', label: t('layoutList'), icon: <List aria-hidden className="size-4" /> },
+  ];
+  return (
+    <span role="group" aria-label={t('layoutLabel')} className="-my-1.5 inline-flex gap-0.5">
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            aria-label={option.label}
+            title={option.label}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'flex size-7 items-center justify-center rounded-full transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              active
+                ? 'bg-ink text-paper dark:bg-foreground dark:text-background'
+                : 'text-ink-mute hover:bg-ink/[0.06] hover:text-ink dark:hover:bg-white/[0.08] dark:hover:text-foreground',
+            )}
+          >
+            {option.icon}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
+function AssetThumb({ asset }: { asset: AssetRow }) {
+  if (asset.thumbnailUrl) {
+    return (
+      <img
+        src={asset.thumbnailUrl}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className="size-9 shrink-0 rounded-[8px] bg-bone object-cover dark:bg-secondary"
+      />
+    );
+  }
+  return (
+    <RowGlyph>
+      <AssetKindIcon kind={asset.kind} className="size-4" />
+    </RowGlyph>
+  );
+}
 
 function AssetTile({
   asset,
@@ -88,6 +172,9 @@ export function MediaView({
   autoSelect: boolean;
 }) {
   const t = useTranslations('dashboard.content');
+  const locale = useLocale();
+  const relative = useRelative();
+  const [layout, setLayout] = useMediaLayout();
   const split = useConsoleSplit();
   const buildLoadFailedProps = useSettingsLoadFailedProps();
   const [query, setQuery] = useQueryState(QUERY_KEYS);
@@ -190,13 +277,32 @@ export function MediaView({
                   ? t('media.countShown', { count: list.items.length })
                   : t('media.count', { count: list.items.length })
           }
+          countNote={<LayoutToggle value={layout} onChange={setLayout} />}
           empty={empty}
           hasMore={list.nextCursor !== null}
           loadingMore={list.loadingMore}
           onLoadMore={() => void list.loadMore()}
         >
-          {list.items.length > 0 ? (
-            <li className="px-4 pb-2 md:px-5">
+          {list.items.length > 0 && layout === 'list'
+            ? list.items.map((asset) => (
+                <QueueRow
+                  key={asset.id}
+                  codeWidth="icon"
+                  code={<AssetThumb asset={asset} />}
+                  title={asset.name}
+                  meta={`${
+                    asset.usageCount > 0
+                      ? t('media.usedCount', { count: asset.usageCount })
+                      : t('media.unused')
+                  } · ${formatBytes(asset.sizeBytes, locale)}`}
+                  trailing={<RowTime>{relative(asset.createdAt)}</RowTime>}
+                  active={asset.id === selectedId}
+                  onSelect={() => go(contentPath('media', asset.id))}
+                />
+              ))
+            : null}
+          {list.items.length > 0 && layout === 'grid' ? (
+            <li className="px-5 pb-2 pt-4">
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
                 {list.items.map((asset) => (
                   <AssetTile

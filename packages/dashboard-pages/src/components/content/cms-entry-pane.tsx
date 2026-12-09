@@ -225,6 +225,7 @@ export function CmsEntryPane({
                     aspectLabel={tDrawer('cmsCoverAspect')}
                     refs={entry.refs}
                     entryLocale={entry.locale}
+                    onOpenAsset={(assetId) => go(contentPath('media', assetId))}
                   />
                 </section>
               ))}

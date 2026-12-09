@@ -532,7 +532,8 @@
         "authorTeammate": "Teammedlem",
         "authorSystem": "System",
         "cmsBooleanYes": "Ja",
-        "cmsBooleanNo": "Nei"
+        "cmsBooleanNo": "Nei",
+        "cmsOpenInMedia": "Vis i Medier"
       },
       "relative": {
         "justNow": "akkurat nå",
@@ -1857,7 +1858,10 @@
         "fileType": "Filtype",
         "variants": "Størrelser",
         "usedInTitle": "Brukt i",
-        "usedInNone": "Ingen CMS-oppføringer bruker denne filen."
+        "usedInNone": "Ingen CMS-oppføringer bruker denne filen.",
+        "layoutLabel": "Visning",
+        "layoutGrid": "Miniatyrer",
+        "layoutList": "Liste"
       },
       "editor": {
         "agent": "en agent",

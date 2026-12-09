@@ -532,7 +532,8 @@
         "authorTeammate": "Teammate",
         "authorSystem": "System",
         "cmsBooleanYes": "Yes",
-        "cmsBooleanNo": "No"
+        "cmsBooleanNo": "No",
+        "cmsOpenInMedia": "Show in Media"
       },
       "relative": {
         "justNow": "just now",
@@ -1857,7 +1858,10 @@
         "fileType": "File type",
         "variants": "Sizes",
         "usedInTitle": "Used in",
-        "usedInNone": "No CMS entries use this file."
+        "usedInNone": "No CMS entries use this file.",
+        "layoutLabel": "View",
+        "layoutGrid": "Thumbnails",
+        "layoutList": "List"
       },
       "editor": {
         "agent": "an agent",

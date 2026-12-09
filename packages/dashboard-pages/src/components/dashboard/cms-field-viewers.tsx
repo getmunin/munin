@@ -17,12 +17,14 @@ export function FieldViewer({
   aspectLabel,
   refs,
   entryLocale,
+  onOpenAsset,
 }: {
   field: CmsFieldDef;
   value: unknown;
   aspectLabel: string;
   refs: Record<string, CmsRefExpanded> | undefined;
   entryLocale: string | undefined;
+  onOpenAsset?: (assetId: string) => void;
 }) {
   const t = useTranslations('dashboard.overview.drawer');
   switch (field.type) {
@@ -38,7 +40,7 @@ export function FieldViewer({
     case 'asset': {
       const asset = asAsset(value);
       if (!asset) return null;
-      return <AssetFigure asset={asset} aspectLabel={aspectLabel} />;
+      return <AssetFigure asset={asset} aspectLabel={aspectLabel} onOpen={onOpenAsset} />;
     }
     case 'blocks':
       return (
@@ -258,10 +260,13 @@ export function ArrayViewer({
 export function AssetFigure({
   asset,
   aspectLabel,
+  onOpen,
 }: {
   asset: CmsAssetExpanded;
   aspectLabel: string;
+  onOpen?: (assetId: string) => void;
 }) {
+  const t = useTranslations('dashboard.overview.drawer');
   return (
     <figure className="border-[1px] border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-card rounded-sm">
       <div className="relative aspect-[16/9] w-full overflow-hidden">
@@ -274,6 +279,18 @@ export function AssetFigure({
           {aspectLabel}
         </span>
       </div>
+      {onOpen ? (
+        <figcaption className="flex items-baseline justify-between gap-3 border-t-[1px] border-rule-soft px-3 py-2 dark:border-rule-on-dark">
+          <span className="min-w-0 truncate text-[13px] text-ink-mute">{asset.altText ?? ''}</span>
+          <button
+            type="button"
+            onClick={() => onOpen(asset.id)}
+            className="shrink-0 text-[13px] font-medium text-ink-label underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-foreground"
+          >
+            {t('cmsOpenInMedia')}
+          </button>
+        </figcaption>
+      ) : null}
     </figure>
   );
 }

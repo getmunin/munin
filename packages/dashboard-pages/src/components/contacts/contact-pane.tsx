@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { PageSpinner, Pill, buttonVariants, cn } from '@getmunin/ui';
+import { Button, PageSpinner, Pill, buttonVariants, cn } from '@getmunin/ui';
 import { api, ApiError } from '../../api';
 import { Link } from '../../i18n-navigation';
 import { LoadFailed } from '../load-failed';
@@ -19,11 +19,14 @@ import {
   journeyRunTone,
 } from '../../lib/contact-profile';
 import { contactPath } from '../../lib/contacts-route';
+import { collapseOutreachIntoConversations, type TimelineActor } from '../../lib/contact-timeline';
 import { capitalize } from '../journeys/journey-labels';
 import { useDocumentTitleDetail } from '../document-title';
 import { ContactLink } from './contact-link';
 import { ReachPill, WaitingPill } from './contact-status';
 import { useSince } from './use-since';
+import { ContactTimeline, TimelineFilter } from './contact-timeline';
+import { useContactTimeline } from './use-contact-timeline';
 import type { ContactProfileDto } from './types';
 
 const LIST = 'divide-y divide-rule-soft dark:divide-rule-on-dark';
@@ -176,6 +179,7 @@ export function ContactPane({
   const t = useTranslations('dashboard.contacts');
   const tTimeline = useTranslations('dashboard.contacts.timeline');
   const tRun = useTranslations('dashboard.journeys.runState');
+  const tCommon = useTranslations('common');
   const format = useFormatter();
   const since = useSince();
   const buildPaneLoadFailedProps = usePaneLoadFailedProps();
@@ -183,6 +187,9 @@ export function ContactPane({
   const [error, setError] = useState<ApiError | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [paneRef, wide] = useWidthAtLeast<HTMLElement>(TWO_COLUMN_MIN_WIDTH);
+  const [actorFilter, setActorFilter] = useState<TimelineActor | null>(null);
+  const timeline = useContactTimeline(contactId, actorFilter, refreshKey);
+  const entries = useMemo(() => collapseOutreachIntoConversations(timeline.items), [timeline.items]);
   useDocumentTitleDetail(profile ? (profile.contact.name ?? profile.contact.email) : null);
 
   const load = useCallback(
@@ -451,6 +458,40 @@ export function ContactPane({
               ) : null}
             </div>
           ) : null}
+        </section>
+
+        <section
+          aria-labelledby="contact-timeline"
+          className={cn('min-w-0', wide ? 'col-start-1 row-start-2' : '')}
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h3 id="contact-timeline" className="text-[13px] font-medium text-ink-label">
+              {tTimeline('title')}
+            </h3>
+            <TimelineFilter value={actorFilter} onChange={setActorFilter} />
+          </div>
+          {timeline.loaded ? (
+            <ContactTimeline
+              items={entries}
+              filtered={actorFilter !== null}
+              hasMore={timeline.nextCursor !== null}
+              loadingMore={timeline.loadingMore}
+              moreFailed={timeline.moreFailed}
+              onLoadMore={() => void timeline.loadMore()}
+              awaitingConversationId={
+                profile.nextMove?.waitingOn === 'team' ? profile.nextMove.conversationId : null
+              }
+            />
+          ) : timeline.error ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3">
+              <p className="text-[14.5px] text-ink-mute dark:text-foreground/60">{tTimeline('failed')}</p>
+              <Button variant="outline" size="sm" onClick={timeline.retry}>
+                {tCommon('retry')}
+              </Button>
+            </div>
+          ) : (
+            <PageSpinner className="py-8" />
+          )}
         </section>
 
         <aside

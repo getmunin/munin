@@ -5,6 +5,7 @@ import { CrmAdminTools } from './crm.tools.ts';
 import { CrmSelfServiceTools } from './crm.self-service.tools.ts';
 import { ContactDirectoryService } from './contact-directory.service.ts';
 import { ContactProfileService } from './contact-profile.service.ts';
+import { ContactTimelineService } from './contact-timeline.service.ts';
 
 @Module({
   providers: [
@@ -12,6 +13,7 @@ import { ContactProfileService } from './contact-profile.service.ts';
     CrmService,
     ContactDirectoryService,
     ContactProfileService,
+    ContactTimelineService,
     CrmAdminTools,
     CrmSelfServiceTools,
   ],
@@ -20,6 +22,7 @@ import { ContactProfileService } from './contact-profile.service.ts';
     CrmService,
     ContactDirectoryService,
     ContactProfileService,
+    ContactTimelineService,
   ],
 })
 export class CrmModule {}

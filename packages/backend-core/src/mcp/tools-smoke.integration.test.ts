@@ -213,6 +213,20 @@ const MIN_EXPECTED_PER_MODULE: Record<string, number> = {
     }
   });
 
+  describe('crm_get_contact_timeline refuses unknown input as a client error', () => {
+    for (const [label, args] of [
+      ['an unknown contact', { contactId: 'cct_missing' }],
+      ['a cursor it did not issue', { contactId: 'cct_missing', before: 'bm9wZQ' }],
+    ] as const) {
+      it(`answers ${label} without a server fault`, async () => {
+        const result = await admin.callTool('crm_get_contact_timeline', args);
+        const dumped = JSON.stringify(result);
+        expect(result.isError, dumped.slice(0, 400)).toBe(true);
+        expect(dumped).not.toMatch(/internal_error|-32602/);
+      });
+    }
+  });
+
   describe('connector-backed tools refuse cleanly when no connection is configured', () => {
     const CONNECTOR_TOOLS: Array<[string, Record<string, unknown>, string]> = [
       ['seo_list_properties', {}, 'search console'],

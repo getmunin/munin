@@ -2000,7 +2000,9 @@
           "system": "Systemhendelse"
         },
         "filteredEmpty": "Ingen hendelser i dette utvalget.",
-        "awaitingTeam": "Venter på svar fra dere"
+        "awaitingTeam": "Venter på svar fra dere",
+        "moreFailed": "Kunne ikke hente flere hendelser.",
+        "failed": "Kunne ikke hente tidslinjen."
       },
       "openConversation": "Åpne samtalen",
       "openLatestConversation": "Åpne siste samtale",

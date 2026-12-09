@@ -8061,6 +8061,37 @@
         ]
       }
     },
+    "/v1/crm/contacts/{id}/timeline": {
+      "get": {
+        "operationId": "CrmContactsController_timeline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/outreach/unsubscribe": {
       "get": {
         "operationId": "OutreachUnsubscribeController_page",

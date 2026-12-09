@@ -404,6 +404,97 @@ interface DirectoryPage {
     });
   });
 
+  describe('timeline', () => {
+    interface TimelineItem {
+      key: string;
+      kind: string;
+      actor: string;
+      at: string;
+      refId: string | null;
+      count: number | null;
+    }
+    interface TimelinePage {
+      items: TimelineItem[];
+      nextCursor: string | null;
+    }
+
+    beforeAll(async () => {
+      const stamps = [
+        '2026-03-02T10:00:00.123456Z',
+        '2026-03-02T10:00:00.123789Z',
+        '2026-03-02T10:00:00.123999Z',
+        '2026-03-03T10:00:00.000000Z',
+        '2026-03-04T10:00:00.000000Z',
+        '2026-03-05T10:00:00.000000Z',
+      ];
+      for (const [i, at] of stamps.entries()) {
+        await db.execute(sql`SELECT set_config('app.bypass_rls', 'on', false)`);
+        await db.execute(
+          sql`INSERT INTO crm_activities (id, org_id, type, subject, contact_id, actor_type, actor_id, created_at)
+              VALUES (${`cac_tl_${i}`}, ${orgId}, 'note', ${`Note ${i}`}, ${ids['kari']}, 'agent', 'agent:test', ${at}::timestamptz)`,
+        );
+      }
+    });
+
+    async function timeline(key: string, query = ''): Promise<TimelinePage> {
+      const res = await get(`/v1/crm/contacts/${ids[key]}/timeline${query ? `?${query}` : ''}`);
+      expect(res.status).toBe(200);
+      return (await res.json()) as TimelinePage;
+    }
+
+    async function walk(key: string, query: string): Promise<string[]> {
+      const keys: string[] = [];
+      let cursor: string | null = null;
+      for (let guard = 0; guard < 20; guard += 1) {
+        const page: TimelinePage = await timeline(
+          key,
+          [query, cursor ? `before=${encodeURIComponent(cursor)}` : ''].filter(Boolean).join('&'),
+        );
+        keys.push(...page.items.map((item) => item.key));
+        cursor = page.nextCursor;
+        if (!cursor) break;
+      }
+      return keys;
+    }
+
+    it('stitches the contact record, consent, conversations and activities newest first', async () => {
+      const page = await timeline('kari');
+      const kinds = page.items.map((item) => item.kind);
+      expect(new Set(kinds)).toEqual(new Set(['contact_created', 'consent_given', 'conversation', 'activity']));
+      expect(kinds.filter((kind) => kind === 'activity')).toHaveLength(6);
+      const times = page.items.map((item) => Date.parse(item.at));
+      expect([...times].sort((a, b) => b - a)).toEqual(times);
+      const conversation = page.items.find((item) => item.kind === 'conversation');
+      expect(conversation).toMatchObject({ refId: ids['kariConv'], count: 1, actor: 'contact' });
+      expect(page.items.find((item) => item.kind === 'consent_given')?.actor).toBe('contact');
+      expect(page.items.find((item) => item.kind === 'contact_created')?.actor).toBe('system');
+      expect(page.nextCursor).toBeNull();
+    });
+
+    it('pages through rows that share a millisecond without repeating or skipping one', async () => {
+      const all = (await timeline('kari')).items.map((item) => item.key);
+      expect(await walk('kari', 'limit=2')).toEqual(all);
+    });
+
+    it('filters on who acted on the server, across pages', async () => {
+      const team = await walk('kari', 'actor=team&limit=4');
+      expect(team).toHaveLength(6);
+      expect(team.every((key) => key.startsWith('activity:'))).toBe(true);
+      const contact = (await timeline('kari', 'actor=contact')).items.map((item) => item.kind).sort();
+      expect(contact).toEqual(['consent_given', 'conversation']);
+    });
+
+    it('refuses a cursor it did not issue and an unknown contact with codes', async () => {
+      const bad = await get(`/v1/crm/contacts/${ids['kari']}/timeline?before=bm9wZQ`);
+      expect(bad.status).toBe(400);
+      expect(((await bad.json()) as { code: string }).code).toBe('crm_invalid_cursor');
+      const missing = await get('/v1/crm/contacts/cct_missing/timeline');
+      expect(missing.status).toBe(404);
+      expect(((await missing.json()) as { code: string }).code).toBe('crm_contact_not_found');
+      expect((await get(`/v1/crm/contacts/${ids['kari']}/timeline?actor=robot`)).status).toBe(400);
+    });
+  });
+
   it('answers 401 without a session', async () => {
     const res = await fetch(`${baseUrl}/v1/crm/contacts`);
     expect(res.status).toBe(401);

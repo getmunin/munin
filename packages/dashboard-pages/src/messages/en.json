@@ -2000,7 +2000,9 @@
           "system": "System event"
         },
         "filteredEmpty": "No events match this filter.",
-        "awaitingTeam": "Waiting for your reply"
+        "awaitingTeam": "Waiting for your reply",
+        "moreFailed": "Couldn’t load more events.",
+        "failed": "Couldn’t load the timeline."
       },
       "openConversation": "Open conversation",
       "openLatestConversation": "Open latest conversation",

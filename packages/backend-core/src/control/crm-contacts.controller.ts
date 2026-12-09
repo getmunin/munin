@@ -25,6 +25,11 @@ import {
   ContactProfileService,
   type ContactProfileDto,
 } from '../modules/crm/contact-profile.service.ts';
+import {
+  ContactTimelineService,
+  TIMELINE_ACTORS,
+  type ContactTimelinePage,
+} from '../modules/crm/contact-timeline.service.ts';
 
 const DirectoryQuery = z.object({
   q: z.string().max(CONTAINS_QUERY_MAX).optional(),
@@ -35,6 +40,12 @@ const DirectoryQuery = z.object({
   sort: z.enum(CONTACT_SORTS).optional(),
   cursor: z.string().min(1).max(1024).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+const TimelineQuery = z.object({
+  before: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  actor: z.enum(TIMELINE_ACTORS).optional(),
 });
 
 function invalidQuery(error: z.ZodError): BadRequestException {
@@ -52,6 +63,7 @@ export class CrmContactsController {
   constructor(
     private readonly directory: ContactDirectoryService,
     private readonly profiles: ContactProfileService,
+    private readonly timelines: ContactTimelineService,
   ) {}
 
   @Get()
@@ -67,6 +79,16 @@ export class CrmContactsController {
   @Get(':id')
   async profile(@Param('id') id: string): Promise<ContactProfileDto> {
     return translate(() => this.profiles.getContactProfile(id));
+  }
+
+  @Get(':id/timeline')
+  async timeline(
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<ContactTimelinePage> {
+    const parsed = TimelineQuery.safeParse(query);
+    if (!parsed.success) throw invalidQuery(parsed.error);
+    return translate(() => this.timelines.getContactTimeline({ contactId: id, ...parsed.data }));
   }
 }
 

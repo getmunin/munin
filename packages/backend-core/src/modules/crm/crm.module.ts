@@ -3,9 +3,16 @@ import { AddressDeliverabilityService } from './address-deliverability.service.t
 import { CrmService } from './crm.service.ts';
 import { CrmAdminTools } from './crm.tools.ts';
 import { CrmSelfServiceTools } from './crm.self-service.tools.ts';
+import { ContactDirectoryService } from './contact-directory.service.ts';
 
 @Module({
-  providers: [AddressDeliverabilityService, CrmService, CrmAdminTools, CrmSelfServiceTools],
-  exports: [AddressDeliverabilityService, CrmService],
+  providers: [
+    AddressDeliverabilityService,
+    CrmService,
+    ContactDirectoryService,
+    CrmAdminTools,
+    CrmSelfServiceTools,
+  ],
+  exports: [AddressDeliverabilityService, CrmService, ContactDirectoryService],
 })
 export class CrmModule {}

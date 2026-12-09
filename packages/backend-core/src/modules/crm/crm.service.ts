@@ -25,6 +25,7 @@ import {
   type DecidedQuery,
   type ReviewDecision,
 } from '../../common/review-decision.ts';
+import { likePattern } from '../../common/contains-search.ts';
 import { getCurrentContext, WebhookDispatcher } from '@getmunin/core';
 import {
   QUOTAS_SERVICE,
@@ -1635,15 +1636,16 @@ export class CrmService {
     const limit = clampLimit(input.limit, 25, 100);
     const trimmed = input.query.trim();
     if (!trimmed) return [];
+    const pattern = likePattern(trimmed);
     const rows = await ctx.db
       .select()
       .from(schema.crmContacts)
       .where(
         or(
-          ilike(schema.crmContacts.name, `%${trimmed}%`),
-          ilike(schema.crmContacts.email, `%${trimmed}%`),
-          ilike(schema.crmContacts.phone, `%${trimmed}%`),
-          ilike(schema.crmContacts.title, `%${trimmed}%`),
+          ilike(schema.crmContacts.name, pattern),
+          ilike(schema.crmContacts.email, pattern),
+          ilike(schema.crmContacts.phone, pattern),
+          ilike(schema.crmContacts.title, pattern),
         ),
       )
       .orderBy(desc(schema.crmContacts.updatedAt))

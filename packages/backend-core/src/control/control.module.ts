@@ -44,6 +44,7 @@ import { McpModule } from '../mcp/mcp.module.ts';
 import { RealtimeModule } from '../realtime/realtime.module.ts';
 import { CrmMergeProposalsController } from './crm-merge-proposals.controller.ts';
 import { CrmSegmentsController } from './crm-segments.controller.ts';
+import { CrmContactsController } from './crm-contacts.controller.ts';
 import { OutreachUnsubscribeController } from './outreach-unsubscribe.controller.ts';
 import { ConvAttachmentsController } from './conv-attachments.controller.ts';
 import { EmailOpensController } from './email-opens.controller.ts';
@@ -139,6 +140,7 @@ import { ReviewModule } from '../modules/review/review.module.ts';
     ReviewController,
     CrmMergeProposalsController,
     CrmSegmentsController,
+    CrmContactsController,
     OutreachUnsubscribeController,
     ConvAttachmentsController,
     EmailOpensController,

@@ -8008,6 +8008,28 @@
         ]
       }
     },
+    "/v1/crm/contacts": {
+      "get": {
+        "operationId": "CrmContactsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/outreach/unsubscribe": {
       "get": {
         "operationId": "OutreachUnsubscribeController_page",

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { decodeKeysetCursor, encodeKeysetCursor, toKeysetPage } from './keyset-cursor.ts';
+import {
+  decodeKeysetCursor,
+  decodeTextCursor,
+  encodeKeysetCursor,
+  encodeTextCursor,
+  toKeysetPage,
+} from './keyset-cursor.ts';
 
 describe('keyset cursor', () => {
   it('round-trips a timestamp and id', () => {
@@ -40,5 +46,25 @@ describe('toKeysetPage', () => {
     const page = toKeysetPage(rows, 2, (r) => r);
     expect(page.items.map((r) => r.id)).toEqual(['a', 'b']);
     expect(decodeKeysetCursor(page.nextCursor!)).toEqual({ at: rows[1]!.at, id: 'b' });
+  });
+});
+
+describe('text cursor', () => {
+  it('round-trips a sort label that contains the separator and non-ascii letters', () => {
+    const raw = encodeTextCursor('åse | nordmann', 'cct_abc');
+    expect(decodeTextCursor(raw)).toEqual({ id: 'cct_abc', text: 'åse | nordmann' });
+  });
+
+  it('keeps an empty label for rows without one', () => {
+    expect(decodeTextCursor(encodeTextCursor('', 'cct_abc'))).toEqual({ id: 'cct_abc', text: '' });
+  });
+
+  it.each([
+    ['empty', ''],
+    ['not base64url', 'a+b/c='],
+    ['no separator', Buffer.from('cct_abc').toString('base64url')],
+    ['sql in id', Buffer.from("a'; drop|ola").toString('base64url')],
+  ])('rejects a cursor that is %s', (_label, raw) => {
+    expect(decodeTextCursor(raw)).toBeNull();
   });
 });

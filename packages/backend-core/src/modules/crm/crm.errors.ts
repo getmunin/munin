@@ -1,6 +1,7 @@
 export class CrmInvalidError extends Error {
-  readonly code = 'crm_invalid';
-  constructor(message: string) {
+  readonly code: string;
+  constructor(message: string, opts?: { code?: string }) {
     super(`crm_invalid: ${message}`);
+    this.code = opts?.code ?? 'crm_invalid';
   }
 }

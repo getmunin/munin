@@ -1,0 +1,324 @@
+import 'reflect-metadata';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import type { INestApplication } from '@nestjs/common';
+import type { AddressInfo } from 'node:net';
+import { randomToken } from '@getmunin/core';
+import { createDb, runMigrations, schema } from '@getmunin/db';
+import { eq, sql } from 'drizzle-orm';
+import { createApp } from '../bootstrap-app.ts';
+import { AppModule } from '../app.module.ts';
+
+const TEST_URL = process.env.TEST_DATABASE_URL;
+const skipReason = TEST_URL
+  ? null
+  : 'Set TEST_DATABASE_URL to a Postgres URL to run contacts controller tests.';
+
+const HOUR = 60 * 60 * 1000;
+
+interface Row {
+  id: string;
+  name: string | null;
+  email: string | null;
+  companyName: string | null;
+  reach: string;
+  waitingOn: string | null;
+  lastContactedAt: string | null;
+}
+
+interface DirectoryPage {
+  items: Row[];
+  nextCursor: string | null;
+  total?: number;
+  company?: { id: string; name: string } | null;
+}
+
+(skipReason ? describe.skip : describe)('contacts directory routes', () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let db: ReturnType<typeof createDb>;
+  let orgId: string;
+  let sessionToken: string;
+  const ids: Record<string, string> = {};
+
+  beforeAll(async () => {
+    process.env.MUNIN_AUTH_SECRET ??= 'test-secret-do-not-use-in-prod';
+    process.env.MUNIN_KEY_PEPPER ??= 'test-pepper';
+    process.env.MUNIN_EMBEDDING_PROVIDER = 'stub';
+    process.env.MUNIN_MAIL_PROVIDER = 'stub';
+    process.env.MUNIN_WEBHOOK_WORKER_DISABLED = '1';
+    process.env.MUNIN_CMS_SCHEDULE_WORKER_DISABLED = '1';
+
+    await runMigrations(TEST_URL!);
+    process.env.DATABASE_URL = TEST_URL!.replace(
+      /(postgres(?:ql)?:\/\/)[^:@]+:[^@]+@/,
+      '$1munin_app:munin_app@',
+    );
+
+    db = createDb(TEST_URL!, { serviceRole: true });
+    await db.execute(sql`SELECT set_config('app.bypass_rls', 'on', false)`);
+
+    const label = `contacts-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    const [org] = await db.insert(schema.orgs).values({ name: `Org ${label}` }).returning();
+    orgId = org!.id;
+    const [user] = await db
+      .insert(schema.users)
+      .values({ email: `${label}@example.com`, name: 'Kari Nordmann' })
+      .returning();
+    await db.insert(schema.orgMembers).values({ orgId, userId: user!.id, role: 'owner', isDefault: true });
+    sessionToken = randomToken(32);
+    await db.insert(schema.sessions).values({
+      userId: user!.id,
+      token: sessionToken,
+      expiresAt: new Date(Date.now() + HOUR),
+    });
+
+    const [acme, globex] = await db
+      .insert(schema.crmCompanies)
+      .values([
+        { orgId, name: 'Acme' },
+        { orgId, name: 'Globex' },
+      ])
+      .returning();
+    ids['acme'] = acme!.id;
+    ids['globex'] = globex!.id;
+
+    const [eu] = await db.insert(schema.endUsers).values({ orgId, name: 'Ola' }).returning();
+
+    const consent = { consentLawfulBasis: 'consent', consentGivenAt: new Date('2026-01-01T00:00:00Z') };
+    const seed: Array<[string, typeof schema.crmContacts.$inferInsert]> = [
+      ['kari', { orgId, name: 'Kari Nordmann', email: 'kari@example.com', companyId: ids['acme'], tags: ['vip'], ...consent }],
+      ['ola', { orgId, name: 'Ola Nordmann', email: 'ola@example.com', endUserId: eu!.id, companyId: ids['globex'] }],
+      ['ola2', { orgId, name: 'Ola Nordmann', email: 'ola.two@example.com', ...consent }],
+      ['per', { orgId, name: 'Per Hansen', email: 'per@example.com', doNotContact: true, unsubscribedAt: new Date(), ...consent }],
+      ['lise', { orgId, name: 'Lise Berg', email: 'lise@example.com', doNotContact: true, unsubscribedAt: new Date(), tags: ['vip'], ...consent }],
+      ['nils', { orgId, name: 'Nils Dahl', email: 'nils@example.com', unsubscribedAt: new Date(), ...consent }],
+      ['bounce', { orgId, name: 'Berit Bounce', email: 'Bounce@example.com', ...consent }],
+      ['promo', { orgId, name: 'Kampanje 10% rabatt', ...consent }],
+      ['plain', { orgId, name: 'Kampanje 100 rabatt', ...consent }],
+      ['phoneOnly', { orgId, phone: '+4712345678', ...consent }],
+      ['blank', { orgId, ...consent }],
+      ['merged', { orgId, name: 'Kari Duplikat', email: 'kari.dup@example.com', customFields: { mergedInto: 'cct_keeper' } }],
+    ];
+    for (const [key, values] of seed) {
+      const [row] = await db.insert(schema.crmContacts).values(values).returning();
+      ids[key] = row!.id;
+    }
+
+    await db.insert(schema.crmActivities).values({
+      orgId,
+      type: 'note',
+      subject: 'Unsubscribed',
+      contactId: ids['lise'],
+      actorType: 'agent',
+      actorId: 'outreach-unsubscribe',
+      metadata: { unsubscribe: { campaignId: 'ocmp_x', method: 'link' } },
+    });
+    await db.insert(schema.crmAddressDeliverability).values({
+      orgId,
+      address: 'bounce@example.com',
+      state: 'undeliverable',
+      reason: 'hard_bounce',
+    });
+    const [segment] = await db
+      .insert(schema.crmSegments)
+      .values({
+        orgId,
+        name: 'VIP',
+        filterDefinition: { tagsAny: ['vip'] },
+        createdByActorType: 'user',
+        createdByActorId: user!.id,
+      })
+      .returning();
+    ids['segment'] = segment!.id;
+
+    const [channel] = await db
+      .insert(schema.convChannels)
+      .values({ orgId, type: 'email', vendor: 'munin', name: 'Support inbox' })
+      .returning();
+    const [sender] = await db
+      .insert(schema.convContacts)
+      .values({ orgId, name: 'Kari', email: 'KARI@example.com' })
+      .returning();
+    const [kariConv] = await db
+      .insert(schema.convConversations)
+      .values({ orgId, displayId: 1, channelId: channel!.id, contactId: sender!.id, subject: 'Invoice' })
+      .returning();
+    ids['kariConv'] = kariConv!.id;
+    const [olaConv] = await db
+      .insert(schema.convConversations)
+      .values({ orgId, displayId: 2, channelId: channel!.id, endUserId: eu!.id, subject: 'Delivery' })
+      .returning();
+    const t0 = Date.parse('2026-03-01T09:00:00Z');
+    await db.insert(schema.convMessages).values([
+      { orgId, conversationId: kariConv!.id, authorType: 'end_user', authorId: sender!.id, body: 'Hi', createdAt: new Date(t0) },
+      { orgId, conversationId: kariConv!.id, authorType: 'user', authorId: user!.id, body: 'Note', internal: true, createdAt: new Date(t0 + 60_000) },
+      { orgId, conversationId: olaConv!.id, authorType: 'end_user', authorId: eu!.id, body: 'Where is it?', createdAt: new Date(t0) },
+      { orgId, conversationId: olaConv!.id, authorType: 'user', authorId: user!.id, body: 'On its way', createdAt: new Date(t0 + 60_000) },
+    ]);
+
+    const sameMs = ['000101', '000202', '000303', '000404'];
+    for (const [i, key] of ['promo', 'plain', 'phoneOnly', 'blank'].entries()) {
+      await db.execute(
+        sql`UPDATE crm_contacts SET updated_at = ${`2026-02-01T10:00:00.${sameMs[i]}Z`}::timestamptz WHERE id = ${ids[key]}`,
+      );
+    }
+    await db.execute(
+      sql`UPDATE crm_contacts SET last_contacted_at = '2026-02-10T10:00:00Z' WHERE id = ${ids['kari']}`,
+    );
+    await db.execute(
+      sql`UPDATE crm_contacts SET last_contacted_at = '2026-02-12T10:00:00Z' WHERE id = ${ids['per']}`,
+    );
+
+    app = await createApp(AppModule, { logger: false });
+    await app.listen(0, '127.0.0.1');
+    const server = app.getHttpServer() as { address(): AddressInfo | string | null };
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('expected AddressInfo');
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterAll(async () => {
+    if (app) await app.close();
+    if (db) {
+      await db.execute(sql`SELECT set_config('app.bypass_rls', 'on', false)`);
+      if (orgId) await db.delete(schema.orgs).where(eq(schema.orgs.id, orgId));
+    }
+  });
+
+  async function get(path: string): Promise<Response> {
+    return fetch(`${baseUrl}${path}`, {
+      headers: { Cookie: `better-auth.session_token=${sessionToken}.placeholder-sig` },
+    });
+  }
+
+  async function list(query = ''): Promise<DirectoryPage> {
+    const res = await get(`/v1/crm/contacts${query ? `?${query}` : ''}`);
+    expect(res.status).toBe(200);
+    return (await res.json()) as DirectoryPage;
+  }
+
+  async function walk(query: string, limit: number): Promise<{ pages: DirectoryPage[]; ids: string[] }> {
+    const pages: DirectoryPage[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await list(
+        `${query}${query ? '&' : ''}limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
+      );
+      pages.push(page);
+      cursor = page.nextCursor;
+    } while (cursor && pages.length < 50);
+    return { pages, ids: pages.flatMap((page) => page.items.map((row) => row.id)) };
+  }
+
+  const visible = () =>
+    ['kari', 'ola', 'ola2', 'per', 'lise', 'nils', 'bounce', 'promo', 'plain', 'phoneOnly', 'blank'].map(
+      (key) => ids[key]!,
+    );
+
+  it('lists every contact except merged duplicates, with the total on the first page only', async () => {
+    const page = await list('limit=200');
+    expect(page.items.map((row) => row.id).sort()).toEqual(visible().sort());
+    expect(page.items.map((row) => row.id)).not.toContain(ids['merged']);
+    expect(page.total).toBe(11);
+    expect(page.company).toBeNull();
+
+    const { pages } = await walk('', 4);
+    expect(pages[0]!.total).toBe(11);
+    for (const later of pages.slice(1)) expect(later).not.toHaveProperty('total');
+  });
+
+  it.each(['updated', 'contacted', 'name'])(
+    'pages through sort=%s without repeating or skipping rows',
+    async (sort) => {
+      const all = (await list(`sort=${sort}&limit=200`)).items.map((row) => row.id);
+      const { ids: walked } = await walk(`sort=${sort}`, 2);
+      expect(walked).toEqual(all);
+      expect(new Set(walked).size).toBe(walked.length);
+    },
+  );
+
+  it('sorts by name with rows that have no name, email or phone last', async () => {
+    const rows = (await list('sort=name&limit=200')).items;
+    expect(rows[rows.length - 1]!.id).toBe(ids['blank']);
+    const olaAt = rows.flatMap((row, i) => (row.name === 'Ola Nordmann' ? [i] : []));
+    expect(olaAt).toHaveLength(2);
+    expect(olaAt[1]! - olaAt[0]!).toBe(1);
+  });
+
+  it('sorts by last contacted with never-contacted contacts after the rest', async () => {
+    const rows = (await list('sort=contacted&limit=200')).items.map((row) => row.id);
+    expect(rows.slice(0, 2)).toEqual([ids['per'], ids['kari']]);
+  });
+
+  it('searches name, email, phone, title and company name, and treats % literally', async () => {
+    const byName = (await list('q=nordmann')).items.map((row) => row.id).sort();
+    expect(byName).toEqual([ids['kari'], ids['ola'], ids['ola2']].sort());
+    expect((await list('q=acme')).items.map((row) => row.id)).toEqual([ids['kari']]);
+    expect((await list('q=4712345')).items.map((row) => row.id)).toEqual([ids['phoneOnly']]);
+    expect((await list(`q=${encodeURIComponent('0%')}`)).items.map((row) => row.id)).toEqual([
+      ids['promo'],
+    ]);
+  });
+
+  it('derives reachability and filters on it', async () => {
+    const reach = Object.fromEntries((await list('limit=200')).items.map((row) => [row.id, row.reach]));
+    expect(reach[ids['kari']!]).toBe('reachable');
+    expect(reach[ids['ola']!]).toBe('no_consent');
+    expect(reach[ids['per']!]).toBe('do_not_contact');
+    expect(reach[ids['lise']!]).toBe('unsubscribed');
+    expect(reach[ids['nils']!]).toBe('unsubscribed');
+    expect(reach[ids['bounce']!]).toBe('undeliverable');
+
+    const unsubscribed = (await list('status=unsubscribed')).items.map((row) => row.id).sort();
+    expect(unsubscribed).toEqual([ids['lise'], ids['nils']].sort());
+    expect((await list('status=do_not_contact')).items.map((row) => row.id)).toEqual([ids['per']]);
+    expect((await list('status=undeliverable')).items.map((row) => row.id)).toEqual([ids['bounce']]);
+  });
+
+  it('says who has the next move and filters on it', async () => {
+    const waiting = Object.fromEntries((await list('limit=200')).items.map((row) => [row.id, row.waitingOn]));
+    expect(waiting[ids['kari']!]).toBe('team');
+    expect(waiting[ids['ola']!]).toBe('contact');
+    expect(waiting[ids['ola2']!]).toBeNull();
+
+    const team = await list('waiting=team');
+    expect(team.items.map((row) => row.id)).toEqual([ids['kari']]);
+    expect(team.total).toBe(1);
+    expect((await list('waiting=contact')).items.map((row) => row.id)).toEqual([ids['ola']]);
+    expect((await list('waiting=team&status=no_consent')).items).toEqual([]);
+  });
+
+  it('filters by segment and by company, and names the company on the first page', async () => {
+    const vip = (await list(`segmentId=${ids['segment']}`)).items.map((row) => row.id).sort();
+    expect(vip).toEqual([ids['kari'], ids['lise']].sort());
+
+    const acme = await list(`companyId=${ids['acme']}`);
+    expect(acme.items.map((row) => row.id)).toEqual([ids['kari']]);
+    expect(acme.company).toEqual({ id: ids['acme'], name: 'Acme' });
+    expect(acme.items[0]!.companyName).toBe('Acme');
+  });
+
+  it('combines search with filters', async () => {
+    const rows = (await list(`q=nordmann&status=reachable`)).items.map((row) => row.id).sort();
+    expect(rows).toEqual([ids['kari'], ids['ola2']].sort());
+  });
+
+  it('refuses a cursor it did not issue, an unknown status and a missing segment with codes', async () => {
+    const badCursor = await get('/v1/crm/contacts?cursor=not-a-cursor');
+    expect(badCursor.status).toBe(400);
+    expect(((await badCursor.json()) as { code: string }).code).toBe('crm_invalid_cursor');
+
+    const badStatus = await get('/v1/crm/contacts?status=vip');
+    expect(badStatus.status).toBe(400);
+    expect(((await badStatus.json()) as { code: string }).code).toBe('crm_invalid');
+
+    const missing = await get('/v1/crm/contacts?segmentId=cseg_missing');
+    expect(missing.status).toBe(400);
+    expect(((await missing.json()) as { code: string }).code).toBe('crm_segment_not_found');
+  });
+
+  it('answers 401 without a session', async () => {
+    const res = await fetch(`${baseUrl}/v1/crm/contacts`);
+    expect(res.status).toBe(401);
+  });
+});

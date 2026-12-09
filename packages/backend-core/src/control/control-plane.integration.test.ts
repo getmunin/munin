@@ -2133,6 +2133,7 @@ interface OrgFixture {
       '/v1/cms/entries',
       '/v1/cms/assets',
       '/v1/crm/merge-proposals',
+      '/v1/crm/contacts',
       '/v1/outreach/proposals',
       '/v1/curator/jobs',
       '/v1/inbox',

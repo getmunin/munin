@@ -195,6 +195,7 @@
     "skills": "Skills",
     "partner": "Partner",
     "journeys": "Journeys",
+    "contacts": "Contacts",
     "content": "Content",
     "automation": "Automation",
     "review": "Review",
@@ -1868,6 +1869,196 @@
         "person": "a person"
       }
     },
+    "contacts": {
+      "title": "Contacts",
+      "searchPlaceholder": "Search name, email, phone or company",
+      "searchLabel": "Search contacts",
+      "count": "{count, plural, one {# contact} other {# contacts}}",
+      "emptyTitle": "No contacts yet",
+      "emptyBody": "Contacts appear here when your agents add them, when someone writes in, or when you import them.",
+      "emptyFilteredTitle": "No matches",
+      "emptyFilteredBody": "No contact matches this search or filter.",
+      "unnamed": "Unnamed contact",
+      "backToList": "Contacts",
+      "selectEmpty": "Select a contact to see their profile.",
+      "detailFailed": "This contact did not load.",
+      "insight": {
+        "title": "Insight",
+        "conversations": "Conversations",
+        "open": "{count, plural, one {# open} other {# open}}",
+        "messages": "Messages received",
+        "emailsSent": "Emails sent",
+        "pageViews": "Page views, 30 days",
+        "lastMessage": "Last message {when}",
+        "lastSeen": "Last on the site {when}",
+        "lastContacted": "Last contacted {when}",
+        "summary": "Summary",
+        "nextAction": "Suggested next step",
+        "quiet": "No conversations, emails or visits yet.",
+        "nextMove": {
+          "team": "The contact is waiting for a reply",
+          "teamSince": "wrote {when}",
+          "contact": "You are waiting for their reply",
+          "contactSince": "you wrote {when}"
+        }
+      },
+      "about": {
+        "title": "About",
+        "address": "Address",
+        "consent": "Consent",
+        "noConsent": "Not recorded",
+        "deliverability": "Email delivery",
+        "created": "Added",
+        "owner": "Owner"
+      },
+      "affiliation": {
+        "company": "Company",
+        "segments": "Segments",
+        "journeys": "Journeys",
+        "goalReached": "goal reached",
+        "deals": "Deals",
+        "colleagues": "{count, plural, one {# colleague} other {# colleagues}}",
+        "unlinked": "Not linked to a company, segment, journey or deal yet."
+      },
+      "timeline": {
+        "title": "Timeline",
+        "empty": "Nothing has happened with this contact yet.",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "times": "{count, plural, one {# time} other {# times}}",
+        "pageViews": "{count, plural, one {# page view} other {# page views}}",
+        "topPage": "Most viewed: {path}",
+        "kind": {
+          "contact_created": "Contact added",
+          "consent_given": "Gave consent",
+          "unsubscribed": "Unsubscribed",
+          "conversation": "Conversation",
+          "activity": "Activity",
+          "outreach_sent": "Email sent",
+          "broadcast": "Broadcast received",
+          "journey_entered": "Entered journey",
+          "journey_goal": "Reached journey goal",
+          "journey_exited": "Left journey",
+          "deal_opened": "Deal opened",
+          "deal_closed": "Deal closed",
+          "product_event": "Product event",
+          "web_visits": "Website visit"
+        },
+        "conversationStatus": {
+          "open": "Open",
+          "snoozed": "Snoozed",
+          "closed": "Closed",
+          "spam": "Spam"
+        },
+        "activityType": {
+          "note": "Note",
+          "call": "Call",
+          "email": "Email",
+          "meeting": "Meeting",
+          "task": "Task"
+        },
+        "exitReason": {
+          "reached_end": "Reached the end",
+          "goal_reached": "Reached the goal",
+          "replied": "Replied",
+          "ejected": "Removed manually",
+          "journey_archived": "Journey archived",
+          "step_failed": "A step failed",
+          "message_blocked": "Message blocked",
+          "won": "Deal won",
+          "conversation_stop": "Asked to stop",
+          "proposal_dismissed": "Message dismissed",
+          "no_contact": "No contact details",
+          "reached_by_phone": "Reached by phone"
+        },
+        "dealOutcome": {
+          "won": "Won",
+          "lost": "Lost"
+        },
+        "lawfulBasis": {
+          "consent": "Consent",
+          "legitimate_interest": "Legitimate interest",
+          "contract": "Contract"
+        },
+        "deliverability": {
+          "valid": "Delivering",
+          "soft_failing": "Temporary failures",
+          "undeliverable": "Undeliverable"
+        },
+        "messagesFromContact": "{count, plural, one {# message from them} other {# messages from them}}",
+        "noReply": "No reply",
+        "legend": {
+          "label": "Show events from",
+          "all": "All",
+          "contact": "Contact",
+          "team": "Team",
+          "system": "System"
+        },
+        "actor": {
+          "contact": "From the contact",
+          "team": "From the team",
+          "system": "System event"
+        },
+        "filteredEmpty": "No events match this filter.",
+        "awaitingTeam": "Waiting for your reply"
+      },
+      "openConversation": "Open conversation",
+      "openLatestConversation": "Open latest conversation",
+      "conversationAction": {
+        "open": "Contact profile",
+        "add": "Add as contact",
+        "skipped": "Can't be added as a contact",
+        "failed": "Couldn't add the contact",
+        "added": "Added to Contacts",
+        "linked": "Linked to an existing contact"
+      },
+      "pending": {
+        "title": "Awaiting approval",
+        "noSubject": "No subject",
+        "kind": {
+          "initial": "First touch",
+          "reply": "Reply",
+          "followup": "Follow-up",
+          "journey": "Journey"
+        }
+      },
+      "customFields": {
+        "title": "Custom fields"
+      },
+      "replyToContact": "Reply to contact",
+      "filters": {
+        "segment": "Segment",
+        "allSegments": "All segments",
+        "status": "Contact status",
+        "allStatuses": "All statuses",
+        "waiting": "Next move",
+        "anyWaiting": "Any",
+        "company": "Company"
+      },
+      "reach": {
+        "reachable": "Can be contacted",
+        "no_consent": "No consent",
+        "undeliverable": "Email bounces",
+        "unsubscribed": "Unsubscribed",
+        "do_not_contact": "Do not contact"
+      },
+      "waiting": {
+        "team": "Waiting on us",
+        "contact": "Waiting on them"
+      },
+      "sort": {
+        "label": "Sort by",
+        "updated": "Last updated",
+        "contacted": "Last contacted",
+        "name": "Name"
+      },
+      "neverContacted": "Never contacted",
+      "showCompany": "Show contacts at {company}",
+      "searchEmptyTitle": "No matches for “{query}”",
+      "searchEmptyBody": "Search by name, email, phone, title or company.",
+      "readOnlyHint": "Contacts are kept up to date by your agents.",
+      "gone": "This contact no longer exists."
+    },
     "endUsers": {
       "eyebrow": "Access · End-users",
       "title": "Everyone you've <em>talked to</em>.",
@@ -3303,7 +3494,9 @@
     "journeys_draft_changed": "This journey changed while you were editing it. Reload to see the latest draft, then make your change again.",
     "journeys_node_exists": "A step with that id already exists. Choose another id.",
     "kb_not_found": "We couldn't find this in the knowledge base. It may have been deleted.",
-    "cms_not_found": "We couldn't find this in the CMS. It may have been deleted."
+    "cms_not_found": "We couldn't find this in the CMS. It may have been deleted.",
+    "crm_contact_not_found": "Couldn’t find this contact. It may have been deleted or merged into another.",
+    "crm_segment_not_found": "That segment no longer exists. Pick another one."
   },
   "footer": {
     "privacy": "Privacy",

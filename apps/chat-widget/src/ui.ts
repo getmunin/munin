@@ -8,7 +8,7 @@ import type { WidgetConfig } from './config.ts';
 import { WIDGET_END_USER_BODY_MAX_CHARS } from './config.ts';
 import { buildWidgetCss } from './styles.ts';
 import { registerBundledFonts } from './fonts.ts';
-import { contrastFloor, readableOn, themeFill } from './color.ts';
+import { INK, PAPER, PLANE, PLANE_DARK, clears, contrastFloor, readableOn, themeFill } from './color.ts';
 import { format, pickLocale } from './strings/index.ts';
 import type { Strings } from './strings/index.ts';
 import { renderMarkdownInto } from './markdown.ts';
@@ -25,6 +25,11 @@ export type ConnectionLabel = 'connected' | 'reconnecting' | 'closed' | 'idle' |
 
 const RECONNECT_STATUS_GRACE_MS = 1500;
 const NUDGE_MOBILE_SCROLL_HIDE_RATIO = 0.6;
+const EMAIL_ERROR_ID = 'munin-email-error';
+const BOTTOM_PIN_SLACK_PX = 40;
+const ATTACHMENT_THUMB_MAX_PX = 180;
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="file"]), textarea:not([disabled])';
 
 export interface UploadedAttachment {
   id: string;
@@ -98,6 +103,15 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CREDIT_URL =
   'https://www.getmunin.com/?utm_source=widget&utm_medium=referral&utm_campaign=powered_by';
 
+const ARROW_RIGHT = 'M5 12h14M13 6l6 6-6 6';
+const ARROW_UP_RIGHT = 'M7 17 17 7M9 7h8v8';
+const ARROW_DOWN_LEFT = 'M17 7 7 17M7 9v8h8';
+const CHEVRON_RIGHT = 'M9 6l6 6-6 6';
+
+function strokeIconSvg(path: string): string {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="${path}" /></svg>`;
+}
+
 function creditLinkHtml(strings: Strings): string {
   return `<a href="${escapeAttr(CREDIT_URL)}" target="_blank" rel="nofollow noopener">${escapeHtml(strings.poweredBy)} <strong>Munin</strong></a>`;
 }
@@ -110,6 +124,7 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
   if (config.fonts === 'inherit') host.style.fontFamily = 'inherit';
   host.setAttribute('data-munin-widget', '');
   host.setAttribute('data-scheme', config.colorScheme);
+  host.setAttribute('lang', locale);
   document.body.appendChild(host);
   const shadow = host.attachShadow({ mode: 'open' });
 
@@ -126,16 +141,22 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
   const fill = themeFill(config.themeColor);
   root.style.setProperty('--munin-theme-fill', fill);
   root.style.setProperty('--munin-theme-fg', readableOn(fill));
-  host.style.setProperty('--munin-theme-edge-light', contrastFloor(config.themeColor, '#FBFAF7'));
-  host.style.setProperty('--munin-theme-edge-dark', contrastFloor(config.themeColor, '#101418'));
+  host.style.setProperty('--munin-theme-edge-light', contrastFloor(config.themeColor, PLANE));
+  host.style.setProperty('--munin-theme-edge-dark', contrastFloor(config.themeColor, PLANE_DARK));
+  host.style.setProperty('--munin-fill-ring-light', clears(fill, PAPER) ? 'transparent' : contrastFloor(fill, PAPER));
+  host.style.setProperty('--munin-fill-ring-dark', clears(fill, INK) ? 'transparent' : contrastFloor(fill, INK));
   if (config.launcherColor) {
     const launcherFg = config.launcherIconColor ?? readableOn(config.launcherColor);
     root.style.setProperty('--munin-launcher', config.launcherColor);
     root.style.setProperty('--munin-launcher-fg', launcherFg);
     root.style.setProperty('--munin-badge', launcherFg);
     root.style.setProperty('--munin-badge-fg', contrastFloor(config.launcherColor, launcherFg, 4.5));
-  } else if (config.launcherIconColor) {
-    root.style.setProperty('--munin-launcher-fg', config.launcherIconColor);
+  } else {
+    if (config.launcherIconColor) root.style.setProperty('--munin-launcher-fg', config.launcherIconColor);
+    if (!clears(fill, INK)) {
+      root.style.setProperty('--munin-badge', PAPER);
+      root.style.setProperty('--munin-badge-fg', INK);
+    }
   }
   if (config.nudgeColor) {
     root.style.setProperty('--munin-nudge-bg', config.nudgeColor);
@@ -261,15 +282,23 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     }
   }
 
+  function voiceHasFocus(): boolean {
+    const active = shadow.activeElement;
+    return active !== null && (active === panel.voiceBanner || panel.voiceCall.contains(active));
+  }
+
   function setCallOverlayOpen(open: boolean): void {
+    const hadFocus = voiceHasFocus();
     voiceCallOpen = open && isVoiceActive(voiceState);
     panel.voiceCall.hidden = !voiceCallOpen;
     panel.voiceBanner.hidden = !isVoiceActive(voiceState) || voiceCallOpen;
+    if (!hadFocus) return;
+    if (voiceCallOpen) panel.voiceCallMin.focus();
+    else if (!panel.voiceBanner.hidden) panel.voiceBanner.focus();
   }
 
   function applyMuteUi(): void {
     panel.voiceMuteBtn.classList.toggle('on', voiceMuted);
-    panel.voiceMuteBtn.setAttribute('aria-pressed', voiceMuted ? 'true' : 'false');
     panel.voiceMuteLabel.textContent = voiceMuted ? strings.voiceMuted : strings.voiceMute;
     panel.voiceMuteIcon.innerHTML = micIconSvg(voiceMuted);
     panel.voiceBanner.setAttribute('data-muted', voiceMuted ? 'true' : 'false');
@@ -278,6 +307,10 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
 
   function applyCallWho(): void {
     panel.voiceCallName.textContent = voiceCallWho;
+    const initials = voiceCallWho === strings.defaultAuthorName ? '' : initialsOf(voiceCallWho, locale);
+    if (initials) panel.voiceCallAvatar.textContent = initials;
+    else panel.voiceCallAvatar.innerHTML = ravenAvatarSvg();
+    panel.voiceCallAvatar.classList.toggle('initials', initials !== '');
     panel.voiceBannerLabel.textContent = strings.voiceOnCallWithTemplate.replace('{who}', voiceCallWho);
   }
 
@@ -296,11 +329,14 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
   function setVoiceState(state: VoiceUiState): void {
     const wasActive = isVoiceActive(voiceState);
     const wasError = voiceState === 'error';
+    const startedFromTrigger = shadow.activeElement === panel.voiceTrigger;
+    const endedWithFocus = voiceHasFocus();
     voiceState = state;
     const active = isVoiceActive(state);
 
     panel.voiceCall.setAttribute('data-state', state);
     panel.voiceBanner.setAttribute('data-state', state);
+    panel.voiceCallHint.hidden = state !== 'connecting';
 
     if (active && !wasActive) {
       voiceMuted = false;
@@ -342,6 +378,11 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
       panel.voiceCall.hidden = true;
       panel.voiceBanner.hidden = true;
       panel.voiceTrigger.hidden = !voiceAvailable;
+    }
+
+    if (active && !wasActive && startedFromTrigger) panel.voiceCallMin.focus();
+    if (!active && wasActive && endedWithFocus) {
+      (voiceAvailable ? panel.voiceTrigger : panel.textarea).focus();
     }
   }
 
@@ -396,17 +437,24 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     lockBodyScroll();
     requestAnimationFrame(() => panel.el.classList.add('open'));
     launcher.hidden = true;
+    if (fullscreenMql?.matches) panel.el.setAttribute('aria-modal', 'true');
+    else panel.el.removeAttribute('aria-modal');
     if (view === 'chat') {
       panel.textarea.focus();
+    } else {
+      panel.startBtn.focus();
     }
     hooks.onOpen?.();
   }
 
   function close(): void {
+    const hadFocus = shadow.activeElement !== null;
+    closeLightbox();
     panelOpen = false;
     panel.el.classList.remove('open');
     unlockBodyScroll();
     launcher.hidden = false;
+    if (hadFocus) launcher.focus({ preventScroll: true });
     setAgentTyping(false);
     setTimeout(() => {
       if (!panel.el.classList.contains('open')) panel.el.hidden = true;
@@ -418,19 +466,98 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     return panelOpen;
   }
 
+  let pinnedToBottom = true;
+  let lastScrollTop = 0;
+
   function scrollToBottom(): void {
+    pinnedToBottom = true;
     panel.messagesEl.scrollTop = panel.messagesEl.scrollHeight;
   }
 
+  function keepPinned(): void {
+    if (pinnedToBottom) scrollToBottom();
+  }
+
+  panel.messagesEl.addEventListener(
+    'scroll',
+    () => {
+      const el = panel.messagesEl;
+      const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+      if (gap <= BOTTOM_PIN_SLACK_PX) pinnedToBottom = true;
+      else if (el.scrollTop < lastScrollTop) pinnedToBottom = false;
+      lastScrollTop = el.scrollTop;
+    },
+    { passive: true },
+  );
+  panel.messagesEl.addEventListener('load', keepPinned, true);
+  if ('fonts' in document) document.fonts.addEventListener('loadingdone', keepPinned);
+
   function setView(next: 'welcome' | 'chat'): void {
+    const hadFocus = panelOpen && shadow.activeElement !== null;
     view = next;
     panel.welcomeEl.hidden = next !== 'welcome';
     panel.chatEl.hidden = next !== 'chat';
     if (next === 'chat') {
       panel.textarea.focus();
       scrollToBottom();
+    } else if (hadFocus) {
+      panel.startBtn.focus();
     }
   }
+
+  function focusablesIn(container: HTMLElement): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      (el) => el.closest('[hidden]') === null,
+    );
+  }
+
+  function trapTab(e: KeyboardEvent, container: HTMLElement): void {
+    const items = focusablesIn(container);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    const active = shadow.activeElement;
+    const inside = active instanceof HTMLElement && items.includes(active);
+    if (e.shiftKey && (!inside || active === first)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (!inside || active === last)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  function topLayer(): 'lightbox' | 'voice' | 'panel' | 'nudge' | null {
+    if (!panelOpen) return nudgeVisible ? 'nudge' : null;
+    if (!panel.lightboxEl.hidden) return 'lightbox';
+    if (voiceCallOpen && view === 'chat') return 'voice';
+    return 'panel';
+  }
+
+  root.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const layer = topLayer();
+    if (e.key === 'Tab') {
+      if (layer === 'lightbox') trapTab(e, panel.lightboxEl);
+      else if (layer === 'voice') trapTab(e, panel.voiceCall);
+      else if (layer === 'panel' && fullscreenMql?.matches) trapTab(e, panel.el);
+      return;
+    }
+    if (e.key !== 'Escape' || layer === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (layer === 'lightbox') {
+      closeLightbox();
+    } else if (layer === 'voice') {
+      setCallOverlayOpen(false);
+    } else if (layer === 'panel') {
+      close();
+    } else {
+      hideNudge();
+      launcher.focus({ preventScroll: true });
+      hooks.onNudgeDismiss?.();
+    }
+  });
 
   function insertByTime(el: HTMLElement, at: string): void {
     const ts = Date.parse(at);
@@ -486,15 +613,29 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     const env = conversationEnvelope;
     const handedOver = !!env?.handedOver;
     const offline = connectionStatus !== null;
-    const sub = offline
+    const showTeammate = handedOver && !offline;
+    const lead = document.createElement('span');
+    lead.className = 'chat-sub-lead';
+    lead.textContent = offline
       ? strings.statusOffline
       : handedOver
-        ? `${env?.assigneeName ?? strings.defaultTeammateName} · ${strings.typicallyReplies}`
+        ? (env?.assigneeName ?? strings.defaultTeammateName)
         : strings.onlineNow;
+    panel.chatSubLabel.replaceChildren(lead);
+    if (showTeammate) {
+      const rest = document.createElement('span');
+      rest.className = 'chat-sub-rest';
+      rest.textContent = ` · ${strings.typicallyReplies}`;
+      panel.chatSubLabel.appendChild(rest);
+    }
     panel.chatSubLabel.parentElement?.classList.toggle('offline', offline);
     const defaultTitle = chatKind === 'new' ? strings.newConversation : strings.conversation;
     panel.chatTitle.textContent = env?.subject ?? defaultTitle;
-    panel.chatSubLabel.textContent = sub;
+  }
+
+  function paintTyping(isTyping: boolean): void {
+    panel.typingEl.hidden = !isTyping;
+    panel.typingStatusEl.textContent = isTyping ? strings.agentTypingAriaLabel : '';
   }
 
   let agentTypingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -503,10 +644,10 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
       clearTimeout(agentTypingTimer);
       agentTypingTimer = null;
     }
-    panel.typingEl.hidden = !isTyping;
+    paintTyping(isTyping);
     if (isTyping) {
       agentTypingTimer = setTimeout(() => {
-        panel.typingEl.hidden = true;
+        paintTyping(false);
         agentTypingTimer = null;
       }, 5000);
       scrollToBottom();
@@ -755,18 +896,28 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     return list ? Array.from(list) : [];
   }
 
-  function openLightbox(src: string, alt: string): void {
+  let lightboxOpener: HTMLElement | null = null;
+
+  function openLightbox(src: string, alt: string, opener: HTMLElement): void {
     const safe = safeImageUrl(src);
     if (!safe) return;
+    lightboxOpener = opener;
     panel.lightboxImg.src = safe;
     panel.lightboxImg.alt = alt;
+    if (alt) panel.lightboxEl.setAttribute('aria-label', alt);
+    else panel.lightboxEl.removeAttribute('aria-label');
     panel.lightboxEl.hidden = false;
+    panel.lightboxCloseBtn.focus();
   }
 
   function closeLightbox(): void {
+    if (panel.lightboxEl.hidden) return;
     panel.lightboxEl.hidden = true;
     panel.lightboxImg.removeAttribute('src');
     panel.lightboxImg.alt = '';
+    const opener = lightboxOpener;
+    lightboxOpener = null;
+    if (opener?.isConnected) opener.focus();
   }
 
   panel.attachBtn.addEventListener('click', () => {
@@ -805,7 +956,7 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     if (!(target instanceof HTMLElement)) return;
     const attachment = lightboxTargetFor(target);
     if (!attachment) return;
-    openLightbox(attachment.url, attachment.alt);
+    openLightbox(attachment.url, attachment.alt, target);
   });
   panel.lightboxCloseBtn.addEventListener('click', () => closeLightbox());
   panel.lightboxEl.addEventListener('click', (e) => {
@@ -818,7 +969,7 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     readObserver?.disconnect();
     panel.messagesEl.innerHTML = '';
     panel.messagesEl.appendChild(panel.typingEl);
-    panel.typingEl.hidden = true;
+    paintTyping(false);
     emailCardEl = null;
     emailSaved = null;
     conversationEnvelope = null;
@@ -841,6 +992,9 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
       onSubmit: (email) => {
         if (!EMAIL_RE.test(email)) return;
         emailCardEl?.querySelector('.card-error')?.remove();
+        const input = emailCardEl?.querySelector('input');
+        input?.removeAttribute('aria-invalid');
+        input?.removeAttribute('aria-describedby');
         hooks.onSetVisitorEmail?.(email);
       },
       onDismiss: () => {
@@ -869,10 +1023,14 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     if (!errorEl) {
       errorEl = document.createElement('div');
       errorEl.className = 'card-error';
+      errorEl.id = EMAIL_ERROR_ID;
       errorEl.setAttribute('role', 'alert');
       emailCardEl.querySelector('.card-form')?.after(errorEl);
     }
     errorEl.textContent = strings.emailSaveFailed;
+    const input = emailCardEl.querySelector('input');
+    input?.setAttribute('aria-invalid', 'true');
+    input?.setAttribute('aria-describedby', EMAIL_ERROR_ID);
   }
 
   let typingIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -953,14 +1111,12 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     stopCallTimer();
     unlockBodyScroll();
     readObserver?.disconnect();
+    if ('fonts' in document) document.fonts.removeEventListener('loadingdone', keepPinned);
     host.remove();
   }
 
-  if (config.eyebrow === null) {
-    panel.welcomeEyebrowEl.innerHTML = creditLinkHtml(strings);
-  } else {
-    panel.welcomeEyebrowEl.textContent = config.eyebrow;
-  }
+  panel.welcomeEyebrowEl.hidden = config.eyebrow === null;
+  panel.welcomeEyebrowEl.textContent = config.eyebrow ?? '';
   panel.welcomeH1.innerHTML = renderGreeting(config.greeting ?? strings.defaultGreeting);
   setPastConversations([]);
   paintChatHead();
@@ -973,10 +1129,15 @@ export function mount(config: WidgetConfig, strings: Strings, hooks: UiHooks): U
     if (count <= 0) {
       launcherBadge.hidden = true;
       launcherBadge.textContent = '';
+      launcher.setAttribute('aria-label', strings.launcherAriaLabel);
       return;
     }
     launcherBadge.hidden = false;
     launcherBadge.textContent = count > 9 ? '9+' : String(count);
+    launcher.setAttribute(
+      'aria-label',
+      strings.launcherUnreadAriaLabel.replace('{n}', String(count)),
+    );
   }
 
   function setLauncherUnread(count: number): void {
@@ -1158,6 +1319,24 @@ function safeImageUrl(raw: string | null | undefined): string | null {
   return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
 }
 
+function thumbBox(
+  width: number | null,
+  height: number | null,
+): { width: number; height: number } | null {
+  if (!width || !height) return null;
+  const scale = Math.min(ATTACHMENT_THUMB_MAX_PX / width, ATTACHMENT_THUMB_MAX_PX / height, 1);
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+function initialsOf(name: string, locale: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const picked = words.length > 1 ? [words[0], words[words.length - 1]] : [words[0]];
+  return picked
+    .map((word) => Array.from(word ?? '')[0] ?? '')
+    .join('')
+    .toLocaleUpperCase(locale);
+}
+
 function renderAttachments(attachments: ListedAttachment[], strings: Strings): HTMLElement {
   const grid = document.createElement('div');
   grid.className = 'msg-atts';
@@ -1179,6 +1358,11 @@ function renderAttachments(attachments: ListedAttachment[], strings: Strings): H
     if (thumb) img.src = thumb;
     img.alt = att.name;
     img.loading = 'lazy';
+    const box = thumbBox(att.width, att.height);
+    if (box) {
+      img.width = box.width;
+      img.height = box.height;
+    }
     img.addEventListener('error', () => {
       const gone = document.createElement('span');
       gone.className = 'msg-att msg-att-gone';
@@ -1238,13 +1422,17 @@ function renderPastList(
     meta.className = 'past-meta';
     const tag = document.createElement('span');
     tag.className = `tag tag-${statusTag(c.status)}`;
-    tag.textContent = statusTag(c.status);
+    tag.textContent = statusLabel(strings, statusTag(c.status));
     const when = document.createElement('span');
     when.className = 'past-when';
     when.textContent = c.lastMessageAt ? formatRelative(c.lastMessageAt, strings) : '';
     meta.append(tag, when);
 
-    btn.append(text, meta);
+    const chevron = document.createElement('span');
+    chevron.className = 'past-chevron';
+    chevron.innerHTML = strokeIconSvg(CHEVRON_RIGHT);
+
+    btn.append(text, meta, chevron);
     li.appendChild(btn);
     listEl.appendChild(li);
   }
@@ -1269,6 +1457,7 @@ function renderEmailCard(
   input.placeholder = strings.emailPlaceholder;
   input.autocomplete = 'email';
   input.required = true;
+  input.setAttribute('aria-label', strings.emailAriaLabel);
   const submit = document.createElement('button');
   submit.type = 'submit';
   submit.textContent = strings.saveThreadCta;
@@ -1315,6 +1504,7 @@ function renderLauncher(strings: Strings): { btn: HTMLButtonElement; badge: HTML
     '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z" /></svg>';
   const badge = document.createElement('span');
   badge.className = 'launcher-badge';
+  badge.setAttribute('aria-hidden', 'true');
   badge.hidden = true;
   btn.appendChild(badge);
   return { btn, badge };
@@ -1340,12 +1530,12 @@ function renderNudge(config: WidgetConfig, strings: Strings): NudgeHandles {
     <button type="button" class="nudge-close" aria-label="${escapeAttr(strings.nudgeDismissAriaLabel)}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
-    <button type="button" class="nudge-message" aria-label="${escapeAttr(strings.launcherAriaLabel)}">
+    <button type="button" class="nudge-message" title="${escapeAttr(strings.launcherAriaLabel)}">
       <span class="nudge-text" aria-live="polite"></span>
     </button>
     <form class="nudge-form">
       <input type="text" class="nudge-input" maxlength="${WIDGET_END_USER_BODY_MAX_CHARS}" autocomplete="off" />
-      <button type="submit" class="nudge-send" aria-label="${escapeAttr(strings.sendAriaLabel)}">→</button>
+      <button type="submit" class="nudge-send" aria-label="${escapeAttr(strings.sendAriaLabel)}">${strokeIconSvg(ARROW_RIGHT)}</button>
     </form>
   `;
   const input = el.querySelector('.nudge-input') as HTMLInputElement;
@@ -1378,6 +1568,7 @@ interface PanelHandles {
   chatSubLabel: HTMLSpanElement;
   messagesEl: HTMLDivElement;
   typingEl: HTMLDivElement;
+  typingStatusEl: HTMLDivElement;
   form: HTMLFormElement;
   textarea: HTMLTextAreaElement;
   sendBtn: HTMLButtonElement;
@@ -1399,6 +1590,7 @@ interface PanelHandles {
   voiceCallMin: HTMLButtonElement;
   voiceCallAvatar: HTMLDivElement;
   voiceCallName: HTMLDivElement;
+  voiceCallHint: HTMLDivElement;
   voiceCallDot: HTMLSpanElement;
   voiceCallStatusLabel: HTMLSpanElement;
   voiceCallTimerSep: HTMLSpanElement;
@@ -1440,6 +1632,7 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
 
   const statusEl = document.createElement('div');
   statusEl.className = 'status';
+  statusEl.setAttribute('role', 'status');
   statusEl.hidden = true;
 
   const body = document.createElement('div');
@@ -1448,18 +1641,15 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
   const welcomeEl = document.createElement('div');
   welcomeEl.className = 'screen welcome';
   welcomeEl.innerHTML = `
+    <div class="welcome-body">
     <div class="welcome-eyebrow"></div>
     <h2 class="welcome-h1"></h2>
-    <div class="welcome-status">
-      <span class="welcome-status-dot"></span>
-      <span class="welcome-status-text">${escapeHtml(strings.welcomeRepliesInstantly)}</span>
-    </div>
     <button type="button" class="cta" data-act="start">
       <span class="cta-label">
         <span class="cta-eyebrow"></span>
         <span class="cta-sub"></span>
       </span>
-      <span class="cta-arrow">→</span>
+      <span class="cta-arrow">${strokeIconSvg(ARROW_RIGHT)}</span>
     </button>
     <div class="section-head" hidden>
       <span class="section-label"></span>
@@ -1475,6 +1665,8 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
       <div class="empty-title"></div>
       <div class="empty-sub"></div>
     </div>
+    </div>
+    <div class="footer-credit">${creditLinkHtml(strings)}</div>
   `;
   (welcomeEl.querySelector('.cta-eyebrow') as HTMLElement).textContent = strings.startConversationLabel;
   (welcomeEl.querySelector('.cta-sub') as HTMLElement).textContent = strings.startConversationSub;
@@ -1500,12 +1692,12 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
         <div class="chat-title"></div>
         <div class="chat-sub"><span class="chat-sub-dot"></span><span class="chat-sub-label"></span></div>
       </div>
-      <button type="button" class="voice-trigger" data-act="voice-start" aria-label="${escapeAttr(strings.voiceStartAriaLabel)}" title="${escapeAttr(strings.voiceStartAriaLabel)}" hidden>
+      <button type="button" class="voice-trigger" data-act="voice-start" title="${escapeAttr(strings.voiceStartAriaLabel)}" hidden>
         ${phoneIconSvg()}
         <span>${escapeHtml(strings.voiceCallLabel)}</span>
       </button>
     </div>
-    <button type="button" class="voice-banner" data-act="voice-resume" aria-label="${escapeAttr(strings.voiceResumeAriaLabel)}" hidden>
+    <button type="button" class="voice-banner" data-act="voice-resume" title="${escapeAttr(strings.voiceResumeAriaLabel)}" hidden>
       <span class="voice-banner-left">
         <span class="voice-banner-dot" aria-hidden="true"></span>
         <span class="voice-banner-label"></span>
@@ -1513,9 +1705,10 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
         <span class="voice-banner-timer">00:00</span>
         <span class="voice-banner-muted-tag" hidden>· ${escapeHtml(strings.voiceMuted)}</span>
       </span>
-      <span class="voice-banner-right">${escapeHtml(strings.voiceTapToReturn)} ↗</span>
+      <span class="voice-banner-right">${escapeHtml(strings.voiceTapToReturn)}${strokeIconSvg(ARROW_UP_RIGHT)}</span>
     </button>
-    <div class="messages"></div>
+    <div class="messages" role="log" aria-live="polite" aria-label="${escapeAttr(strings.conversation)}"></div>
+    <div class="sr-only typing-status" role="status"></div>
     <div class="drop-hint" hidden>
       <span>${escapeHtml(strings.attachDropHint)}</span>
     </div>
@@ -1540,7 +1733,7 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
       </div>
       <input type="file" class="attach-input" accept="${escapeAttr(ATTACHMENT_MIME_ALLOWLIST.join(','))}" multiple hidden />
     </form>
-    <div class="lightbox" hidden>
+    <div class="lightbox" role="dialog" aria-modal="true" hidden>
       <button type="button" class="lightbox-close" aria-label="${escapeAttr(strings.lightboxCloseAriaLabel)}">
         <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
@@ -1548,7 +1741,7 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
     </div>
     <div class="footer-credit">${creditLinkHtml(strings)}</div>
     <div class="voice-call" hidden>
-      <button type="button" class="voice-call-min" aria-label="${escapeAttr(strings.voiceMinimizeAriaLabel)}">↙ ${escapeHtml(strings.voiceBackToChat)}</button>
+      <button type="button" class="voice-call-min" title="${escapeAttr(strings.voiceMinimizeAriaLabel)}">${strokeIconSvg(ARROW_DOWN_LEFT)}${escapeHtml(strings.voiceBackToChat)}</button>
       <div class="voice-call-stage">
         <div class="voice-call-avatar" aria-hidden="true">
           ${ravenAvatarSvg()}
@@ -1556,18 +1749,18 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
         <div class="voice-call-name"></div>
         <div class="voice-call-status">
           <span class="voice-call-dot blink" aria-hidden="true"></span>
-          <span class="voice-call-status-label">${escapeHtml(strings.voiceConnecting)}</span>
+          <span class="voice-call-status-label" role="status">${escapeHtml(strings.voiceConnecting)}</span>
           <span class="voice-call-sep" hidden>·</span>
           <span class="voice-call-timer" hidden>00:00</span>
         </div>
         <div class="voice-call-hint">${escapeHtml(strings.voiceHint)}</div>
       </div>
       <div class="voice-call-controls">
-        <button type="button" class="voice-call-btn voice-mute-btn" aria-pressed="false">
+        <button type="button" class="voice-call-btn voice-mute-btn">
           <span class="voice-mute-icon" aria-hidden="true">${micIconSvg(false)}</span>
           <span class="voice-mute-label">${escapeHtml(strings.voiceMute)}</span>
         </button>
-        <button type="button" class="voice-call-btn voice-call-btn-end" aria-label="${escapeAttr(strings.voiceEndAriaLabel)}">
+        <button type="button" class="voice-call-btn voice-call-btn-end" title="${escapeAttr(strings.voiceEndAriaLabel)}">
           ${hangUpIconSvg()}
           <span>${escapeHtml(strings.voiceEnd)}</span>
         </button>
@@ -1600,6 +1793,7 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
   const voiceCallMin = chatEl.querySelector('.voice-call-min') as HTMLButtonElement;
   const voiceCallAvatar = chatEl.querySelector('.voice-call-avatar') as HTMLDivElement;
   const voiceCallName = chatEl.querySelector('.voice-call-name') as HTMLDivElement;
+  const voiceCallHint = chatEl.querySelector('.voice-call-hint') as HTMLDivElement;
   const voiceCallDot = chatEl.querySelector('.voice-call-dot') as HTMLSpanElement;
   const voiceCallStatusLabel = chatEl.querySelector('.voice-call-status-label') as HTMLSpanElement;
   const voiceCallTimerSep = chatEl.querySelector('.voice-call-sep') as HTMLSpanElement;
@@ -1612,10 +1806,11 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
   const typingEl = document.createElement('div');
   typingEl.className = 'msg theirs';
   typingEl.hidden = true;
-  typingEl.setAttribute('aria-label', strings.agentTypingAriaLabel);
+  typingEl.setAttribute('aria-hidden', 'true');
   typingEl.innerHTML =
     '<div class="bubble typing"><span></span><span></span><span></span></div>';
   messagesEl.appendChild(typingEl);
+  const typingStatusEl = chatEl.querySelector('.typing-status') as HTMLDivElement;
 
   body.append(welcomeEl, chatEl);
   el.append(header, statusEl, body);
@@ -1637,6 +1832,7 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
     chatSubLabel,
     messagesEl,
     typingEl,
+    typingStatusEl,
     form,
     textarea,
     sendBtn,
@@ -1658,6 +1854,7 @@ function renderPanel(config: WidgetConfig, strings: Strings): PanelHandles {
     voiceCallMin,
     voiceCallAvatar,
     voiceCallName,
+    voiceCallHint,
     voiceCallDot,
     voiceCallStatusLabel,
     voiceCallTimerSep,
@@ -1705,6 +1902,12 @@ function statusTag(status: string): 'open' | 'closed' | 'snoozed' {
   if (status === 'closed') return 'closed';
   if (status === 'snoozed') return 'snoozed';
   return 'open';
+}
+
+function statusLabel(strings: Strings, tag: 'open' | 'closed' | 'snoozed'): string {
+  if (tag === 'closed') return strings.convStatusClosed;
+  if (tag === 'snoozed') return strings.convStatusSnoozed;
+  return strings.convStatusOpen;
 }
 
 function autoGrow(ta: HTMLTextAreaElement): void {

@@ -11,6 +11,7 @@ export type StringValue = string | PluralValue;
 
 export interface Strings {
   launcherAriaLabel: string;
+  launcherUnreadAriaLabel: string;
   closeAriaLabel: string;
   backAriaLabel: string;
   messageAriaLabel: string;
@@ -30,14 +31,17 @@ export interface Strings {
   saveThreadDoneEyebrow: string;
   saveThreadDoneTemplate: string;
   emailPlaceholder: string;
+  emailAriaLabel: string;
   composerPlaceholder: string;
   defaultEyebrow: string;
   defaultGreeting: string;
   defaultTitle: string;
-  welcomeRepliesInstantly: string;
   startConversationLabel: string;
   startConversationSub: string;
   conversationsHeader: string;
+  convStatusOpen: string;
+  convStatusClosed: string;
+  convStatusSnoozed: string;
   emptyConversationsTitle: string;
   emptyConversationsSub: string;
   poweredBy: string;

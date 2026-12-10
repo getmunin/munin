@@ -41,20 +41,20 @@ If the customer uses Munin's own `widget.js` bundle rather than their own chat U
 
 | Attribute | Values | Effect |
 |---|---|---|
-| `data-munin-fonts` | `bundled` (default), `inherit` | `bundled` ships subset Instrument Serif + JetBrains Mono (~60 KB) and matches the dashboard typography. `inherit` downloads no fonts and renders every string in whatever `font-family` the page applies to `<body>`, so the panel blends into the site's type stack. Sizes, weights and italics are unchanged either way. |
-| `data-munin-theme-color` | hex, e.g. `#0059DE` | Accent for the send button, focus rings, the email-save button, and the unread badge while the launcher keeps its default color. Text on top of it flips between ink and paper for contrast; on filled surfaces a mid-tone that could only carry ink text is darkened by at most 12% so it carries paper text. |
+| `data-munin-fonts` | `bundled` (default), `inherit` | `bundled` ships subset Geist + JetBrains Mono (~60 KB) and matches the dashboard typography; JetBrains Mono is used only for figures and code. `inherit` downloads no fonts and renders every string in whatever `font-family` the page applies to `<body>`, so the panel blends into the site's type stack. Sizes and weights are unchanged either way. |
+| `data-munin-theme-color` | hex, e.g. `#0059DE` | Accent for the send button, focus rings, and the unread badge while the launcher keeps its default color. Primary buttons such as the email-save button and the start-conversation card stay ink, and the visitor's own bubbles are ink, not the theme color. Text on top of it flips between ink and paper for contrast; on filled surfaces a mid-tone that could only carry ink text is darkened by at most 12% so it carries paper text. |
 | `data-munin-launcher-color` | hex | Fill of the round launcher bubble. Defaults to the near-black ink of the panel header, so a brand-colored bubble is an explicit opt-in; the glyph inside follows for contrast. Once set, the unread badge inverts the bubble's colors (glyph color as fill, bubble color as the count), so it stays visible when the bubble matches the theme color. |
 | `data-munin-launcher-icon-color` | hex | Color of the chat glyph in the launcher, overriding the automatic contrast pick. |
 | `data-munin-header-color` | hex | Fill of the panel's top bar (org name + close button). Defaults to the same near-black chrome as the launcher; the text/icon color picks whichever of ink/paper contrasts better. |
 | `data-munin-position` | `bottom-right` (default), `bottom-left` | Launcher corner. |
 | `data-munin-size` | `compact`, `standard` (default), `generous` | Panel size. |
 | `data-munin-org-name` | free text | Header title. Defaults to "Chat". |
-| `data-munin-eyebrow` | free text | Small uppercase label above the greeting. |
-| `data-munin-greeting` | free text | Welcome line; the widget renders everything after the first sentence in serif italic and a softer ink tone. Set the `--munin-greeting-emphasis` custom property to `normal` on the embed host for an upright second clause (see below). |
+| `data-munin-eyebrow` | free text | Optional small sentence-case label above the greeting, shown as written. Left out by default; the "Powered by Munin" credit sits in the panel footer on both screens. |
+| `data-munin-greeting` | free text | Welcome line, rendered as one heading in a single weight and color. Set the `--munin-greeting-emphasis` custom property to `italic` on the embed host to italicize everything after the first sentence (see below). |
 | `data-munin-locale` | BCP-47 tag | Forces the widget's UI language instead of negotiating from the browser. |
 | `data-munin-color-scheme` | `auto` (default), `light`, `dark` | `auto` follows the visitor's OS/browser preference (`prefers-color-scheme`) and updates live if they switch it; `light`/`dark` pins the panel regardless of OS setting. The launcher bubble, header bar and voice-call screen stay their fixed near-black chrome in every mode unless overridden by the color attributes above — only the panel body (welcome/chat/composer/cards) inverts. |
 | `data-munin-show-history` | `true` (default), `false` | Whether past conversations are listed on the welcome screen. |
-| `data-munin-corners` | `square` (default), `rounded` | Corner style for the panel, its controls and the launcher. `square` gives a square launcher with the unread badge centered on its top-right corner; `rounded` softens the panel and turns the launcher into a circle. |
+| `data-munin-corners` | `rounded` (default), `square` | Corner style for the panel, its controls, the message bubbles and the launcher. `rounded` gives a circular launcher, pill buttons and soft bubbles; `square` removes every radius and gives a square launcher with the unread badge centered on its top-right corner. |
 | `data-munin-nudge` | free text, or empty | Opt-in teaser shown above the closed launcher: a short message, a dismiss button and an inline input. Leave the value empty for a localized default ("Hi. Got a question? Type it here and we'll answer right away."). Sending from the input opens the panel and posts the message as the first turn of a new conversation. While it shows, the launcher badge reads `1`. It stays hidden when the panel has been opened or the current session already has messages, and for 7 days after the visitor dismisses it or opens the widget. On phone-sized screens (600px wide or less) it shows only the message and the dismiss button — tapping the message opens the full-screen chat — and it hides once the visitor scrolls most of a screen away, without snoozing. Max 280 chars. |
 | `data-munin-nudge-delay` | seconds, `0`–`3600` | How long after page load the nudge appears. Defaults to `8`. |
 | `data-munin-nudge-color` | hex | Fill of the nudge's message bubble. Defaults to a light tint of `data-munin-theme-color` (stronger in dark mode); the text on it flips between ink and paper for contrast. |
@@ -82,11 +82,11 @@ The panel renders inside a shadow root, so the site's own stylesheets cannot rea
 
 ```css
 [data-munin-widget] {
-  --munin-greeting-emphasis: normal;
+  --munin-greeting-emphasis: italic;
 }
 ```
 
-`--munin-greeting-emphasis` styles the part of the greeting after the first sentence; it takes any `font-style` value and defaults to `italic`. This is the only supported way to restyle panel internals — reaching into `.shadowRoot` from JavaScript depends on class names that change between releases.
+`--munin-greeting-emphasis` styles the part of the greeting after the first sentence; it takes any `font-style` value and defaults to `normal`. This is the only supported way to restyle panel internals — reaching into `.shadowRoot` from JavaScript depends on class names that change between releases.
 
 ### Programmatic open/close
 

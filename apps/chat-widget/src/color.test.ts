@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { contrastFloor, readableOn, themeFill, INK, PAPER } from './color.ts';
+import { clears, contrastFloor, readableOn, themeFill, INK, PAPER } from './color.ts';
 
 describe('readableOn', () => {
   it('returns paper on dark backgrounds', () => {
-    expect(readableOn('#0F1419')).toBe(PAPER);
+    expect(readableOn('#0D0D0D')).toBe(PAPER);
     expect(readableOn('#000')).toBe(PAPER);
     expect(readableOn('#6E2BD9')).toBe(PAPER);
   });
@@ -12,7 +12,7 @@ describe('readableOn', () => {
     expect(readableOn('#FFFFFF')).toBe(INK);
     expect(readableOn('#fff')).toBe(INK);
     expect(readableOn('#FFE066')).toBe(INK);
-    expect(readableOn('#E8E4DC')).toBe(INK);
+    expect(readableOn('#F5F5F5')).toBe(INK);
   });
 
   it('ignores an alpha channel', () => {
@@ -61,25 +61,39 @@ describe('readableOn contrast floor', () => {
   });
 });
 
+describe('clears', () => {
+  it('says whether a fill stands out from the surface it sits on at 3:1', () => {
+    expect(clears('#0059DE', PAPER)).toBe(true);
+    expect(clears('#FFE066', PAPER)).toBe(false);
+    expect(clears('#FFE066', INK)).toBe(true);
+    expect(clears('#0B1F3A', INK)).toBe(false);
+  });
+
+  it('takes a stricter target and lets a color it cannot read through', () => {
+    expect(clears('#4577F6', PAPER, 4.5)).toBe(false);
+    expect(clears('rebeccapurple', PAPER)).toBe(true);
+  });
+});
+
 describe('contrastFloor', () => {
   it('returns a colour that already meets the target untouched', () => {
-    expect(contrastFloor('#0059DE', '#FBFAF7')).toBe('#0059DE');
-    expect(contrastFloor('#10B981', '#101418')).toBe('#10B981');
+    expect(contrastFloor('#0059DE', PAPER)).toBe('#0059DE');
+    expect(contrastFloor('#10B981', INK)).toBe('#10B981');
   });
 
   it('darkens against a light surface and lightens against a dark one', () => {
     for (const c of SWEEP) {
-      expect(ratio(contrastFloor(c, '#FBFAF7'), '#FBFAF7')).toBeGreaterThanOrEqual(3);
-      expect(ratio(contrastFloor(c, '#101418'), '#101418')).toBeGreaterThanOrEqual(3);
+      expect(ratio(contrastFloor(c, PAPER), PAPER)).toBeGreaterThanOrEqual(3);
+      expect(ratio(contrastFloor(c, INK), INK)).toBeGreaterThanOrEqual(3);
     }
   });
 
   it('moves no further than the target requires', () => {
-    expect(contrastFloor('#F59E0B', '#FBFAF7')).toBe('#C98209');
+    expect(contrastFloor('#F59E0B', PAPER)).toBe('#CE8509');
   });
 
   it('leaves an unparseable colour alone', () => {
-    expect(contrastFloor('rebeccapurple', '#FBFAF7')).toBe('rebeccapurple');
+    expect(contrastFloor('rebeccapurple', PAPER)).toBe('rebeccapurple');
     expect(contrastFloor('#F59E0B', 'not-a-color')).toBe('#F59E0B');
   });
 });
@@ -90,8 +104,8 @@ describe('themeFill', () => {
   });
 
   it('darkens a mid-tone just enough for paper text to reach AA', () => {
-    expect(themeFill('#4577F6')).toBe('#3F6CE0');
-    expect(themeFill('#8B5CF6')).toBe('#8356E7');
+    expect(themeFill('#4577F6')).toBe('#416FE6');
+    expect(themeFill('#8B5CF6')).toBe('#8659ED');
     expect(ratio(themeFill('#4577F6'), PAPER)).toBeGreaterThanOrEqual(4.5);
     expect(readableOn(themeFill('#4577F6'))).toBe(PAPER);
   });

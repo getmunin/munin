@@ -1,5 +1,9 @@
 # @getmunin/types
 
+## 5.60.0
+
+No changes in this release.
+
 ## 5.59.0
 
 No changes in this release.

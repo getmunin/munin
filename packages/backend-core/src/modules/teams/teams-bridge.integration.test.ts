@@ -2,13 +2,14 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { ActorIdentity, WebhookDispatcher, withContext, type RequestContext } from '@getmunin/core';
+import { ActorIdentity, WebhookDispatcher, getCurrentContext, withContext, type RequestContext } from '@getmunin/core';
 import { createDb, runMigrations, schema } from '@getmunin/db';
 import { ConvService } from '../conv/conv.service.ts';
 import { ConversationClaimsService } from '../conv/conv.claims.service.ts';
 import { AlertsService } from '../system-alerts/system-alerts.service.ts';
 import { CuratorJobsService } from '../curator/curator-jobs.service.ts';
 import { stubAttachmentGateway } from '../conv/attachments/conv-attachments.test-stub.ts';
+import { markConversationEngaged } from '../conv/conversation-engagement.ts';
 import { CredentialHandoffService } from '../credential-handoff/credential-handoff.service.ts';
 import { CredentialTargetRegistry } from '../credential-handoff/credential-target.ts';
 import {
@@ -36,6 +37,7 @@ const TEAM_ID = '19:team-general@thread.tacv2';
 const CHANNEL_ID = '19:support@thread.tacv2';
 const ESCALATION_CHANNEL_ID = '19:escalations@thread.tacv2';
 const BOT_ID = '28:bot';
+const OPERATOR_AAD_ID = 'ffffffff-0000-0000-0000-000000000001';
 
 interface SentActivity {
   conversationId: string;
@@ -108,10 +110,12 @@ class FakeTeamsApi extends TeamsApiClient {
     if (!member) return Promise.reject(new TeamsApiError(404, 'MemberNotFoundInConversation'));
     return Promise.resolve({
       id: input.memberId,
-      aadObjectId: member.aadObjectId ?? null,
+      aadObjectId: member.aadObjectId === undefined ? OPERATOR_AAD_ID : member.aadObjectId,
       name: member.name ?? null,
       email: member.email ?? null,
       userPrincipalName: member.userPrincipalName ?? null,
+      tenantId: member.tenantId === undefined ? TENANT_ID : member.tenantId,
+      userRole: member.userRole === undefined ? 'user' : member.userRole,
     });
   }
 
@@ -255,11 +259,18 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
     return teams;
   }
 
-  async function seedConversation(): Promise<string> {
+  async function seedConversation(options: { unengaged?: boolean } = {}): Promise<string> {
     displayIdSeq += 1;
     const [conversation] = await db
       .insert(schema.convConversations)
-      .values({ orgId, displayId: displayIdSeq, channelId: convChannelId, contactId, subject: 'Missing parcel' })
+      .values({
+        orgId,
+        displayId: displayIdSeq,
+        channelId: convChannelId,
+        contactId,
+        subject: 'Missing parcel',
+        unengaged: options.unengaged ?? false,
+      })
       .returning();
     return conversation!.id;
   }
@@ -297,7 +308,7 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       type: 'message',
       id: `17500000000${Math.floor(Math.random() * 1000)}`,
       serviceUrl: SERVICE_URL,
-      from: { id: '29:operator', name: 'Kari Nordmann', aadObjectId: 'ffffffff-0000-0000-0000-000000000001' },
+      from: { id: '29:operator', name: 'Kari Nordmann', aadObjectId: OPERATOR_AAD_ID },
       recipient: { id: BOT_ID, name: 'Munin' },
       conversation: { id: CHANNEL_ID, conversationType: 'channel', tenantId: TENANT_ID },
       channelData: { tenant: { id: TENANT_ID }, team: { id: TEAM_ID }, channel: { id: CHANNEL_ID } },
@@ -438,6 +449,53 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       expect(api.threads).toHaveLength(0);
     });
 
+    it('holds an unengaged conversation out of Teams until the visitor writes, then mirrors it in order', async () => {
+      const conversationId = await seedConversation({ unengaged: true });
+      const greetingId = await seedMessage(conversationId, 'Hi! How can I help?');
+      await run(async () => {
+        await dispatcher.emit({ type: 'conversation.created', payload: { conversationId } });
+        await dispatcher.emit({
+          type: 'conversation.message.sent',
+          payload: { conversationId, messageId: greetingId, authorType: 'agent', internal: false },
+        });
+      });
+
+      const worker = new TeamsBridgeWorker(db, api);
+      expect((await worker.tick()).attempted).toBe(0);
+      expect(api.threads).toHaveLength(0);
+
+      const visitorMessageId = await seedMessage(conversationId, 'Do you ship to Bergen?');
+      await run(async () => {
+        expect(await markConversationEngaged(getCurrentContext().db, conversationId)).toBe(true);
+        await dispatcher.emit({
+          type: 'conversation.message.received',
+          payload: { conversationId, messageId: visitorMessageId, authorType: 'end_user', internal: false },
+        });
+      });
+
+      expect((await worker.tick()).delivered).toBe(3);
+      expect(api.threads).toHaveLength(1);
+      expect(api.sent.map((m) => m.activity.text)).toEqual([
+        expect.stringContaining('Hi! How can I help?'),
+        expect.stringContaining('Do you ship to Bergen?'),
+      ]);
+    });
+
+    it('fails a delivery terminally when Teams rejects the message as too large', async () => {
+      const conversationId = await seedConversation();
+      const delivery = await enqueue('conversation.created', conversationId, { conversationId });
+      api.sendError = new TeamsApiError(413, 'http_413');
+
+      await new TeamsBridgeWorker(db, api).tick();
+
+      const [row] = await db
+        .select()
+        .from(schema.teamsDeliveries)
+        .where(eq(schema.teamsDeliveries.id, delivery.id));
+      expect(row!.deliveredAt).not.toBeNull();
+      expect(row!.error).toContain('413');
+    });
+
     it('queues nothing until the bot secret has been entered', async () => {
       await db
         .update(schema.teamsIntegrations)
@@ -538,6 +596,7 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       const notice = api.sent.at(-1)!;
       expect(notice.activity.text).toContain('<at>Kari Nordmann</at>');
       expect(notice.activity.text).toContain('not sent to the customer');
+      expect(notice.activity.text).toContain(OPERATOR_AAD_ID);
     });
 
     it('ignores activities from another tenant', async () => {
@@ -559,6 +618,54 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
         .from(schema.convMessages)
         .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
       expect(replies).toHaveLength(0);
+    });
+
+    it('ignores activities that carry no tenant id at all', async () => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: memberEmail });
+
+      await inbound().processActivity(
+        await integration(),
+        activity({
+          text: 'Hello',
+          conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` },
+          channelData: { team: { id: TEAM_ID }, channel: { id: CHANNEL_ID } },
+        }),
+      );
+
+      const replies = await db
+        .select()
+        .from(schema.convMessages)
+        .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
+      expect(replies).toHaveLength(0);
+    });
+
+    it.each([
+      ['a guest account', { email: memberEmail, userRole: 'guest' }],
+      ['an account homed in another tenant', { email: memberEmail, tenantId: '00000000-0000-0000-0000-00000000beef' }],
+      ['an account whose object id differs from the sender', { email: memberEmail, aadObjectId: 'ffffffff-0000-0000-0000-0000000000ff' }],
+    ])('does not auto-link %s even when its email matches a member', async (_label, member) => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', member);
+
+      await inbound().processActivity(
+        await integration(),
+        activity({ text: 'Hello', conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` } }),
+      );
+
+      const replies = await db
+        .select()
+        .from(schema.convMessages)
+        .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
+      expect(replies).toHaveLength(0);
+      const links = await db
+        .select()
+        .from(schema.teamsUserLinks)
+        .where(eq(schema.teamsUserLinks.integrationId, integrationId));
+      expect(links).toHaveLength(0);
+      expect(api.sent.at(-1)!.activity.text).toContain('not sent to the customer');
     });
 
     it('records the team when the bot is installed and marks it removed on uninstall', async () => {
@@ -593,6 +700,23 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
         .from(schema.teamsInstalledTeams)
         .where(and(eq(schema.teamsInstalledTeams.integrationId, integrationId), eq(schema.teamsInstalledTeams.teamId, newTeam)));
       expect(team?.installed).toBe(false);
+    });
+
+    it('recovers a team it never saw installed from the first activity that names it', async () => {
+      const unseenTeam = TEAM_ID.replace('general', 'unseen');
+      await inbound().processActivity(
+        await integration(),
+        activity({
+          text: 'Hello',
+          channelData: { tenant: { id: TENANT_ID }, team: { id: unseenTeam, name: 'Billing' }, channel: { id: unseenTeam } },
+          conversation: { id: unseenTeam },
+        }),
+      );
+      const [team] = await db
+        .select()
+        .from(schema.teamsInstalledTeams)
+        .where(and(eq(schema.teamsInstalledTeams.integrationId, integrationId), eq(schema.teamsInstalledTeams.teamId, unseenTeam)));
+      expect(team).toMatchObject({ teamName: 'Billing', installed: true, serviceUrl: SERVICE_URL, tenantId: TENANT_ID });
     });
 
     it('forgets the thread link when the root post is deleted in Teams', async () => {
@@ -680,6 +804,7 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
           type: 'invoke',
           name: 'adaptiveCard/action',
           conversation: { id: `${ESCALATION_CHANNEL_ID};messageid=1` },
+          channelData: { tenant: { id: TENANT_ID }, team: { id: TEAM_ID }, channel: { id: ESCALATION_CHANNEL_ID } },
           value: { action: { verb: 'munin_close', data: { conversationId } } },
         }),
       );
@@ -713,6 +838,20 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       expect(result.integration).toMatchObject({ appId: newAppId.toLowerCase(), credentialState: 'pending' });
       expect(result.credentials?.url).toContain('/connect/credentials?token=mncl_');
       expect(result.messagingEndpoint).toMatch(/\/v1\/teams\/messages$/);
+    });
+
+    it('routes no traffic to a bot id whose secret was never verified, and lets its real owner claim it', async () => {
+      const squatter = new ActorIdentity('admin_agent', 'agt_other', otherOrgId, ['*'], ['admin']);
+      const contested = randomUUID();
+      await run(() => service().createConnection({ appId: contested, tenantId: TENANT_ID }), squatter);
+      expect(await inbound().integrationForApp(contested)).toBeNull();
+
+      await db.delete(schema.teamsIntegrations).where(eq(schema.teamsIntegrations.id, integrationId));
+      const owned = await run(
+        () => service().createConnection({ appId: contested, tenantId: TENANT_ID, appSecret: 'right-secret' }),
+      );
+      expect(owned.integration.credentialState).toBe('active');
+      expect((await inbound().integrationForApp(contested))?.orgId).toBe(orgId);
     });
 
     it('connects in one step when the client secret comes with the ids', async () => {
@@ -763,7 +902,7 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       const accepted = await handoff.complete(new URL(fresh.url).searchParams.get('token')!, {
         appSecret: 'right-secret',
       });
-      expect(accepted).toEqual({ ok: true, detail: 'credentials saved and verified' });
+      expect(accepted).toEqual({ ok: true, saved: true, detail: 'credentials saved and verified' });
       const status = await run(() => teams.status(), other);
       expect(status.integration?.credentialState).toBe('active');
       expect(status.connected).toBe(true);

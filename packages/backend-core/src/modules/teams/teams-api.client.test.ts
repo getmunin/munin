@@ -152,11 +152,19 @@ describe('TeamsApiClient', () => {
     });
   });
 
-  it('reads the member email and UPN used for account matching', async () => {
+  it('reads the member email, UPN, tenant and role used for account matching', async () => {
     stubFetch((url) => {
       if (isTokenEndpoint(url)) return tokenFor(url);
       expect(url).toBe(`${SERVICE_URL}v3/conversations/${encodeURIComponent('19:c@thread.tacv2')}/members/29%3Aop`);
-      return json({ id: '29:op', aadObjectId: 'obj-1', name: 'Kari Nordmann', email: 'kari@example.no', userPrincipalName: 'kari@example.no' });
+      return json({
+        id: '29:op',
+        aadObjectId: 'obj-1',
+        name: 'Kari Nordmann',
+        email: 'kari@example.no',
+        userPrincipalName: 'kari@example.no',
+        tenantId: 'tenant-1',
+        userRole: 'user',
+      });
     });
     const member = await new TeamsApiClient().getMember({
       creds,
@@ -170,6 +178,8 @@ describe('TeamsApiClient', () => {
       name: 'Kari Nordmann',
       email: 'kari@example.no',
       userPrincipalName: 'kari@example.no',
+      tenantId: 'tenant-1',
+      userRole: 'user',
     });
   });
 });

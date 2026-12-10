@@ -4,9 +4,15 @@ import { schema, type Db } from '@getmunin/db';
 import { describeError } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
 import { findOrgMemberByEmail, isOrgMember } from '../operator-bridge/bridge-member-match.ts';
-import { TeamsApiClient, type TeamsBotCredentials } from './teams-api.client.ts';
+import { TeamsApiClient, type TeamsBotCredentials, type TeamsMember } from './teams-api.client.ts';
 
 type IntegrationRow = typeof schema.teamsIntegrations.$inferSelect;
+
+export function canAutoLink(member: TeamsMember, integration: IntegrationRow, aadObjectId: string): boolean {
+  if (member.userRole?.toLowerCase() === 'guest') return false;
+  if (member.tenantId?.toLowerCase() !== integration.botTenantId) return false;
+  return member.aadObjectId?.toLowerCase() === aadObjectId;
+}
 
 export interface TeamsSender {
   id: string;
@@ -59,6 +65,7 @@ export class TeamsUserMappingService {
       this.logger.warn(`teams member lookup failed for ${aadObjectId}: ${describeError(err)}`);
       return null;
     }
+    if (!canAutoLink(member, integration, aadObjectId)) return null;
     const userId = await findOrgMemberByEmail(this.db, integration.orgId, [
       member.email,
       member.userPrincipalName,

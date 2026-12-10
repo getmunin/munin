@@ -138,15 +138,34 @@ describe('messageHtml', () => {
     expect(html).not.toContain('javascript:');
   });
 
-  it('truncates very long bodies', () => {
+  it('keeps a long plain body whole while it fits the Teams message size', () => {
     const html = messageHtml({
       authorKind: 'agent',
       authorName: null,
       internal: false,
       body: 'x'.repeat(30_000),
     });
-    expect(html.length).toBeLessThan(21_000);
-    expect(html).toContain('(truncated)');
+    expect(html).not.toContain('(truncated)');
+  });
+
+  it('truncates on escaped bytes so markup-heavy or multibyte bodies stay under the 100 KB cap', () => {
+    for (const body of ['<'.repeat(40_000), 'ø'.repeat(50_000), 'a\n'.repeat(30_000)]) {
+      const html = messageHtml({ authorKind: 'end_user', authorName: 'Ola Nordmann', internal: false, body });
+      expect(Buffer.byteLength(html)).toBeLessThan(80_000);
+      expect(html).toContain('(truncated)');
+      expect(html).not.toMatch(/&[a-z#0-9]*… \(truncated\)$/);
+    }
+  });
+
+  it('renders a caller turn still transcribing as an ellipsis, not the empty body', () => {
+    const html = messageHtml({
+      authorKind: 'end_user',
+      authorName: 'Ola Nordmann',
+      internal: false,
+      body: '',
+      pending: true,
+    });
+    expect(html).toBe('👤 <b>Ola Nordmann</b> (customer)<br>…');
   });
 });
 

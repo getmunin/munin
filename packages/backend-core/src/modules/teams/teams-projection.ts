@@ -12,7 +12,7 @@ import {
   TEAMS_VERB_REOPEN,
 } from './teams.constants.ts';
 
-const MAX_BODY_CHARS = 20_000;
+const MAX_BODY_BYTES = 60_000;
 const ADAPTIVE_CARD_TYPE = 'application/vnd.microsoft.card.adaptive';
 
 export function escapeTeamsHtml(text: string): string {
@@ -37,13 +37,16 @@ function escapeCardText(text: string): string {
   return text.replace(/([\\*_~`[\]])/g, '\\$1');
 }
 
-function truncate(text: string, max = MAX_BODY_CHARS): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max)}… (truncated)`;
-}
-
 function htmlBody(text: string): string {
-  return escapeTeamsHtml(truncate(text)).replace(/\r?\n/g, '<br>');
+  let html = '';
+  let bytes = 0;
+  for (const char of text) {
+    const piece = char === '\n' ? '<br>' : char === '\r' ? '' : escapeTeamsHtml(char);
+    bytes += Buffer.byteLength(piece);
+    if (bytes > MAX_BODY_BYTES) return `${html}… (truncated)`;
+    html += piece;
+  }
+  return html;
 }
 
 export function authorLabel(kind: AuthorKind, name: string | null): string {
@@ -61,7 +64,7 @@ export function authorLabel(kind: AuthorKind, name: string | null): string {
 
 export function messageHtml(msg: MessageSnapshot): string {
   const label = authorLabel(msg.authorKind, msg.authorName);
-  const body = msg.noSpeech ? '<i>No speech transcribed</i>' : htmlBody(msg.body);
+  const body = msg.pending ? '…' : msg.noSpeech ? '<i>No speech transcribed</i>' : htmlBody(msg.body);
   const attachments = (msg.attachments ?? []).map((a) => {
     const name = escapeTeamsHtml(a.name ?? 'attachment');
     const href = a.url ? linkHref(a.url) : null;
@@ -225,8 +228,9 @@ export function mentionActivity(input: {
   };
 }
 
-export const REPLY_NOT_LINKED_HTML =
-  '⛔ Your reply was <b>not sent to the customer</b> — your Teams account is not linked to a member of this Munin org. Ask an admin to invite you with your work email, or reply from the Munin dashboard.';
+export function replyNotLinkedHtml(aadObjectId: string): string {
+  return `⛔ Your reply was <b>not sent to the customer</b> — your Teams account is not linked to a member of this Munin org. Ask an admin to invite you with your work email, or to link your Entra object id <code>${escapeTeamsHtml(aadObjectId)}</code> to your Munin account. You can also reply from the Munin dashboard.`;
+}
 
 export const ATTACHMENTS_NOT_SENT_HTML =
   '⛔ Attachments are not forwarded to customers yet — your file was <b>not sent</b>. Add the content as text, or send it from the dashboard.';

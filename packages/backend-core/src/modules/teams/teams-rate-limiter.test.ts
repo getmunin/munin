@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ConversationRateLimiter } from './teams-rate-limiter.ts';
+import { ConversationRateLimiter, TEAMS_CONVERSATION_WINDOWS } from './teams-rate-limiter.ts';
 
 describe('ConversationRateLimiter', () => {
   it('lets sends through until a window fills, then reports when the oldest send expires', () => {
@@ -28,5 +28,24 @@ describe('ConversationRateLimiter', () => {
     limiter.record('c1', 0);
     limiter.record('c1', 5_000);
     expect(limiter.waitMs('c1', 6_000)).toBe(24_000);
+  });
+
+  it('stays under the Teams limit of 8 sends per 2 seconds for one thread', () => {
+    const limiter = new ConversationRateLimiter(TEAMS_CONVERSATION_WINDOWS);
+    const sends: number[] = [];
+    let now = 0;
+    while (sends.length < 40) {
+      const wait = limiter.waitMs('c1', now);
+      if (wait > 0) {
+        now += wait;
+        continue;
+      }
+      limiter.record('c1', now);
+      sends.push(now);
+    }
+    for (const start of sends) {
+      expect(sends.filter((t) => t >= start && t < start + 2_000).length).toBeLessThan(8);
+      expect(sends.filter((t) => t >= start && t < start + 1_000).length).toBeLessThan(7);
+    }
   });
 });

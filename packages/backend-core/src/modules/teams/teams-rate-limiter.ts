@@ -3,8 +3,9 @@ interface RateWindow {
   max: number;
 }
 
-const TEAMS_CONVERSATION_WINDOWS: readonly RateWindow[] = [
+export const TEAMS_CONVERSATION_WINDOWS: readonly RateWindow[] = [
   { ms: 1_000, max: 6 },
+  { ms: 2_000, max: 7 },
   { ms: 30_000, max: 55 },
   { ms: 3_600_000, max: 1_750 },
 ];

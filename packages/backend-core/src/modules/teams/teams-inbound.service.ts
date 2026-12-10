@@ -6,11 +6,11 @@ import { ActorIdentity, describeError, withContext, type RequestContext } from '
 import { DB } from '../../common/db/db.module.ts';
 import { ConvService } from '../conv/conv.service.ts';
 import { TeamsApiClient, type TeamsBotCredentials } from './teams-api.client.ts';
-import { activityTenantId, type TeamsInboundActivity } from './teams-activity.ts';
+import { activityTenantId, activityThreadRef, type TeamsInboundActivity } from './teams-activity.ts';
 import { teamsHtmlToMarkdown } from './teams-html-inbound.ts';
 import {
   ATTACHMENTS_NOT_SENT_HTML,
-  REPLY_NOT_LINKED_HTML,
+  replyNotLinkedHtml,
   attachmentsDroppedHtml,
   mentionActivity,
 } from './teams-projection.ts';
@@ -19,7 +19,6 @@ import { teamsBotCredentials } from './teams.service.ts';
 import {
   isAllowedServiceUrl,
   normalizeServiceUrl,
-  parseThreadConversationId,
   threadConversationId,
 } from './teams.constants.ts';
 
@@ -74,7 +73,7 @@ export class TeamsInboundService {
   async processActivity(integration: IntegrationRow, activity: TeamsInboundActivity): Promise<void> {
     if (!this.tenantMatches(integration, activity)) return;
     if (!isAllowedServiceUrl(activity.serviceUrl)) return;
-    await this.refreshServiceUrl(integration, activity);
+    await this.recordTeam(integration, activity);
     switch (activity.type) {
       case 'conversationUpdate':
         return await this.handleConversationUpdate(integration, activity);
@@ -89,13 +88,26 @@ export class TeamsInboundService {
     }
   }
 
-  private async refreshServiceUrl(
+  private async recordTeam(
     integration: IntegrationRow,
     activity: TeamsInboundActivity,
   ): Promise<void> {
-    const teamId = activity.channelData?.team?.id;
-    if (!teamId) return;
+    const team = activity.channelData?.team;
+    if (!team) return;
+    const teamId = team.id;
     const serviceUrl = normalizeServiceUrl(activity.serviceUrl);
+    await this.db
+      .insert(schema.teamsInstalledTeams)
+      .values({
+        orgId: integration.orgId,
+        integrationId: integration.id,
+        teamId,
+        teamName: team.name ?? null,
+        tenantId: (activityTenantId(activity) ?? integration.botTenantId).toLowerCase(),
+        serviceUrl,
+        installed: true,
+      })
+      .onConflictDoNothing();
     await this.db
       .update(schema.teamsInstalledTeams)
       .set({ serviceUrl, updatedAt: new Date() })
@@ -211,7 +223,7 @@ export class TeamsInboundService {
     activity: TeamsInboundActivity,
   ): Promise<void> {
     if (!activity.id) return;
-    const { channelId } = parseThreadConversationId(activity.conversation.id);
+    const { channelId } = activityThreadRef(activity);
     await this.db
       .delete(schema.teamsConversationLinks)
       .where(
@@ -236,7 +248,7 @@ export class TeamsInboundService {
     integration: IntegrationRow,
     activity: TeamsInboundActivity,
   ): Promise<void> {
-    const { channelId, rootActivityId } = parseThreadConversationId(activity.conversation.id);
+    const { channelId, rootActivityId } = activityThreadRef(activity);
     if (!rootActivityId || !activity.id) return;
     const sender = activity.from;
     if (!sender?.aadObjectId || sender.id === activity.recipient?.id) return;
@@ -278,7 +290,7 @@ export class TeamsInboundService {
       sender,
     });
     if (!userId) {
-      await notify(REPLY_NOT_LINKED_HTML);
+      await notify(replyNotLinkedHtml(sender.aadObjectId));
       return;
     }
 

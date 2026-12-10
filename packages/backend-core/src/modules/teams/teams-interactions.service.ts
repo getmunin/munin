@@ -7,7 +7,7 @@ import { DB } from '../../common/db/db.module.ts';
 import { ClaimedByOtherError, ConversationClaimsService } from '../conv/conv.claims.service.ts';
 import { ConvService } from '../conv/conv.service.ts';
 import { BridgeConversationReader } from '../operator-bridge/bridge-conversation-reader.ts';
-import { CardActionValueSchema, type TeamsInboundActivity } from './teams-activity.ts';
+import { CardActionValueSchema, activityThreadRef, type TeamsInboundActivity } from './teams-activity.ts';
 import { invokeMessage, threadParentActivity, type InvokeResponse } from './teams-projection.ts';
 import { TeamsUserMappingService } from './teams-user-mapping.service.ts';
 import { teamsBotCredentials } from './teams.service.ts';
@@ -17,7 +17,6 @@ import {
   TEAMS_VERB_CLOSE,
   TEAMS_VERB_RELEASE,
   TEAMS_VERB_REOPEN,
-  parseThreadConversationId,
 } from './teams.constants.ts';
 
 type IntegrationRow = typeof schema.teamsIntegrations.$inferSelect;
@@ -62,7 +61,7 @@ export class TeamsInteractionsService {
       .from(schema.teamsConversationLinks)
       .where(eq(schema.teamsConversationLinks.conversationId, conversationId))
       .limit(1);
-    const { channelId } = parseThreadConversationId(activity.conversation.id);
+    const { channelId } = activityThreadRef(activity);
     if (!link || link.integrationId !== integration.id || link.teamsChannelId !== channelId) {
       return invokeMessage('This conversation is no longer mirrored here.');
     }

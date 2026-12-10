@@ -6,10 +6,36 @@ import { TeamsActivitySchema, type TeamsInboundActivity } from './teams-activity
 import { BotFrameworkKeyStore, verifyBotFrameworkToken, type BotFrameworkKeyResolver } from './teams-auth.ts';
 import { TeamsInboundService } from './teams-inbound.service.ts';
 import { TeamsInteractionsService } from './teams-interactions.service.ts';
-import type { InvokeResponse } from './teams-projection.ts';
+import { invokeMessage, type InvokeResponse } from './teams-projection.ts';
 import { isAllowedServiceUrl } from './teams.constants.ts';
 
 type IntegrationRow = typeof schema.teamsIntegrations.$inferSelect;
+
+const INVOKE_DEADLINE_MS = 20_000;
+
+export const INVOKE_STILL_WORKING =
+  'Still working on that — the card will update when it is done. Check the Munin dashboard if it does not.';
+
+export async function withInvokeDeadline(
+  work: Promise<InvokeResponse>,
+  deadlineMs: number,
+  onLateFailure: (err: unknown) => void,
+): Promise<InvokeResponse> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<InvokeResponse>((resolve) => {
+    timer = setTimeout(() => resolve(invokeMessage(INVOKE_STILL_WORKING)), deadlineMs);
+  });
+  let answered = false;
+  work.catch((err: unknown) => {
+    if (answered) onLateFailure(err);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    answered = true;
+    clearTimeout(timer);
+  }
+}
 
 export interface TeamsActivityReceiver {
   integrationForApp(appId: string): Promise<IntegrationRow | null>;
@@ -71,7 +97,11 @@ export class TeamsMessagesController {
 
     if (activity.type === 'invoke') {
       try {
-        const response = await this.interactions.handleInvoke(integration, activity);
+        const response = await withInvokeDeadline(
+          this.interactions.handleInvoke(integration, activity),
+          INVOKE_DEADLINE_MS,
+          (err) => this.logger.error(`teams invoke failed after its deadline: ${describeError(err)}`),
+        );
         res.status(response.status).json(response.body);
       } catch (err) {
         this.logger.error(`teams invoke failed: ${describeError(err)}`);

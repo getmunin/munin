@@ -36,7 +36,7 @@ export class TeamsApiError extends Error {
   }
 
   get terminal(): boolean {
-    return TERMINAL_CODES.has(this.code) || this.status === 401 || this.status === 404;
+    return TERMINAL_CODES.has(this.code) || this.status === 401 || this.status === 404 || this.status === 413;
   }
 }
 
@@ -68,6 +68,8 @@ export interface TeamsMember {
   name: string | null;
   email: string | null;
   userPrincipalName: string | null;
+  tenantId: string | null;
+  userRole: string | null;
 }
 
 export interface TeamsChannel {
@@ -213,6 +215,8 @@ export class TeamsApiClient {
       name: str(data.name),
       email: str(data.email),
       userPrincipalName: str(data.userPrincipalName),
+      tenantId: str(data.tenantId),
+      userRole: str(data.userRole),
     };
   }
 

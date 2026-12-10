@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { PATH_METADATA } from '@nestjs/common/constants.js';
 import { ALLOW_ANONYMOUS } from '../../common/auth/auth.guard.ts';
+import { invokeMessage, type InvokeResponse } from './teams-projection.ts';
 import {
+  INVOKE_STILL_WORKING,
   TeamsMessagesController,
+  withInvokeDeadline,
   type TeamsActivityReceiver,
   type TeamsInvokeHandler,
 } from './teams-messages.controller.ts';
@@ -59,5 +62,32 @@ describe('TeamsMessagesController', () => {
     );
     expect(res.statusCode).toBe(401);
     expect(touched).toBe(false);
+  });
+
+  it('answers a card click before the Teams invoke deadline even when the action is slow', async () => {
+    let finish: (value: InvokeResponse) => void = () => undefined;
+    const slow = new Promise<InvokeResponse>((resolve) => {
+      finish = resolve;
+    });
+    const response = await withInvokeDeadline(slow, 10, () => undefined);
+    expect(response).toEqual(invokeMessage(INVOKE_STILL_WORKING));
+    finish({ status: 200, body: {} });
+  });
+
+  it('returns the action result when it lands in time', async () => {
+    const response = await withInvokeDeadline(Promise.resolve(invokeMessage('Done.')), 1_000, () => undefined);
+    expect(response).toEqual(invokeMessage('Done.'));
+  });
+
+  it('logs a failure that arrives after the deadline instead of leaving it unhandled', async () => {
+    let fail: (err: Error) => void = () => undefined;
+    const slow = new Promise<InvokeResponse>((_resolve, reject) => {
+      fail = reject;
+    });
+    const failures: unknown[] = [];
+    await withInvokeDeadline(slow, 10, (err) => failures.push(err));
+    fail(new Error('boom'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(failures).toHaveLength(1);
   });
 });

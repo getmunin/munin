@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseThreadConversationId } from './teams.constants.ts';
 
 const Account = z
   .object({
@@ -12,6 +13,7 @@ export const TeamsActivitySchema = z
   .object({
     type: z.string().min(1).max(64),
     id: z.string().max(256).optional(),
+    replyToId: z.string().max(256).optional(),
     name: z.string().max(128).optional(),
     serviceUrl: z.string().min(1).max(512),
     text: z.string().max(200_000).optional(),
@@ -62,4 +64,15 @@ export const CardActionValueSchema = z.object({
 
 export function activityTenantId(activity: TeamsInboundActivity): string | null {
   return activity.channelData?.tenant?.id ?? activity.conversation.tenantId ?? null;
+}
+
+export function activityThreadRef(activity: TeamsInboundActivity): {
+  channelId: string;
+  rootActivityId: string | null;
+} {
+  const parsed = parseThreadConversationId(activity.conversation.id);
+  return {
+    channelId: activity.channelData?.channel?.id ?? parsed.channelId,
+    rootActivityId: parsed.rootActivityId ?? activity.replyToId ?? null,
+  };
 }

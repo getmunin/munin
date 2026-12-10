@@ -243,6 +243,8 @@ function playbookSpec(segmentId: string): Record<string, unknown> {
     for (let i = 0; i < 4; i++) await worker.tick(later);
     expect(await approveAllPending()).toBe(0);
     for (let i = 0; i < 3; i++) await worker.tick(later);
+    const pastReplyWindow = new Date(later.getTime() + 8 * DAY);
+    for (let i = 0; i < 3; i++) await worker.tick(pastReplyWindow);
 
     const report = await asAgent(() => publishing.report(journey.id));
     expect(report.integrity).toEqual({ duplicateSends: 0, enrollmentsWithoutTrace: 0 });

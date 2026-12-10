@@ -142,7 +142,8 @@ const DEFS: TemplateDef[] = [
           default: 'offer_help',
         },
         { id: 'flag_sales', type: 'action', action: 'crm.add_tag', params: { tag: 'trial-sales-lead' }, next: 'done' },
-        email('offer_help', copy, { next: 'done', onReply: 'replied' }),
+        email('offer_help', copy, { next: 'reply_window', onReply: 'replied' }),
+        { id: 'reply_window', type: 'wait', label: 'Wait for a reply', duration: 'P7D', next: 'done' },
         { id: 'replied', type: 'action', action: 'crm.log_activity', params: { subject: 'Replied to trial help email' }, next: 'done' },
         { id: 'done', type: 'exit' },
       ],
@@ -229,7 +230,8 @@ const DEFS: TemplateDef[] = [
       start: 'wait7',
       nodes: [
         { id: 'wait7', type: 'wait', duration: 'P7D', validDays: ['tue', 'wed', 'thu'], validHours: '09:00-15:00', next: 'win_back' },
-        email('win_back', copy, { next: 'done', onReply: 'listen' }),
+        email('win_back', copy, { next: 'reply_window', onReply: 'listen' }),
+        { id: 'reply_window', type: 'wait', label: 'Wait for a reply', duration: 'P14D', next: 'done' },
         { id: 'listen', type: 'action', action: 'crm.log_activity', params: { subject: 'Replied to win-back email' }, next: 'done' },
         { id: 'done', type: 'exit' },
       ],
@@ -272,7 +274,8 @@ const DEFS: TemplateDef[] = [
       start: 'wait2h',
       nodes: [
         { id: 'wait2h', type: 'wait', duration: 'PT2H', next: 'ask' },
-        email('ask', copy, { onReply: 'read_answer' }),
+        email('ask', copy, { next: 'reply_window', onReply: 'read_answer' }),
+        { id: 'reply_window', type: 'wait', label: 'Wait for a reply', duration: 'P7D', next: 'done' },
         {
           id: 'read_answer',
           type: 'agent',

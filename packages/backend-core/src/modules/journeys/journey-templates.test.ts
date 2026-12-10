@@ -22,7 +22,9 @@ describe('built-in journey templates', () => {
       expect(missingParams(spec)).toEqual([]);
       const parsed = parseJourneySpec(spec);
       expect(parsed.validation.errors).toEqual([]);
-      expect(validateJourneySpec(parsed.spec!, refs).errors).toEqual([]);
+      const validation = validateJourneySpec(parsed.spec!, refs);
+      expect(validation.errors).toEqual([]);
+      expect(validation.warnings.filter((w) => w.code === 'no_reply_window')).toEqual([]);
     },
   );
 

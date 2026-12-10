@@ -65,7 +65,8 @@ Create it with `journeys_create`, the email channel as `senderChannelId` and thi
     { "id": "flag_sales", "type": "action", "action": "crm.add_tag", "params": { "tag": "trial-sales-lead" }, "next": "done" },
     { "id": "offer_help", "type": "message", "channel": "email",
       "content": { "subject": "Can we help you get started?", "body": "Hi {{name}}, most teams get more out of a trial once a colleague joins. Want a hand setting it up?" },
-      "approval": "auto", "next": "done", "onReply": "replied" },
+      "approval": "auto", "next": "reply_window", "onReply": "replied" },
+    { "id": "reply_window", "type": "wait", "label": "Wait for a reply", "duration": "P7D", "next": "done" },
     { "id": "replied", "type": "action", "action": "crm.log_activity", "params": { "subject": "Replied to trial help email" }, "next": "done" },
     { "id": "done", "type": "exit" }
   ]

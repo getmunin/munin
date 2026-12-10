@@ -43,6 +43,7 @@ export interface ParsedJourneySpec {
 }
 
 const WAITING_NODE_TYPES: ReadonlySet<string> = new Set(['wait', 'wait_for', 'message', 'agent', 'approval', 'sub_journey']);
+const REPLY_HOLD_NODE_TYPES: ReadonlySet<string> = new Set(['wait', 'wait_for', 'message', 'approval', 'sub_journey']);
 
 export function parseJourneySpec(input: unknown): ParsedJourneySpec {
   const parsed = JourneySpecSchema.safeParse(input);
@@ -112,6 +113,18 @@ export function validateJourneySpec(spec: JourneySpec, refs: JourneyReferences):
       nodeId: cycle[0],
       message: `loop ${cycle.join(' → ')} has no wait, wait_for or message node, so it would spin until the visit cap`,
     });
+  }
+
+  for (const node of spec.nodes) {
+    if (node.type !== 'message' || !node.onReply || node.channel === 'voice') continue;
+    if (byId.get(node.onReply)?.type === 'exit') continue;
+    if (endsWithoutHold(node.next, byId, new Set())) {
+      warnings.push({
+        code: 'no_reply_window',
+        nodeId: node.id,
+        message: `the run can end right after this message is sent, so a later reply never reaches "${node.onReply}"; put a wait or wait_for on its next path to keep the run open for replies`,
+      });
+    }
   }
 
   const segmentRefs = new Set<string>();
@@ -406,6 +419,17 @@ function reachableFrom(start: string, byId: Map<string, JourneyNode>): Set<strin
     for (const edge of journeyNodeEdges(node)) stack.push(edge.to);
   }
   return seen;
+}
+
+function endsWithoutHold(id: string | undefined, byId: Map<string, JourneyNode>, seen: Set<string>): boolean {
+  if (!id) return true;
+  const node = byId.get(id);
+  if (!node || seen.has(id)) return false;
+  seen.add(id);
+  if (node.type === 'exit') return true;
+  if (REPLY_HOLD_NODE_TYPES.has(node.type)) return false;
+  const edges = journeyNodeEdges(node);
+  return edges.length === 0 || edges.some((edge) => endsWithoutHold(edge.to, byId, seen));
 }
 
 function tightCycles(byId: Map<string, JourneyNode>): string[][] {

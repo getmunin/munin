@@ -1,5 +1,7 @@
-export const INK = '#0F1419';
-export const PAPER = '#FBFAF7';
+export const INK = '#0D0D0D';
+export const PAPER = '#FFFFFF';
+export const PLANE = '#F5F5F5';
+export const PLANE_DARK = '#191919';
 
 const BLACK = '#000000';
 const WHITE = '#FFFFFF';
@@ -16,6 +18,13 @@ export function readableOn(background: string): string {
   const onPaper = contrastRatio(bg, luminance(PAPER)!);
   if (onInk >= AA_TEXT || onPaper >= AA_TEXT) return onInk > onPaper ? INK : PAPER;
   return contrastRatio(bg, 0) >= contrastRatio(bg, 1) ? BLACK : WHITE;
+}
+
+export function clears(color: string, on: string, target = 3): boolean {
+  const fg = luminance(color);
+  const bg = luminance(on);
+  if (fg === null || bg === null) return true;
+  return contrastRatio(fg, bg) >= target;
 }
 
 export function contrastFloor(color: string, on: string, target = 3): string {

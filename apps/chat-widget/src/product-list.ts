@@ -36,7 +36,7 @@ function renderCard(item: ProductListItem, locale: string): HTMLElement {
     const img = document.createElement('img');
     img.className = 'pcard-shot';
     img.src = item.imageUrl;
-    img.alt = item.title;
+    img.alt = '';
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
     img.addEventListener('error', () => {

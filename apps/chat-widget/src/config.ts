@@ -72,7 +72,7 @@ const DEFAULTS = {
   position: 'bottom-right' as Position,
   size: 'standard' as Size,
   fonts: 'bundled' as Fonts,
-  corners: 'square' as Corners,
+  corners: 'rounded' as Corners,
   colorScheme: 'auto' as ColorScheme,
   showHistory: true,
   nudgeDelaySeconds: 8,

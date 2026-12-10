@@ -80,20 +80,22 @@ export default function WidgetGuide() {
       <dl className="docs-attrs">
         <dt>data-munin-fonts</dt>
         <dd>
-          <code>&quot;bundled&quot;</code> (default) ships subset Instrument Serif + JetBrains Mono with
-          the widget — adds ~60 KB and matches the dashboard typography pixel-for-pixel. Set to{' '}
+          <code>&quot;bundled&quot;</code> (default) ships subset Geist + JetBrains Mono with the widget
+          — adds ~60 KB and matches the dashboard typography; JetBrains Mono is used only for figures
+          and code. Set to{' '}
           <code>&quot;inherit&quot;</code> to download no fonts and render every string in whatever
           font-family your page already applies to <code>&lt;body&gt;</code>, so the panel blends into
-          your own type stack. Sizes, weights and italics stay as designed either way.
+          your own type stack. Sizes and weights stay as designed either way.
         </dd>
         <dt>data-munin-org-name</dt>
         <dd>Header title shown in the panel. Defaults to <code>&quot;Chat&quot;</code>.</dd>
         <dt>data-munin-eyebrow</dt>
-        <dd>Small uppercase label above the welcome greeting, e.g. &ldquo;Acme Support · powered by Munin&rdquo;.</dd>
+        <dd>Optional small sentence-case label above the welcome greeting, shown as written, e.g. &ldquo;Acme Support&rdquo;. Left out by default; the &ldquo;Powered by Munin&rdquo; credit sits in the panel footer on both screens.</dd>
         <dt>data-munin-theme-color</dt>
         <dd>
-          Hex accent color for the send button, focus rings, the email-save button, and the unread badge
-          while the launcher keeps its default color. Defaults to <code>#0059DE</code>. Text drawn on top
+          Hex accent color for the send button, focus rings, and the unread badge while the launcher
+          keeps its default color. Primary buttons such as the email-save button stay ink, and the
+          visitor&rsquo;s own bubbles are ink rather than the accent. Defaults to <code>#0059DE</code>. Text drawn on top
           of it flips between ink and paper automatically, whichever contrasts better. On filled surfaces
           a mid-tone that could only carry ink text is darkened slightly (at most 12%) so it carries paper
           text instead; outlines and focus rings keep the exact color.
@@ -151,10 +153,9 @@ export default function WidgetGuide() {
         </dd>
         <dt>data-munin-greeting</dt>
         <dd>
-          First line on the welcome screen. The widget splits on the first sentence so the second clause
-          renders in italic, matching &ldquo;Hi there.{' '}
-          <em>How can we help?</em>&rdquo;. Set <code>--munin-greeting-emphasis: normal</code> on{' '}
-          <code>[data-munin-widget]</code> from your own stylesheet to keep it upright.
+          First line on the welcome screen, rendered as one heading in a single weight and color. Set{' '}
+          <code>--munin-greeting-emphasis: italic</code> on <code>[data-munin-widget]</code> from your own
+          stylesheet to italicize everything after the first sentence.
         </dd>
         <dt>data-munin-show-history</dt>
         <dd>
@@ -162,9 +163,9 @@ export default function WidgetGuide() {
         </dd>
         <dt>data-munin-corners</dt>
         <dd>
-          <code>&quot;square&quot;</code> (default) or <code>&quot;rounded&quot;</code>. Square gives a
-          square launcher with the unread badge centered on its corner; rounded softens the panel and
-          its controls and turns the launcher into a circle.
+          <code>&quot;rounded&quot;</code> (default) or <code>&quot;square&quot;</code>. Rounded gives a
+          circular launcher, pill buttons and soft message bubbles; square removes every radius and
+          gives a square launcher with the unread badge centered on its corner.
         </dd>
         <dt>data-munin-nudge</dt>
         <dd>

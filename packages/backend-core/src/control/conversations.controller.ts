@@ -230,6 +230,13 @@ interface ConversationDetailResponse extends ConversationDetail {
   translations?: ConversationTranslations;
 }
 
+function parseContactId(raw: unknown): string | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  if (typeof raw !== 'string') throw new BadRequestException('conv_invalid: contactId must be a single value');
+  if (raw.length > 64) throw new BadRequestException('conv_invalid: contactId is too long');
+  return raw;
+}
+
 @Controller('v1/conversations')
 @UseGuards(AuthGuard, ControlPlaneGuard, RoleGuard)
 @UseInterceptors(TenancyInterceptor, AuditInterceptor)
@@ -258,6 +265,7 @@ export class ConversationsController {
     @Query('q') q?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('contactId') contactId?: string,
   ): Promise<ConversationListResponse> {
     const query = parseListQuery({
       status,
@@ -271,7 +279,12 @@ export class ConversationsController {
       limit,
     });
     const page = await translate(() =>
-      this.conv.listConversationsPage({ ...query, assigneeUserId, topicId }),
+      this.conv.listConversationsPage({
+        ...query,
+        assigneeUserId,
+        topicId,
+        crmContactId: parseContactId(contactId),
+      }),
     );
     return {
       items: page.items,
@@ -295,6 +308,7 @@ export class ConversationsController {
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
     @Query('translateTo') translateTo?: string,
+    @Query('contactId') contactId?: string,
   ): Promise<ConversationQueueResponse> {
     const query = parseListQuery({
       status,
@@ -308,7 +322,13 @@ export class ConversationsController {
       limit,
     });
     const page = await translate(() =>
-      this.conv.listConversationQueuePage({ ...query, assigneeUserId, topicId, translateTo }),
+      this.conv.listConversationQueuePage({
+        ...query,
+        assigneeUserId,
+        topicId,
+        translateTo,
+        crmContactId: parseContactId(contactId),
+      }),
     );
     return {
       items: page.items,

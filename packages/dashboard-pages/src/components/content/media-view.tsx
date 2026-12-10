@@ -11,14 +11,20 @@ import { LoadFailed } from '../load-failed';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
 import { contentPath } from '../../lib/content-route';
 import { ASSET_KINDS, fileExtension, formatBytes, isAssetKind } from '../../lib/asset-kind';
-import { ContentHeader, ContentList, ContentPanePlaceholder, ContentSplit, RowGlyph } from './content-shell';
+import {
+  ConsoleHeader,
+  ConsoleList,
+  ConsolePanePlaceholder,
+  ConsoleSplitView,
+  RowGlyph,
+} from '../console-list';
 import { QueueRow, RowTime } from '../dashboard/queue-row';
 import { useRelative } from '../../lib/use-relative';
 import { AssetKindIcon } from './asset-glyph';
 import { AssetPane } from './asset-pane';
-import { usePagedList } from './use-paged-list';
-import { useRefreshOnFocus } from './use-content-events';
-import { useQueryState, useSearchTerm } from './use-query-state';
+import { usePagedList } from '../../lib/use-paged-list';
+import { useRefreshOnFocus } from '../../lib/use-console-events';
+import { useQueryState, useSearchTerm } from '../../lib/use-query-state';
 import type { AssetRow } from './types';
 
 const QUERY_KEYS = ['kind', 'q'] as const;
@@ -148,10 +154,10 @@ function AssetTile({
           )}
         </span>
         <span className="flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
-          <span className="truncate text-[13.5px] font-medium text-ink dark:text-foreground">
+          <span className="truncate text-sm font-medium text-ink dark:text-foreground">
             {asset.name}
           </span>
-          <span className="truncate text-[12.5px] text-ink-mute">
+          <span className="truncate text-[13px] text-ink-mute">
             {usage} · {formatBytes(asset.sizeBytes, locale)}
           </span>
         </span>
@@ -208,7 +214,7 @@ export function MediaView({
   }
 
   const header = (
-    <ContentHeader
+    <ConsoleHeader
       title={t('title')}
       tabs={tabs}
       search={
@@ -260,12 +266,12 @@ export function MediaView({
           : { title: t('media.emptyTitle'), body: t('media.emptyBody'), tone: 'welcome' as const };
 
   return (
-    <ContentSplit
+    <ConsoleSplitView
       split={split}
       selectedId={selectedId}
       header={header}
       list={
-        <ContentList
+        <ConsoleList
           busy={!list.settled}
           loaded={list.loaded}
           countLabel={
@@ -315,15 +321,15 @@ export function MediaView({
               </ul>
             </li>
           ) : null}
-        </ContentList>
+        </ConsoleList>
       }
       pane={
         selectedId ? (
           <AssetPane key={selectedId} assetId={selectedId} go={go} />
         ) : (
-          <ContentPanePlaceholder>
+          <ConsolePanePlaceholder>
             {list.loaded && list.items.length === 0 ? t('selectNone') : t('selectEmpty')}
-          </ContentPanePlaceholder>
+          </ConsolePanePlaceholder>
         )
       }
     />

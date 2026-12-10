@@ -82,6 +82,11 @@ describe('buildQueueFilterQuery', () => {
     );
   });
 
+  it('narrows to one contact and still hides spam when no status is chosen', () => {
+    expect(buildQueueFilterQuery(at({ contactId: 'cct_1' }))).toBe('contactId=cct_1&excludeStatus=spam');
+    expect(queueFiltersActive(at({ contactId: 'cct_1' }))).toBe(true);
+  });
+
   it('combines every dimension into one query', () => {
     const now = Date.parse('2026-09-14T12:00:00.000Z');
     expect(

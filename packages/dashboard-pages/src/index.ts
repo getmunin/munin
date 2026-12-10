@@ -168,6 +168,7 @@ export { DashboardPage } from './pages/overview';
 export { ConversationsPage } from './pages/conversations';
 export { AutomationPage } from './pages/automation';
 export { ReviewPage } from './pages/review';
+export { ContactsPage } from './pages/contacts';
 export { ContentPage } from './pages/content';
 export { TeamPage } from './pages/team';
 export { UsagePage } from './pages/usage';

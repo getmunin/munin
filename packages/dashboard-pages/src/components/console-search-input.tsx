@@ -22,7 +22,7 @@ export function ConsoleSearchInput({
       placeholder={placeholder}
       aria-label={label}
       className={cn(
-        'h-9 min-w-0 flex-1 rounded-full border border-rule-field bg-paper px-4 text-base outline-none placeholder:text-ink-mute focus-visible:border-cobalt focus-visible:ring-[3px] focus-visible:ring-cobalt/25 md:text-[14.5px] dark:border-rule-on-dark dark:bg-secondary',
+        'h-9 min-w-0 flex-1 rounded-full border border-rule-field bg-paper px-4 text-base outline-none placeholder:text-ink-mute focus-visible:border-cobalt focus-visible:ring-[3px] focus-visible:ring-cobalt/25 dark:border-rule-on-dark dark:bg-secondary',
         className,
       )}
     />

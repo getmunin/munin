@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { ViewTab, ViewTabRow } from '../dashboard/queue-panes/shared';
-import { useQueryState } from './use-query-state';
+import { useQueryState } from '../../lib/use-query-state';
 
 const TAB_KEYS = ['tab'] as const;
 

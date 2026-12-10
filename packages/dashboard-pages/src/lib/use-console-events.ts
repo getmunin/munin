@@ -1,19 +1,17 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useRealtime, type RealtimeEventRow, type SubscriptionChannel } from '../../realtime';
+import { useRealtime, type RealtimeEventRow, type SubscriptionChannel } from '../realtime';
 
 const ORG_CHANNEL: readonly SubscriptionChannel[] = [{ channel: 'org' }];
 
-export const CONTENT_REFRESH_DELAY_MS = 400;
-export const KB_EVENT_PREFIXES = ['kb.document.'] as const;
-export const CMS_EVENT_PREFIXES = ['cms.entry.', 'cms.collection.'] as const;
+export const CONSOLE_REFRESH_DELAY_MS = 400;
 
 export function eventTouches(events: readonly RealtimeEventRow[], key: string, id: string): boolean {
   return events.some((event) => event.payload?.[key] === id);
 }
 
-export function useContentEvents(
+export function useConsoleEvents(
   prefixes: readonly string[],
   onChange: (events: RealtimeEventRow[]) => void,
 ): void {
@@ -41,7 +39,7 @@ export function useContentEvents(
       const batch = pending.current;
       pending.current = [];
       handlerRef.current(batch);
-    }, CONTENT_REFRESH_DELAY_MS);
+    }, CONSOLE_REFRESH_DELAY_MS);
   });
 }
 

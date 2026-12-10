@@ -5965,6 +5965,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "contactId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6079,6 +6087,14 @@
           },
           {
             "name": "translateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contactId",
             "required": true,
             "in": "query",
             "schema": {
@@ -7997,6 +8013,143 @@
         },
         "tags": [
           "CrmSegments"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/crm/contacts": {
+      "get": {
+        "operationId": "CrmContactsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/crm/contacts/from-conversation": {
+      "post": {
+        "operationId": "CrmContactsController_fromConversation",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/crm/contacts/{id}": {
+      "get": {
+        "operationId": "CrmContactsController_profile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/crm/contacts/{id}/timeline": {
+      "get": {
+        "operationId": "CrmContactsController_timeline",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/crm/contacts/{id}/records": {
+      "get": {
+        "operationId": "CrmContactsController_contactRecords",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "CrmContacts"
         ],
         "security": [
           {
@@ -10836,6 +10989,30 @@
         "security": []
       }
     },
+    "/v1/commerce/shopify/webhooks/{connectionId}": {
+      "post": {
+        "operationId": "ShopifyWebhookController_receive",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ShopifyWebhook"
+        ],
+        "security": []
+      }
+    },
     "/v1/slack/oauth/start": {
       "get": {
         "operationId": "SlackOAuthController_start",
@@ -11166,30 +11343,6 @@
             "session": []
           }
         ]
-      }
-    },
-    "/v1/commerce/shopify/webhooks/{connectionId}": {
-      "post": {
-        "operationId": "ShopifyWebhookController_receive",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "tags": [
-          "ShopifyWebhook"
-        ],
-        "security": []
       }
     },
     "/v1/feedback": {

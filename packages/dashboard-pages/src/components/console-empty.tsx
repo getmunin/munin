@@ -4,11 +4,11 @@ export function ConsoleEmptyText({ title, body }: { title?: ReactNode; body: Rea
   return (
     <>
       {title ? (
-        <p className="mb-1.5 text-[13px] font-medium text-ink-label">
+        <p className="mb-1 text-base font-semibold text-ink dark:text-foreground">
           {title}
         </p>
       ) : null}
-      <p className="max-w-[46ch] text-[13px] leading-relaxed text-ink-soft dark:text-foreground/80">
+      <p className="max-w-[46ch] text-sm leading-relaxed text-ink-soft dark:text-foreground/80">
         {body}
       </p>
     </>

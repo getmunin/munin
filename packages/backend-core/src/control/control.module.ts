@@ -25,6 +25,7 @@ import { AnalyticsModule } from '../modules/analytics/analytics.module.ts';
 import { CmsModule } from '../modules/cms/cms.module.ts';
 import { ConvModule } from '../modules/conv/conv.module.ts';
 import { CrmModule } from '../modules/crm/crm.module.ts';
+import { ContactRecordsModule } from '../modules/crm/contact-records.module.ts';
 import { KbModule } from '../modules/kb/kb.module.ts';
 import { CuratorModule } from '../modules/curator/curator.module.ts';
 import { CuratorJobsController } from './curator-jobs.controller.ts';
@@ -44,6 +45,7 @@ import { McpModule } from '../mcp/mcp.module.ts';
 import { RealtimeModule } from '../realtime/realtime.module.ts';
 import { CrmMergeProposalsController } from './crm-merge-proposals.controller.ts';
 import { CrmSegmentsController } from './crm-segments.controller.ts';
+import { CrmContactsController } from './crm-contacts.controller.ts';
 import { OutreachUnsubscribeController } from './outreach-unsubscribe.controller.ts';
 import { ConvAttachmentsController } from './conv-attachments.controller.ts';
 import { EmailOpensController } from './email-opens.controller.ts';
@@ -84,6 +86,7 @@ import { ReviewModule } from '../modules/review/review.module.ts';
     CmsModule,
     ConvModule,
     CrmModule,
+    ContactRecordsModule,
     CuratorModule,
     KbModule,
     McpModule,
@@ -139,6 +142,7 @@ import { ReviewModule } from '../modules/review/review.module.ts';
     ReviewController,
     CrmMergeProposalsController,
     CrmSegmentsController,
+    CrmContactsController,
     OutreachUnsubscribeController,
     ConvAttachmentsController,
     EmailOpensController,

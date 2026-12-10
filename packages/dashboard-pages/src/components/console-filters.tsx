@@ -54,11 +54,11 @@ export function ConsoleFiltersReceipt({
   if (tokens.length === 0) return null;
   return (
     <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-2">
-      <span className="shrink-0 text-[13px] font-medium text-ink-mute">{t('showing')}</span>
+      <span className="shrink-0 text-sm font-medium text-ink-mute">{t('showing')}</span>
       {tokens.map((token) => (
         <span
           key={token.key}
-          className="inline-flex items-center gap-2 rounded-full bg-cobalt-tint px-3 py-1 text-[13px] font-medium text-cobalt dark:text-cobalt-soft"
+          className="inline-flex items-center gap-2 rounded-full bg-cobalt-tint px-3 py-1 text-sm font-medium text-cobalt dark:text-cobalt-soft"
         >
           {token.dimension} · {token.value}
           <button
@@ -74,7 +74,7 @@ export function ConsoleFiltersReceipt({
       <button
         type="button"
         onClick={onClear}
-        className="shrink-0 text-[13px] font-medium text-ink-mute transition-colors duration-fast hover:text-ink dark:hover:text-foreground"
+        className="shrink-0 text-sm font-medium text-ink-mute transition-colors duration-fast hover:text-ink dark:hover:text-foreground"
       >
         {t('clearAll')}
       </button>
@@ -105,7 +105,7 @@ export function ConsoleFilterField({
 }) {
   return (
     <label className={cn('flex flex-col gap-1.5', wide && 'sm:col-span-2')}>
-      <span className="text-[13px] font-medium text-ink-label">{label}</span>
+      <span className="text-sm font-medium text-ink-label">{label}</span>
       <NativeSelect className="h-10 w-full text-sm" value={value} onChange={(e) => onChange(e.target.value)}>
         {children}
       </NativeSelect>

@@ -92,6 +92,7 @@ export interface ConversationDetail extends ConversationSummary {
   contactEmail: string | null;
   contactName: string | null;
   contactPhone: string | null;
+  crmContactId: string | null;
 }
 
 export interface ActivityDto {

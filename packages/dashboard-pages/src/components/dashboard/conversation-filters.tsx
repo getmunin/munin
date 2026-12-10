@@ -49,11 +49,13 @@ export function ConversationFiltersTrigger({
 export function ConversationFiltersReceipt({
   filters,
   topics,
+  contactName = null,
   onChange,
   onClear,
 }: {
   filters: QueueFilters;
   topics: TopicOption[];
+  contactName?: string | null;
   onChange: (next: QueueFilters) => void;
   onClear: () => void;
 }) {
@@ -100,6 +102,15 @@ export function ConversationFiltersReceipt({
       dimension: t('topic'),
       value: topics.find((topic) => topic.id === filters.topicId)?.name ?? filters.topicId,
       onRemove: reset('topicId'),
+    });
+  }
+
+  if (filters.contactId !== 'any') {
+    tokens.push({
+      key: 'contactId',
+      dimension: t('contact'),
+      value: contactName ?? t('contactUnknown'),
+      onRemove: reset('contactId'),
     });
   }
 

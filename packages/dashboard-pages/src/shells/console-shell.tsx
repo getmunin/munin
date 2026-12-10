@@ -49,7 +49,12 @@ interface ConsoleBadges {
 
 const EMPTY_BADGES: ConsoleBadges = { queue: 0, review: 0 };
 
-const FULL_BLEED_PREFIXES = ['/dashboard/conversations', '/dashboard/review', '/dashboard/content'];
+const FULL_BLEED_PREFIXES = [
+  '/dashboard/conversations',
+  '/dashboard/review',
+  '/dashboard/contacts',
+  '/dashboard/content',
+];
 
 function isFullBleed(pathname: string): boolean {
   return FULL_BLEED_PREFIXES.some(

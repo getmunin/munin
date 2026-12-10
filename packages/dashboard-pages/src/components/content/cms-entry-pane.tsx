@@ -10,15 +10,18 @@ import { humanizeFieldName } from '../dashboard/queue-panes/types';
 import { FieldViewer, isEmpty } from '../dashboard/cms-field-viewers';
 import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
 import { useRelativeAgo } from '../../lib/use-relative';
-import { contentPath } from '../../lib/content-route';
+import { CMS_EVENT_PREFIXES, contentPath } from '../../lib/content-route';
 import { diffEntryData, valueText } from '../../lib/cms-version-diff';
-import { ContentGone, ReadOnlyHint, useEditorName } from './content-shell';
+import {
+  ConsoleGone,
+} from '../console-list';
+import { ReadOnlyHint, useEditorName } from './content-shell';
 import { PaneTabs, usePaneTab } from './pane-tabs';
 import { VersionHistory, VersionValue } from './version-history';
 import { CmsStatusPill, useLocaleStatusLabel } from './cms-status';
 import { LocaleButton } from '../locale-tag';
 import { useDetail } from './kb-document-pane';
-import { CMS_EVENT_PREFIXES, eventTouches, useContentEvents } from './use-content-events';
+import { eventTouches, useConsoleEvents } from '../../lib/use-console-events';
 import type { CmsEntryDetail, CmsEntryTranslation, CmsEntryVersion } from './types';
 
 function LocaleSwitcher({
@@ -78,14 +81,14 @@ export function CmsEntryPane({
   const { data: entry, error, retrying, retry, reload } = useDetail<CmsEntryDetail>(
     `/v1/cms/entries/${encodeURIComponent(entryId)}`,
   );
-  useContentEvents(CMS_EVENT_PREFIXES, (events) => {
+  useConsoleEvents(CMS_EVENT_PREFIXES, (events) => {
     const siblings = entry?.translations.map((tr) => tr.id) ?? [entryId];
     if (siblings.some((id) => eventTouches(events, 'entryId', id))) void reload();
   });
   useDocumentTitleDetail(entry?.title);
 
   if (error && !entry) {
-    if (error.status === 404) return <ContentGone>{t('cms.gone')}</ContentGone>;
+    if (error.status === 404) return <ConsoleGone>{t('cms.gone')}</ConsoleGone>;
     return (
       <section className="flex min-h-0 flex-col justify-center bg-paper px-8 dark:bg-background" role="alert">
         <LoadFailed

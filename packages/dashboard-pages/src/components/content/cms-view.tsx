@@ -11,22 +11,22 @@ import { LoadFailed } from '../load-failed';
 import { QueueRow, RowTime } from '../dashboard/queue-row';
 import { useSettingsLoadFailedProps } from '../../lib/use-load-failed-props';
 import { useRelative } from '../../lib/use-relative';
-import { contentPath } from '../../lib/content-route';
+import { CMS_EVENT_PREFIXES, contentPath } from '../../lib/content-route';
 import {
-  ContentHeader,
-  ContentList,
-  ContentPanePlaceholder,
-  ContentSplit,
+  ConsoleHeader,
+  ConsoleList,
+  ConsolePanePlaceholder,
+  ConsoleSplitView,
   RowGlyph,
-} from './content-shell';
+} from '../console-list';
 import { CmsEntryPane } from './cms-entry-pane';
 import { CmsGroupRow } from './cms-group-row';
 import { groupEntries } from '../../lib/cms-entry-groups';
 import { CmsStatusPill } from './cms-status';
 import { LocaleTag } from '../locale-tag';
-import { usePagedList } from './use-paged-list';
-import { CMS_EVENT_PREFIXES, useContentEvents } from './use-content-events';
-import { useQueryState, useSearchTerm } from './use-query-state';
+import { usePagedList } from '../../lib/use-paged-list';
+import { useConsoleEvents } from '../../lib/use-console-events';
+import { useQueryState, useSearchTerm } from '../../lib/use-query-state';
 import { CMS_STATUSES, type CmsEntryRow, type CmsOverview, type CmsStatus } from './types';
 
 const QUERY_KEYS = ['collection', 'status', 'locale', 'q'] as const;
@@ -85,7 +85,7 @@ export function CmsView({
     return `/v1/cms/entries${search.term ? '/search' : ''}${qs ? `?${qs}` : ''}`;
   }, [query, search.term, collectionId, status, locale]);
   const list = usePagedList<CmsEntryRow>(path);
-  useContentEvents(CMS_EVENT_PREFIXES, () => {
+  useConsoleEvents(CMS_EVENT_PREFIXES, () => {
     list.refresh();
     setOverviewTick((n) => n + 1);
   });
@@ -139,7 +139,7 @@ export function CmsView({
   }
 
   const header = (
-    <ContentHeader
+    <ConsoleHeader
       title={t('title')}
       tabs={tabs}
       search={
@@ -244,12 +244,12 @@ export function CmsView({
       : empty;
 
   return (
-    <ContentSplit
+    <ConsoleSplitView
       split={split}
       selectedId={selectedId}
       header={header}
       list={
-        <ContentList
+        <ConsoleList
           busy={!list.settled}
           loaded={list.loaded}
           countLabel={
@@ -328,15 +328,15 @@ export function CmsView({
                   }
                 />
               ))}
-        </ContentList>
+        </ConsoleList>
       }
       pane={
         selectedId ? (
           <CmsEntryPane key={selectedId} entryId={selectedId} go={go} />
         ) : (
-          <ContentPanePlaceholder>
+          <ConsolePanePlaceholder>
             {list.loaded && list.items.length === 0 ? t('selectNone') : t('selectEmpty')}
-          </ContentPanePlaceholder>
+          </ConsolePanePlaceholder>
         )
       }
     />

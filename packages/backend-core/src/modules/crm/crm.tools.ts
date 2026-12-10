@@ -10,6 +10,7 @@ import {
   RELATIONSHIP_TYPES,
 } from './crm.service.ts';
 import { AddressDeliverabilityService } from './address-deliverability.service.ts';
+import { ContactTimelineService, TIMELINE_ACTORS } from './contact-timeline.service.ts';
 import { ADDRESS_DELIVERABILITY_STATES } from './address-deliverability.ts';
 import { IdMapSchema } from '../../common/transfer/transfer.types.ts';
 import { INSPECTOR_APP_URI } from '../../mcp/inspector.resource.ts';
@@ -211,6 +212,16 @@ const LogActivityInput = z.object({
   dueAt: z.string().datetime().optional(),
   completedAt: z.string().datetime().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+const ContactTimelineInput = z.object({
+  contactId: z.string().min(1).max(64).describe('The CRM contact id (cct_…).'),
+  before: z.string().min(1).max(512).optional().describe('nextCursor from the previous page.'),
+  limit: z.number().int().min(1).max(100).optional().describe('Items per page, default 50.'),
+  actor: z
+    .enum(TIMELINE_ACTORS)
+    .optional()
+    .describe('Only events by the contact, by the team, or by the system (journeys, deals, record changes).'),
 });
 
 const ListActivitiesInput = z.object({
@@ -417,6 +428,7 @@ export class CrmAdminTools {
     @Inject(CrmService) private readonly crm: CrmService,
     @Inject(AddressDeliverabilityService)
     private readonly deliverability: AddressDeliverabilityService,
+    @Inject(ContactTimelineService) private readonly timelines: ContactTimelineService,
   ) {}
 
   @McpTool({
@@ -727,6 +739,21 @@ export class CrmAdminTools {
   })
   listActivities(args: z.infer<typeof ListActivitiesInput>) {
     return this.crm.listActivities(args);
+  }
+
+  @McpTool({
+    name: 'crm_get_contact_timeline',
+    title: 'CRM: Get contact timeline',
+    description:
+      "One contact's history across modules, newest first: conversations, logged activities, outreach and broadcast emails sent, journey entries, goals and exits, deals opened and closed, product events and website visits (both rolled up per day), consent and unsubscribe. Each item says whether the contact, the team or the system acted, and actor narrows the page to one of them. Pages with the returned nextCursor.",
+    audiences: ['admin'],
+    scopes: ['crm:read'],
+    input: ContactTimelineInput,
+    readOnlyHint: true,
+    destructiveHint: false,
+  })
+  contactTimeline(args: z.infer<typeof ContactTimelineInput>) {
+    return this.timelines.getContactTimeline(args);
   }
 
   @McpTool({

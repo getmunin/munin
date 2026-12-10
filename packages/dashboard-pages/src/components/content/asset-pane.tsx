@@ -13,7 +13,10 @@ import { usePaneLoadFailedProps } from '../../lib/use-load-failed-props';
 import { useRelativeAgo } from '../../lib/use-relative';
 import { contentPath } from '../../lib/content-route';
 import { dimensionsLabel, fileExtension, formatBytes } from '../../lib/asset-kind';
-import { ContentGone, ReadOnlyHint } from './content-shell';
+import {
+  ConsoleGone,
+} from '../console-list';
+import { ReadOnlyHint } from './content-shell';
 import { AssetKindIcon } from './asset-glyph';
 import { CmsStatusPill } from './cms-status';
 import { LocaleTag } from '../locale-tag';
@@ -76,7 +79,7 @@ export function AssetPane({
   useDocumentTitleDetail(asset?.name);
 
   if (error && !asset) {
-    if (error.status === 404) return <ContentGone>{t('media.gone')}</ContentGone>;
+    if (error.status === 404) return <ConsoleGone>{t('media.gone')}</ConsoleGone>;
     return (
       <section className="flex min-h-0 flex-col justify-center bg-paper px-8 dark:bg-background" role="alert">
         <LoadFailed

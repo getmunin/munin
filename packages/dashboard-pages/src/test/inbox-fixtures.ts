@@ -62,6 +62,7 @@ export function makeDetail(
     contactEmail: 'ada@example.com',
     contactName: 'Ada Customer',
     contactPhone: null,
+    crmContactId: null,
     ...overrides,
   };
 }

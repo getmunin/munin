@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   contentPath,
-  mergeSearch,
   parseContentRoute,
   sourceHost,
   stripLeadingHeading,
@@ -25,14 +24,6 @@ describe('parseContentRoute', () => {
   it('round-trips through contentPath', () => {
     expect(parseContentRoute(contentPath('kb', 'kbd_9'))).toEqual({ view: 'kb', id: 'kbd_9' });
     expect(contentPath('cms')).toBe('/dashboard/content/cms');
-  });
-});
-
-describe('mergeSearch', () => {
-  it('sets, replaces and drops parameters', () => {
-    expect(mergeSearch('?space=a&q=x', { space: 'b', q: null })).toBe('?space=b');
-    expect(mergeSearch('', { status: 'draft' })).toBe('?status=draft');
-    expect(mergeSearch('?status=draft', { status: '' })).toBe('');
   });
 });
 

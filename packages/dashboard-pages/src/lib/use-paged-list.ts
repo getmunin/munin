@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError } from '../../api';
+import { api, ApiError } from '../api';
 
 export const PAGE_SIZE = 50;
 const MAX_PAGE = 200;
@@ -17,8 +17,11 @@ function withParams(path: string, params: Record<string, string>): string {
   return `${path}${path.includes('?') ? '&' : '?'}${query}`;
 }
 
-export interface PagedList<T> {
+export type PageHead<T, H extends object> = Omit<Page<T> & H, keyof Page<T>>;
+
+export interface PagedList<T, H extends object = Record<never, never>> {
   items: T[];
+  head: PageHead<T, H> | null;
   nextCursor: string | null;
   loaded: boolean;
   settled: boolean;
@@ -30,8 +33,11 @@ export interface PagedList<T> {
   refresh: () => void;
 }
 
-export function usePagedList<T extends { id: string }>(path: string | null): PagedList<T> {
+export function usePagedList<T extends { id: string }, H extends object = Record<never, never>>(
+  path: string | null,
+): PagedList<T, H> {
   const [items, setItems] = useState<T[]>([]);
+  const [head, setHead] = useState<PageHead<T, H> | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -53,11 +59,13 @@ export function usePagedList<T extends { id: string }>(path: string | null): Pag
       sizeRef.current = PAGE_SIZE;
     }
     let cancelled = false;
-    api<Page<T>>(withParams(path, { limit: String(sizeRef.current) }))
+    api<Page<T> & H>(withParams(path, { limit: String(sizeRef.current) }))
       .then((page) => {
         if (cancelled) return;
-        setItems(page.items);
-        setNextCursor(page.nextCursor ?? null);
+        const { items: rows, nextCursor: cursor, ...rest } = page;
+        setItems(rows);
+        setHead(rest);
+        setNextCursor(cursor ?? null);
         setError(null);
         setLoadedPath(path);
       })
@@ -114,6 +122,7 @@ export function usePagedList<T extends { id: string }>(path: string | null): Pag
 
   return {
     items,
+    head,
     nextCursor,
     loaded,
     settled: loadedPath === path,

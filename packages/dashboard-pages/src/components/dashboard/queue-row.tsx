@@ -73,7 +73,7 @@ export function RowTime({
   return (
     <span
       className={cn(
-        'whitespace-nowrap text-[13px] tabular-nums',
+        'whitespace-nowrap text-sm tabular-nums',
         tone === 'ink' ? 'text-ink dark:text-foreground' : 'text-ink-mute',
       )}
     >

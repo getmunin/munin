@@ -30,12 +30,14 @@ export function decodeKeysetCursor(raw: string): KeysetCursor | null {
   return { at: iso, id };
 }
 
-export function keysetOrder(timeColumn: AnyColumn, idColumn: AnyColumn): SQL[] {
+type KeysetTime = AnyColumn | SQL;
+
+export function keysetOrder(timeColumn: KeysetTime, idColumn: AnyColumn): SQL[] {
   return [desc(sql`date_trunc('milliseconds', ${timeColumn})`), desc(idColumn)];
 }
 
 export function keysetBefore(
-  timeColumn: AnyColumn,
+  timeColumn: KeysetTime,
   idColumn: AnyColumn,
   cursor: KeysetCursor,
 ): SQL {
@@ -51,4 +53,23 @@ export function toKeysetPage<T>(
   const items = rows.slice(0, limit);
   const last = key(items[items.length - 1]!);
   return { items, nextCursor: encodeKeysetCursor(last.at, last.id) };
+}
+
+export interface TextKeysetCursor {
+  text: string;
+  id: string;
+}
+
+export function encodeTextCursor(text: string, id: string): string {
+  return Buffer.from(`${id}|${text}`, 'utf8').toString('base64url');
+}
+
+export function decodeTextCursor(raw: string): TextKeysetCursor | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  const decoded = Buffer.from(raw, 'base64url').toString('utf8');
+  const sep = decoded.indexOf('|');
+  if (sep <= 0) return null;
+  const id = decoded.slice(0, sep);
+  if (!ID_PATTERN.test(id)) return null;
+  return { id, text: decoded.slice(sep + 1) };
 }

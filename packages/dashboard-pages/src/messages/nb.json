@@ -195,6 +195,7 @@
     "skills": "Ferdigheter",
     "partner": "Partner",
     "journeys": "Kundereiser",
+    "contacts": "Kontakter",
     "content": "Innhold",
     "automation": "Automatisering",
     "review": "Godkjenning",
@@ -1868,6 +1869,226 @@
         "person": "en person"
       }
     },
+    "contacts": {
+      "title": "Kontakter",
+      "searchPlaceholder": "Søk i kontakter",
+      "searchLabel": "Søk i kontakter",
+      "count": "{count, plural, one {# kontakt} other {# kontakter}}",
+      "emptyTitle": "Ingen kontakter ennå",
+      "emptyBody": "Kontakter dukker opp her når agentene legger dem til, når noen tar kontakt, eller når du importerer dem.",
+      "emptyFilteredTitle": "Ingen treff",
+      "emptyFilteredBody": "Ingen kontakter passer dette søket eller filteret.",
+      "unnamed": "Kontakt uten navn",
+      "backToList": "Kontakter",
+      "selectEmpty": "Velg en kontakt for å se profilen.",
+      "detailFailed": "Kontakten ble ikke lastet.",
+      "insight": {
+        "title": "Innsikt",
+        "conversations": "{count, plural, one {Samtale} other {Samtaler}}",
+        "open": "{count, plural, one {# åpen} other {# åpne}}",
+        "messages": "{count, plural, one {Innkommen melding} other {Innkomne meldinger}}",
+        "emailsSent": "{count, plural, one {E-post sendt} other {E-poster sendt}}",
+        "pageViews": "{count, plural, one {Sidevisning, 30 dager} other {Sidevisninger, 30 dager}}",
+        "lastMessage": "Siste melding {when}",
+        "lastSeen": "Sist på nettstedet {when}",
+        "lastContacted": "Sist kontaktet {when}",
+        "summary": "Oppsummering",
+        "nextAction": "Foreslått neste steg",
+        "quiet": "Ingen samtaler, e-poster eller besøk ennå.",
+        "nextMove": {
+          "team": "Kontakten venter på svar",
+          "teamSince": "skrev {when}",
+          "contact": "Dere venter på svar",
+          "contactSince": "dere skrev {when}"
+        }
+      },
+      "about": {
+        "title": "Om kontakten",
+        "address": "Adresse",
+        "consent": "Samtykke",
+        "noConsent": "Ikke registrert",
+        "deliverability": "E-postlevering",
+        "created": "Lagt til",
+        "owner": "Ansvarlig"
+      },
+      "affiliation": {
+        "company": "Bedrift",
+        "segments": "Segmenter",
+        "journeys": "Kundereiser",
+        "goalReached": "nådde målet",
+        "deals": "Avtaler",
+        "colleagues": "{count, plural, one {# kollega} other {# kolleger}}",
+        "unlinked": "Ikke koblet til bedrift, segment, kundereise eller avtale ennå."
+      },
+      "timeline": {
+        "title": "Tidslinje",
+        "empty": "Ingenting har skjedd med denne kontakten ennå.",
+        "today": "I dag",
+        "yesterday": "I går",
+        "times": "{count, plural, one {# gang} other {# ganger}}",
+        "pageViews": "{count, plural, one {# sidevisning} other {# sidevisninger}}",
+        "topPage": "Mest sett: {path}",
+        "kind": {
+          "contact_created": "Kontakten ble lagt til",
+          "consent_given": "Ga samtykke",
+          "unsubscribed": "Meldte seg av",
+          "conversation": "Samtale",
+          "activity": "Aktivitet",
+          "outreach_sent": "E-post sendt",
+          "broadcast": "Mottok utsending",
+          "journey_entered": "Startet kundereise",
+          "journey_goal": "Nådde målet i kundereisen",
+          "journey_exited": "Forlot kundereisen",
+          "deal_opened": "Avtale opprettet",
+          "deal_closed": "Avtale avsluttet",
+          "product_event": "Produkthendelse",
+          "web_visits": "Besøk på nettstedet"
+        },
+        "conversationStatus": {
+          "open": "Åpen",
+          "snoozed": "Utsatt",
+          "closed": "Lukket",
+          "spam": "Søppel"
+        },
+        "activityType": {
+          "note": "Notat",
+          "call": "Samtale på telefon",
+          "email": "E-post",
+          "meeting": "Møte",
+          "task": "Oppgave"
+        },
+        "exitReason": {
+          "reached_end": "Kom til slutten",
+          "goal_reached": "Nådde målet",
+          "replied": "Svarte",
+          "ejected": "Fjernet manuelt",
+          "journey_archived": "Kundereisen ble arkivert",
+          "step_failed": "Et steg feilet",
+          "message_blocked": "Meldingen ble stoppet",
+          "won": "Avtalen ble vunnet",
+          "conversation_stop": "Ba om å stoppe",
+          "proposal_dismissed": "Meldingen ble forkastet",
+          "no_contact": "Mangler kontaktinfo",
+          "reached_by_phone": "Nådd på telefon"
+        },
+        "dealOutcome": {
+          "won": "Vunnet",
+          "lost": "Tapt"
+        },
+        "lawfulBasis": {
+          "consent": "Samtykke",
+          "legitimate_interest": "Berettiget interesse",
+          "contract": "Avtale"
+        },
+        "deliverability": {
+          "valid": "Leveres",
+          "soft_failing": "Midlertidige feil",
+          "undeliverable": "Kan ikke leveres"
+        },
+        "messagesFromContact": "{count, plural, one {# melding fra kontakten} other {# meldinger fra kontakten}}",
+        "noReply": "Ikke besvart",
+        "legend": {
+          "label": "Vis hendelser fra",
+          "all": "Alle",
+          "contact": "Kontakten",
+          "team": "Teamet",
+          "system": "System"
+        },
+        "actor": {
+          "contact": "Fra kontakten",
+          "team": "Fra teamet",
+          "system": "Systemhendelse"
+        },
+        "filteredEmpty": "Ingen hendelser i dette utvalget.",
+        "awaitingTeam": "Venter på svar fra dere",
+        "moreFailed": "Kunne ikke hente flere hendelser.",
+        "failed": "Kunne ikke hente tidslinjen."
+      },
+      "openConversation": "Åpne samtalen",
+      "openLatestConversation": "Åpne siste samtale",
+      "conversationAction": {
+        "open": "Kontaktprofil",
+        "add": "Legg til som kontakt",
+        "skipped": "Kan ikke legges til som kontakt",
+        "failed": "Fikk ikke lagt til kontakten",
+        "added": "Lagt til i Kontakter",
+        "linked": "Koblet til en eksisterende kontakt"
+      },
+      "pending": {
+        "title": "Venter på godkjenning",
+        "noSubject": "Uten emne",
+        "kind": {
+          "initial": "Første henvendelse",
+          "reply": "Svar",
+          "followup": "Oppfølging",
+          "journey": "Kundereise"
+        }
+      },
+      "customFields": {
+        "title": "Egne felt"
+      },
+      "replyToContact": "Svar kontakten",
+      "filters": {
+        "segment": "Segment",
+        "allSegments": "Alle segmenter",
+        "status": "Kontaktstatus",
+        "allStatuses": "Alle statuser",
+        "waiting": "Neste trekk",
+        "anyWaiting": "Alle",
+        "company": "Bedrift"
+      },
+      "reach": {
+        "reachable": "Kan kontaktes",
+        "no_consent": "Mangler samtykke",
+        "undeliverable": "E-post kommer i retur",
+        "unsubscribed": "Avmeldt",
+        "do_not_contact": "Skal ikke kontaktes"
+      },
+      "waiting": {
+        "team": "Venter på oss",
+        "contact": "Venter på kontakten"
+      },
+      "sort": {
+        "label": "Sorter etter",
+        "updated": "Sist oppdatert",
+        "contacted": "Sist kontaktet",
+        "name": "Navn"
+      },
+      "neverContacted": "Aldri kontaktet",
+      "showCompany": "Vis kontakter i {company}",
+      "searchEmptyTitle": "Ingen treff for «{query}»",
+      "searchEmptyBody": "Søk på navn, e-post, telefon, tittel eller bedrift.",
+      "readOnlyHint": "Kontakter oppdateres av agentene.",
+      "gone": "Kontakten finnes ikke lenger.",
+      "ago": "for {when} siden",
+      "notices": {
+        "duplicateTitle": "Mulig duplikat",
+        "duplicate": "Kan være samme person som <link>{name}</link>.",
+        "reviewDuplicate": "Se forslaget",
+        "mergedTitle": "Slått sammen",
+        "merged": "Denne kontakten er slått sammen med {name}, og vises ikke i listen.",
+        "openKept": "Åpne {name}"
+      },
+      "inJourney": "I kundereise",
+      "selectNone": "Ingenting å vise ennå.",
+      "allConversations": "Alle samtaler ({count})",
+      "records": {
+        "loading": "Ordre og bookinger",
+        "failed": "Kunne ikke hente ordre og bookinger.",
+        "groupFailed": "Kunne ikke hente fra {name}.",
+        "noEmail": "Kontakten har ingen e-postadresse å slå opp med.",
+        "orders": {
+          "title": "Ordre",
+          "empty": "Ingen ordre.",
+          "items": "{count, plural, one {# vare} other {# varer}}"
+        },
+        "bookings": {
+          "title": "Bookinger",
+          "empty": "Ingen bookinger.",
+          "party": "{count, plural, one {# person} other {# personer}}"
+        }
+      }
+    },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",
       "title": "Alle du har <em>snakket med</em>.",
@@ -2437,7 +2658,9 @@
           },
           "results": "Treff ({count})",
           "emptyFilteredTitle": "Ingenting treffer disse filtrene",
-          "emptyFilteredBody": "Utvid status, opphav eller tidsrom — eller nullstill filtrene for å gå tilbake til køen."
+          "emptyFilteredBody": "Utvid status, opphav eller tidsrom — eller nullstill filtrene for å gå tilbake til køen.",
+          "contact": "Kontakt",
+          "contactUnknown": "Valgt kontakt"
         },
         "askDraftFromNote": "Lag utkast fra notatet",
         "draftingPending": "Skriver utkast …",
@@ -2487,16 +2710,16 @@
         "voice": "Tale"
       },
       "overview": {
-        "eyebrowSetup": "Dashbord — oppsett · {done} av 2 klart",
+        "eyebrowSetup": "Kom i gang · {done} av 2 klart",
         "titleUnconfigured": "Ingenting lytter <em>ennå</em>.",
-        "ledeUnconfigured": "To tilkoblinger, og denne siden begynner å fylle seg selv. Ingen av dem tar mer enn noen minutter, og rekkefølgen er valgfri.",
+        "ledeUnconfigured": "To tilkoblinger, så er Munin i gang. Ingen av dem tar mer enn noen minutter, og rekkefølgen er valgfri.",
         "stepEndpointTitle": "Pek en agent mot endepunktet.",
         "stepEndpointBody": "Claude, ChatGPT, Cursor eller din egen klient. Godkjenn tilkoblingen, og hele verktøyflaten er der med én gang — ikke bare verktøyene som leser og svarer (<code>kb_search</code>, <code>conv_send_message</code>), men også de som bygger stedet: <code>conv_configure_email_channel</code>, <code>analytics_create_tracker</code>, <code>connectors_create_connection</code>.",
         "stepChannelTitle": "Åpne en vei inn.",
         "stepChannelBody": "E-post, en nettprat-widget, SMS eller tale. Sett det opp her, eller bare be agenten du koblet til — den har de samme verktøyene. Det som kommer inn blir en samtale, og samtaler er det alle de andre sidene her er laget av.",
         "noteUnconfigured": "Ingenting å gå gjennom før noe kan komme inn.",
         "titleListening": "Lytter. Ingenting har <em>kommet</em>.",
-        "ledeListening": "En kanal er åpen og endepunktet svarer. Den første meldingen havner i Samtaler, og derfra begynner denne siden å holde regnskap.",
+        "ledeListening": "En kanal er åpen og endepunktet svarer. Den første meldingen havner i Samtaler, og da er oppsettet ferdig — denne siden trengs ikke lenger.",
         "channelAccepting": "tar imot meldinger",
         "rowEndpoint": "Endepunkt",
         "endpointCalls": "{count, plural, one {# verktøykall så langt} other {# verktøykall så langt}}",
@@ -3303,7 +3526,9 @@
     "journeys_draft_changed": "Kundereisen ble endret mens du redigerte den. Last inn på nytt for å se siste utkast, og gjør endringen igjen.",
     "journeys_node_exists": "Et steg med den id-en finnes allerede. Velg en annen id.",
     "kb_not_found": "Fant ikke dette i kunnskapsbasen. Det kan ha blitt slettet.",
-    "cms_not_found": "Fant ikke dette i CMS-et. Det kan ha blitt slettet."
+    "cms_not_found": "Fant ikke dette i CMS-et. Det kan ha blitt slettet.",
+    "crm_contact_not_found": "Fant ikke kontakten. Den kan ha blitt slettet eller slått sammen med en annen.",
+    "crm_segment_not_found": "Segmentet finnes ikke lenger. Velg et annet segment."
   },
   "footer": {
     "privacy": "Personvern",

@@ -2272,6 +2272,56 @@
     }
   },
   {
+    "name": "crm_get_contact_timeline",
+    "title": "CRM: Get contact timeline",
+    "description": "One contact's history across modules, newest first: conversations, logged activities, outreach and broadcast emails sent, journey entries, goals and exits, deals opened and closed, product events and website visits (both rolled up per day), consent and unsubscribe. Each item says whether the contact, the team or the system acted, and actor narrows the page to one of them. Pages with the returned nextCursor.",
+    "audiences": [
+      "admin"
+    ],
+    "scopes": [
+      "crm:read"
+    ],
+    "danger": null,
+    "readOnly": true,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "contactId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The CRM contact id (cct_…)."
+        },
+        "before": {
+          "description": "nextCursor from the previous page.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "limit": {
+          "description": "Items per page, default 50.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "actor": {
+          "description": "Only events by the contact, by the team, or by the system (journeys, deals, record changes).",
+          "type": "string",
+          "enum": [
+            "contact",
+            "team",
+            "system"
+          ]
+        }
+      },
+      "required": [
+        "contactId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "crm_set_ai_summary",
     "title": "CRM: Set AI summary or next action",
     "description": "Set the AI-generated summary and/or next-action for a contact, company, or deal. These live in dedicated columns so agents do not pollute the human-edited description.",

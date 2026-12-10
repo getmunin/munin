@@ -14,7 +14,7 @@ export function GuidesSidebar() {
           All <span className="ct">· {GUIDES.length}</span>
         </div>
         <Link className={pathname === '/docs/guides' ? 'active' : ''} href="/docs/guides">
-          <span style={{ fontSize: 13 }}>Overview</span>
+          <span>Overview</span>
         </Link>
       </div>
       {GUIDE_GROUPS.map((grp) => {
@@ -29,7 +29,7 @@ export function GuidesSidebar() {
               const href = `/docs/guides/${g.slug}`;
               return (
                 <Link key={g.slug} className={pathname === href ? 'active' : ''} href={href}>
-                  <span style={{ fontSize: 13 }}>{g.title}</span>
+                  <span>{g.title}</span>
                 </Link>
               );
             })}

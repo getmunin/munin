@@ -27,6 +27,7 @@ import {
 } from './integration-card';
 import { NativeSelect } from '../native-select';
 import { dialogLabelClass } from '../../lib/dialog-style';
+import { TeamsBridgeCard, type TeamsStatusDto } from './teams-bridge-card';
 
 interface SlackRouteDto {
   id: string;
@@ -60,7 +61,9 @@ export function OperatorBridgesSection() {
   const confirm = useConfirm();
 
   const [status, setStatus] = useState<SlackStatusDto | null>(null);
+  const [teamsStatus, setTeamsStatus] = useState<TeamsStatusDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [teamsLoadError, setTeamsLoadError] = useState<string | null>(null);
   const [configuring, setConfiguring] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -73,9 +76,19 @@ export function OperatorBridgesSection() {
     }
   }, [translate]);
 
+  const refreshTeams = useCallback(async () => {
+    try {
+      setTeamsStatus(await api<TeamsStatusDto>('/v1/teams'));
+      setTeamsLoadError(null);
+    } catch (err) {
+      setTeamsLoadError(translate(err));
+    }
+  }, [translate]);
+
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    void refreshTeams();
+  }, [refresh, refreshTeams]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -141,82 +154,85 @@ export function OperatorBridgesSection() {
     }
   }
 
-  const meta = status?.connected ? tConn('connectedCount', { count: 1 }) : undefined;
+  const connectedCount = (status?.connected ? 1 : 0) + (teamsStatus?.connected ? 1 : 0);
+  const meta = connectedCount > 0 ? tConn('connectedCount', { count: connectedCount }) : undefined;
 
-  if (loadError) {
-    return (
-      <SettingsSection title={tb('title')} description={tb('subtitle')}>
-        <IntegrationLoadError message={loadError} />
-      </SettingsSection>
-    );
-  }
-  if (!status) {
+  if ((!status && !loadError) || (!teamsStatus && !teamsLoadError)) {
     return (
       <SettingsSection title={tb('title')} description={tb('subtitle')}>
         <SettingsCards>
-          <IntegrationCardsSkeleton count={1} />
+          <IntegrationCardsSkeleton count={2} />
         </SettingsCards>
       </SettingsSection>
     );
   }
 
-  const workspace = status.integration?.teamName ?? status.integration?.teamId ?? '';
-  const hasDefaultRoute = status.integration?.routes.some((r) => r.purpose === 'default') ?? false;
+  const workspace = status?.integration?.teamName ?? status?.integration?.teamId ?? '';
+  const hasDefaultRoute = status?.integration?.routes.some((r) => r.purpose === 'default') ?? false;
 
   return (
     <SettingsSection title={tb('title')} description={tb('subtitle')} meta={meta}>
       <SettingsCards>
-        <IntegrationCard
-          vendor="slack"
-          name="Slack"
-          instance={status.connected ? workspace : undefined}
-          description={tc('description.slack')}
-          facts={[
-            status.appConfigured && status.connected && tConn('statusActive'),
-            !status.appConfigured && t('notConfiguredHint'),
-          ]}
-          badge={
-            !status.appConfigured ? (
-              <IntegrationStatusPill tone="neutral" label={t('notConfiguredShort')} />
-            ) : undefined
-          }
-          action={
-            !status.appConfigured ? undefined : !status.connected ? (
-              <SettingsRowAction onClick={connect} disabled={busy}>
-                {tConn('connect')}
-              </SettingsRowAction>
-            ) : (
-              <>
-                <SettingsRowAction onClick={() => setConfiguring(true)}>
-                  {t('configure')}
+        {!status ? (
+          <IntegrationLoadError message={loadError} />
+        ) : (
+          <IntegrationCard
+            vendor="slack"
+            name="Slack"
+            instance={status.connected ? workspace : undefined}
+            description={tc('description.slack')}
+            facts={[
+              status.appConfigured && status.connected && tConn('statusActive'),
+              !status.appConfigured && t('notConfiguredHint'),
+            ]}
+            badge={
+              !status.appConfigured ? (
+                <IntegrationStatusPill tone="neutral" label={t('notConfiguredShort')} />
+              ) : undefined
+            }
+            action={
+              !status.appConfigured ? undefined : !status.connected ? (
+                <SettingsRowAction onClick={connect} disabled={busy}>
+                  {tConn('connect')}
                 </SettingsRowAction>
-                <IntegrationMoreActions
-                  title={workspace ? `Slack · ${workspace}` : 'Slack'}
-                  description={tc('description.slack')}
-                  disabled={busy}
-                  actions={[
-                    {
-                      key: 'test',
-                      label: t('sendTest'),
-                      disabled: busy || !hasDefaultRoute,
-                      onSelect: () => void sendTest(),
-                    },
-                    {
-                      key: 'disconnect',
-                      label: t('disconnect'),
-                      destructive: true,
-                      disabled: busy,
-                      onSelect: () => void disconnect(),
-                    },
-                  ]}
-                />
-              </>
-            )
-          }
-        />
+              ) : (
+                <>
+                  <SettingsRowAction onClick={() => setConfiguring(true)}>
+                    {t('configure')}
+                  </SettingsRowAction>
+                  <IntegrationMoreActions
+                    title={workspace ? `Slack · ${workspace}` : 'Slack'}
+                    description={tc('description.slack')}
+                    disabled={busy}
+                    actions={[
+                      {
+                        key: 'test',
+                        label: t('sendTest'),
+                        disabled: busy || !hasDefaultRoute,
+                        onSelect: () => void sendTest(),
+                      },
+                      {
+                        key: 'disconnect',
+                        label: t('disconnect'),
+                        destructive: true,
+                        disabled: busy,
+                        onSelect: () => void disconnect(),
+                      },
+                    ]}
+                  />
+                </>
+              )
+            }
+          />
+        )}
+        {!teamsStatus ? (
+          <IntegrationLoadError message={teamsLoadError} />
+        ) : (
+          <TeamsBridgeCard status={teamsStatus} onChanged={() => void refreshTeams()} />
+        )}
       </SettingsCards>
 
-      {configuring && (
+      {configuring && status && (
         <SlackConfigureDialog
           status={status}
           onClose={() => setConfiguring(false)}

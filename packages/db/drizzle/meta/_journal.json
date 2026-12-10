@@ -1030,6 +1030,13 @@
       "when": 1793134710267,
       "tag": "0146_contact_email_match_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1793134770267,
+      "tag": "0147_teams_operator_bridge",
+      "breakpoints": true
     }
   ]
 }

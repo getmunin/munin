@@ -1,5 +1,9 @@
 # @getmunin/emails
 
+## 5.59.0
+
+No changes in this release.
+
 ## 5.58.0
 
 No changes in this release.

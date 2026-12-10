@@ -1,5 +1,12 @@
 # @getmunin/dashboard-pages
 
+## 5.59.0
+
+### Patch Changes
+
+- @getmunin/types@5.59.0
+  - @getmunin/ui@5.59.0
+
 ## 5.58.0
 
 ### Minor Changes

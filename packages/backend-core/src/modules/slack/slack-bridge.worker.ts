@@ -4,12 +4,14 @@ import { schema, type Db } from '@getmunin/db';
 import { describeError, parseEnvDisableFlag, parseEnvInt, readApiBaseUrl } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
 import { dashboardUrl } from '../../common/web-url.ts';
-import { formatPhoneNumber } from '../../common/format-phone.ts';
 import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import {
+  BridgeConversationReader,
+  type BridgeConversationContext,
+} from '../operator-bridge/bridge-conversation-reader.ts';
 import { SlackApiClient, SlackApiError } from './slack-api.client.ts';
 import { slackAvatarFilename } from './slack-avatars.controller.ts';
 import { decryptSecretValue } from './slack.service.ts';
-import { claimIsActive } from '../conv/conv.claims.service.ts';
 import {
   approvalBlocks,
   approvalResolvedLine,
@@ -30,7 +32,6 @@ import {
   outreachCampaignParentText,
   outreachProposalApprovalText,
   parentStateLine,
-  parseMessageAttachments,
   releasedText,
   socialDraftApprovalText,
   socialSetParentText,
@@ -41,9 +42,6 @@ import {
   threadParentText,
   type ApprovalOutcome,
   type ApprovalResolution,
-  type AuthorKind,
-  type ConversationSnapshot,
-  type ParentState,
   type SlackBlock,
   withOrgLabel,
 } from './slack-projection.ts';
@@ -51,7 +49,6 @@ import { sharedChannelOrgName } from './slack-shared-channel.ts';
 import {
   SLACK_ANNOUNCEMENT_SUBJECT_TYPES,
   approvalSubjectRef,
-  conversationUrl,
   reviewListUrl,
   reviewUrl,
   subjectTypeOf,
@@ -79,6 +76,7 @@ type IntegrationRow = typeof schema.slackIntegrations.$inferSelect;
 type RouteRow = typeof schema.slackChannelRoutes.$inferSelect;
 type DeliveryRow = typeof schema.slackDeliveries.$inferSelect;
 type LinkRow = typeof schema.slackConversationLinks.$inferSelect;
+type ConversationContext = BridgeConversationContext;
 
 class TerminalDeliveryError extends Error {}
 
@@ -102,10 +100,14 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
   private disabled =
     parseEnvDisableFlag('MUNIN_SLACK_WORKER_DISABLED') || process.env.NODE_ENV === 'test';
 
+  private readonly reader: BridgeConversationReader;
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(SlackApiClient) private readonly api: SlackApiClient,
-  ) {}
+  ) {
+    this.reader = new BridgeConversationReader(db);
+  }
 
   onModuleInit(): void {
     if (this.disabled) return;
@@ -234,7 +236,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     }
     if (!row.conversationId) return;
 
-    const context = await this.loadConversation(row.conversationId);
+    const context = await this.reader.loadConversation(row.conversationId);
     if (!context) throw new TerminalDeliveryError('conversation_missing');
 
     const mirrorRoute =
@@ -279,17 +281,17 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       case 'conversation.assigned': {
         const assigneeUserId =
           typeof payload.assigneeUserId === 'string' ? payload.assigneeUserId : null;
-        const name = assigneeUserId ? await this.userName(assigneeUserId) : null;
+        const name = assigneeUserId ? await this.reader.userName(assigneeUserId) : null;
         await this.syncParent(input.integration, link, context, token);
         return await this.postThreadReply(token, link, assignedText(name));
       }
       case 'conversation.taken_over': {
-        const name = await this.holderName(payload);
+        const name = await this.reader.holderName(payload);
         await this.syncParent(input.integration, link, context, token);
         return await this.postThreadReply(token, link, takenOverText(name));
       }
       case 'conversation.released': {
-        const name = await this.holderName(payload);
+        const name = await this.reader.holderName(payload);
         await this.syncParent(input.integration, link, context, token);
         return await this.postThreadReply(token, link, releasedText(name));
       }
@@ -323,18 +325,8 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       .limit(1);
     if (!message) throw new TerminalDeliveryError('message_missing');
 
-    const authorKind = message.authorType as AuthorKind;
-    const authorName = await this.authorName(authorKind, message.authorId, context);
-    const snapshot = {
-      authorKind,
-      authorName,
-      internal: message.internal,
-      body: message.body,
-      noSpeech: message.metadata.voiceNoSpeech === true,
-      pending: message.metadata.voicePending === true,
-      attachments: parseMessageAttachments(message.attachments),
-    };
-    const identity = speakerIdentity(authorKind, authorName);
+    const snapshot = await this.reader.messageSnapshot(message, context);
+    const identity = speakerIdentity(snapshot.authorKind, snapshot.authorName);
     let posted;
     let authorLabeled = false;
     try {
@@ -394,16 +386,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       .limit(1);
     if (!message) throw new TerminalDeliveryError('message_missing');
 
-    const authorKind = message.authorType as AuthorKind;
-    const snapshot = {
-      authorKind,
-      authorName: await this.authorName(authorKind, message.authorId, context),
-      internal: message.internal,
-      body: message.body,
-      noSpeech: message.metadata.voiceNoSpeech === true,
-      pending: message.metadata.voicePending === true,
-      attachments: parseMessageAttachments(message.attachments),
-    };
+    const snapshot = await this.reader.messageSnapshot(message, context);
     try {
       await this.api.updateMessage({
         token,
@@ -1315,9 +1298,9 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
         ? {
             outcome: derivedOutcome,
             decidedByName: row?.entry.updatedByType === 'user' && row.entry.updatedById
-              ? await this.userName(row.entry.updatedById)
+              ? await this.reader.userName(row.entry.updatedById)
               : actorId
-                ? await this.userName(actorId)
+                ? await this.reader.userName(actorId)
                 : null,
           }
         : null;
@@ -1392,7 +1375,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       fingerprint = doc ? String(doc.version) : null;
       approveLabel = revisesTag ? null : target ? `Publish to ${target}` : null;
       resolution = outcome
-        ? { outcome, decidedByName: actorId ? await this.userName(actorId) : null }
+        ? { outcome, decidedByName: actorId ? await this.reader.userName(actorId) : null }
         : null;
     }
 
@@ -1426,7 +1409,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     decidedByActorId: string | null,
   ): Promise<string | null> {
     if (!decidedByActorId) return null;
-    if (actorType === 'user') return await this.userName(decidedByActorId);
+    if (actorType === 'user') return await this.reader.userName(decidedByActorId);
     return 'the AI agent';
   }
 
@@ -1443,7 +1426,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       .limit(1);
     if (existing) return existing;
 
-    const state = await this.loadParentState(context);
+    const state = await this.reader.loadParentState(context);
     let posted;
     try {
       posted = await this.api.postMessage(
@@ -1487,7 +1470,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     context: ConversationContext,
     token: string,
   ): Promise<void> {
-    const state = await this.loadParentState(context);
+    const state = await this.reader.loadParentState(context);
     try {
       await this.api.updateMessage(
         await this.labeledForChannel(integration, {
@@ -1536,35 +1519,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       .where(eq(schema.slackConversationLinks.id, link.id));
   }
 
-  private async loadParentState(context: ConversationContext): Promise<ParentState> {
-    const conversation = context.conversation;
-    const [claim] = await this.db
-      .select({ userId: schema.claims.userId })
-      .from(schema.claims)
-      .where(
-        and(
-          eq(schema.claims.entityType, 'conversation'),
-          eq(schema.claims.entityId, conversation.id),
-          claimIsActive(),
-        ),
-      )
-      .orderBy(sql`${schema.claims.expiresAt} DESC NULLS FIRST`)
-      .limit(1);
-    let claimedBy: string | null = null;
-    if (claim?.userId) claimedBy = (await this.userName(claim.userId)) ?? 'a teammate';
-
-    const assignedTo = conversation.assigneeUserId
-      ? await this.userName(conversation.assigneeUserId)
-      : null;
-
-    return {
-      status: conversation.status,
-      needsHumanAttention: conversation.needsHumanAttention,
-      claimedBy,
-      assignedTo,
-    };
-  }
-
   private async postThreadReply(token: string, link: LinkRow, text: string): Promise<void> {
     await this.api.postMessage({
       token,
@@ -1574,77 +1528,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async loadConversation(conversationId: string): Promise<ConversationContext | null> {
-    const [conversation] = await this.db
-      .select()
-      .from(schema.convConversations)
-      .where(eq(schema.convConversations.id, conversationId))
-      .limit(1);
-    if (!conversation) return null;
-
-    const [channel] = await this.db
-      .select({ type: schema.convChannels.type, name: schema.convChannels.name })
-      .from(schema.convChannels)
-      .where(eq(schema.convChannels.id, conversation.channelId))
-      .limit(1);
-    const contact = conversation.contactId
-      ? (
-          await this.db
-            .select()
-            .from(schema.convContacts)
-            .where(eq(schema.convContacts.id, conversation.contactId))
-            .limit(1)
-        )[0]
-      : undefined;
-    const endUser = conversation.endUserId
-      ? (
-          await this.db
-            .select({
-              name: schema.endUsers.name,
-              email: schema.endUsers.email,
-              phone: schema.endUsers.phone,
-            })
-            .from(schema.endUsers)
-            .where(eq(schema.endUsers.id, conversation.endUserId))
-            .limit(1)
-        )[0]
-      : undefined;
-
-    const phone = contact?.phone ?? endUser?.phone ?? null;
-    const snapshot: ConversationSnapshot = {
-      displayId: conversation.displayId,
-      subject: conversation.subject,
-      channelType: channel?.type ?? 'unknown',
-      channelName: channel?.name ?? null,
-      contactName: contact?.name ?? endUser?.name ?? null,
-      contactEmail: contact?.email ?? endUser?.email ?? null,
-      contactPhone: phone ? formatPhoneNumber(phone) : null,
-      dashboardUrl: conversationUrl(conversation.orgId, conversation.id),
-    };
-    return { conversation, snapshot };
-  }
-
-  private async authorName(
-    kind: AuthorKind,
-    authorId: string,
-    context: ConversationContext,
-  ): Promise<string | null> {
-    if (kind === 'user') return await this.userName(authorId);
-    if (kind === 'end_user') {
-      const { contactName, contactEmail, contactPhone } = context.snapshot;
-      return contactName ?? contactEmail ?? contactPhone ?? null;
-    }
-    if (kind === 'agent') {
-      const [assistant] = await this.db
-        .select({ name: schema.assistants.name })
-        .from(schema.assistants)
-        .where(eq(schema.assistants.orgId, context.conversation.orgId))
-        .limit(1);
-      return assistant?.name ?? null;
-    }
-    return null;
-  }
-
   private async documentTitle(documentId: string): Promise<string> {
     const [doc] = await this.db
       .select({ title: schema.kbDocuments.title })
@@ -1652,24 +1535,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       .where(eq(schema.kbDocuments.id, documentId))
       .limit(1);
     return doc?.title ?? documentId;
-  }
-
-  private async userName(userId: string): Promise<string | null> {
-    const [user] = await this.db
-      .select({ name: schema.users.name, email: schema.users.email })
-      .from(schema.users)
-      .where(eq(schema.users.id, userId))
-      .limit(1);
-    return user?.name ?? user?.email ?? null;
-  }
-
-  private async holderName(payload: Record<string, unknown>): Promise<string> {
-    const holderType = typeof payload.holderType === 'string' ? payload.holderType : null;
-    const holderId = typeof payload.holderId === 'string' ? payload.holderId : null;
-    if (holderType === 'user' && holderId) {
-      return (await this.userName(holderId)) ?? 'a teammate';
-    }
-    return 'a teammate';
   }
 
   private async finish(row: DeliveryRow, error: string | null): Promise<void> {
@@ -1702,11 +1567,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       })
       .where(eq(schema.slackDeliveries.id, row.id));
   }
-}
-
-interface ConversationContext {
-  conversation: typeof schema.convConversations.$inferSelect;
-  snapshot: ConversationSnapshot;
 }
 
 function approvalOutcomeFor(eventType: string): ApprovalOutcome | null {

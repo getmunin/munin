@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import { schema } from '@getmunin/db';
 import { getCurrentContext, type EmittedEvent, type EventSink } from '@getmunin/core';
+import { messageDeliveryOrder } from '../operator-bridge/bridge-events.ts';
 import {
   SLACK_ANNOUNCEMENT_EVENT_TYPES,
   SLACK_APPROVAL_EVENT_TYPES,
@@ -40,7 +41,7 @@ export class SlackEventSink implements EventSink {
       !isApproval && !isAnnouncement && typeof event.payload.conversationId === 'string'
         ? event.payload.conversationId
         : null;
-    const order = await this.messageOrder(event);
+    const order = await messageDeliveryOrder(ctx.db, event.payload);
     const held = conversationId ? await this.holdUntilEngaged(conversationId) : false;
     const subjectKeys = subjects.length
       ? subjects.map((subject) => `${subject.subjectType}:${subject.subjectId}`)
@@ -78,27 +79,5 @@ export class SlackEventSink implements EventSink {
         ),
       );
     return false;
-  }
-
-  private async messageOrder(
-    event: EmittedEvent,
-  ): Promise<{ orderAt: Date; orderSeq: number } | null> {
-    const messageId = typeof event.payload.messageId === 'string' ? event.payload.messageId : null;
-    if (!messageId) return null;
-    const ctx = getCurrentContext();
-    const [message] = await ctx.db
-      .select({
-        createdAt: schema.convMessages.createdAt,
-        metadata: schema.convMessages.metadata,
-      })
-      .from(schema.convMessages)
-      .where(eq(schema.convMessages.id, messageId))
-      .limit(1);
-    if (!message) return null;
-    const turn = message.metadata.voiceTurnIndex;
-    return {
-      orderAt: message.createdAt,
-      orderSeq: typeof turn === 'number' && Number.isInteger(turn) && turn >= 0 ? turn : -1,
-    };
   }
 }

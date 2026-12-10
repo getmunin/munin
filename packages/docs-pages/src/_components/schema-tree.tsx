@@ -28,7 +28,7 @@ export function SchemaTree({ fields }: { fields: SchemaField[] }) {
         <div className="row" key={i}>
           <span className="n">{f.name}</span>
           <span className="t">{f.type}</span>
-          <span className="r" style={{ color: f.req ? 'var(--docs-red)' : 'var(--docs-mute)' }}>
+          <span className="r" style={{ color: f.req ? 'var(--docs-danger)' : 'var(--docs-mute)' }}>
             {f.req ? 'required' : 'optional'}
           </span>
           <span className="d">{f.d}</span>

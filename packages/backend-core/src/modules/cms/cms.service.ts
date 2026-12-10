@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { makeId, schema } from '@getmunin/db';
 import type { AssetVariant } from '@getmunin/types';
-import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { likePattern } from '../../common/contains-search.ts';
 import {
   contentHash,
   describeError,
@@ -36,6 +37,13 @@ import {
   type ReviewDecision,
 } from '../../common/review-decision.ts';
 import { STORAGE } from '../../common/storage/storage.token.ts';
+import {
+  decodeKeysetCursor,
+  keysetBefore,
+  keysetOrder,
+  toKeysetPage,
+  type KeysetPage,
+} from '../../common/keyset-cursor.ts';
 import {
   assetExtensionFromName,
   checkCmsAssetType,
@@ -286,6 +294,38 @@ export interface AssetDto {
   createdAt: string;
 }
 
+export const ASSET_KINDS = ['image', 'video', 'audio', 'document'] as const;
+export type AssetKind = (typeof ASSET_KINDS)[number];
+
+export interface AssetDirectoryRow {
+  id: string;
+  name: string;
+  mime: string;
+  kind: AssetKind;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  altText: string | null;
+  publicUrl: string;
+  thumbnailUrl: string | null;
+  usageCount: number;
+  createdAt: string;
+}
+
+export interface AssetUsageEntry {
+  entryId: string;
+  title: string;
+  collectionName: string;
+  locale: string;
+  status: EntryStatus;
+  fieldName: string;
+}
+
+export interface AssetDetailDto extends AssetDirectoryRow {
+  variants: { width: number; height: number; publicUrl: string; sizeBytes: number }[];
+  usedIn: AssetUsageEntry[];
+}
+
 export interface AssetUploadHandle extends AssetDto {
   uploadUrl: string;
   uploadMethod: 'PUT' | 'POST';
@@ -313,6 +353,64 @@ export interface EntryTranslationsResult {
   translationGroupId: string;
   collectionSlug: string;
   translations: EntryTranslationDto[];
+}
+
+export interface CollectionWithCountsDto {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  localized: boolean;
+  total: number;
+  counts: Record<EntryStatus, number>;
+}
+
+export interface LocaleWithCountDto extends LocaleDto {
+  entryCount: number;
+}
+
+export interface CmsDirectoryOverview {
+  collections: CollectionWithCountsDto[];
+  locales: LocaleWithCountDto[];
+}
+
+export interface CmsEntryDirectoryRow {
+  id: string;
+  collectionId: string;
+  collectionSlug: string;
+  collectionName: string;
+  slug: string;
+  locale: string;
+  translationGroupId: string;
+  status: EntryStatus;
+  title: string;
+  version: number;
+  scheduledAt: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CmsVersionMetaDto {
+  version: number;
+  status: EntryStatus;
+  createdAt: string;
+  authorType: string;
+  authorName: string | null;
+}
+
+export interface CmsEntryTranslationRow extends EntryTranslationDto {
+  title: string;
+  isDefaultLocale: boolean;
+}
+
+export interface CmsEntryDetailDto extends EntryDto {
+  collectionName: string;
+  fields: FieldDef[];
+  title: string;
+  titleFieldName: string | null;
+  updatedBy: { type: 'agent' | 'user'; name: string | null };
+  liveUrl: string | null;
+  translations: CmsEntryTranslationRow[];
 }
 
 export interface CmsLocaleExport {
@@ -561,6 +659,268 @@ export class CmsService {
       returned: items.length,
       dropped,
       truncated: dropped > 0 || items.some((e) => e.truncated),
+    };
+  }
+
+  async listCollectionsWithCounts(): Promise<CmsDirectoryOverview> {
+    const ctx = getCurrentContext();
+    const [collections, statusRows, locales, localeRows] = await Promise.all([
+      ctx.db.select().from(schema.cmsCollections).orderBy(asc(schema.cmsCollections.name)),
+      ctx.db
+        .select({
+          collectionId: schema.cmsEntries.collectionId,
+          status: schema.cmsEntries.status,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(schema.cmsEntries)
+        .groupBy(schema.cmsEntries.collectionId, schema.cmsEntries.status),
+      this.listLocales(),
+      ctx.db
+        .select({ locale: schema.cmsEntries.locale, count: sql<number>`count(*)::int` })
+        .from(schema.cmsEntries)
+        .groupBy(schema.cmsEntries.locale),
+    ]);
+    const emptyCounts = (): Record<EntryStatus, number> => ({
+      draft: 0,
+      published: 0,
+      scheduled: 0,
+      archived: 0,
+    });
+    const byCollection = new Map<string, Record<EntryStatus, number>>();
+    for (const row of statusRows) {
+      const counts = byCollection.get(row.collectionId) ?? emptyCounts();
+      if ((ENTRY_STATUSES as readonly string[]).includes(row.status)) {
+        counts[row.status as EntryStatus] += Number(row.count);
+      }
+      byCollection.set(row.collectionId, counts);
+    }
+    const byLocale = new Map(localeRows.map((r) => [r.locale, Number(r.count)]));
+    return {
+      collections: collections.map((c) => {
+        const counts = byCollection.get(c.id) ?? emptyCounts();
+        return {
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          description: c.description,
+          localized: c.localized,
+          counts,
+          total: Object.values(counts).reduce((sum, n) => sum + n, 0),
+        };
+      }),
+      locales: locales.map((l) => ({ ...l, entryCount: byLocale.get(l.code) ?? 0 })),
+    };
+  }
+
+  async listEntriesPage(input: {
+    collectionId?: string;
+    status?: EntryStatus;
+    locale?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<CmsEntryDirectoryRow>> {
+    const limit = clampLimit(input.limit, 50, 200);
+    const filters = entryDirectoryFilters(input);
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new CmsInvalidError('cursor is not valid', { code: 'cms_invalid_cursor' });
+      filters.push(keysetBefore(schema.cmsEntries.updatedAt, schema.cmsEntries.id, cursor));
+    }
+    const rows = await this.selectDirectoryEntries(
+      filters,
+      keysetOrder(schema.cmsEntries.updatedAt, schema.cmsEntries.id),
+      limit + 1,
+    );
+    const page = toKeysetPage(rows, limit, (r) => ({ at: r.updatedAt, id: r.id }));
+    return { nextCursor: page.nextCursor, items: page.items.map((r) => r.row) };
+  }
+
+  async listEntryGroupsPage(input: {
+    collectionId?: string;
+    status?: EntryStatus;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<CmsEntryDirectoryRow>> {
+    const ctx = getCurrentContext();
+    const limit = clampLimit(input.limit, 50, 200);
+    const filters = entryDirectoryFilters(input);
+    const groupKey = schema.cmsEntries.translationGroupId;
+    const lastChange = sql<string>`max(date_trunc('milliseconds', ${schema.cmsEntries.updatedAt}))`;
+    let having: SQL | undefined;
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new CmsInvalidError('cursor is not valid', { code: 'cms_invalid_cursor' });
+      having = sql`(${lastChange}, ${groupKey}) < (${cursor.at}::timestamptz, ${cursor.id}::text)`;
+    }
+    const groups = await ctx.db
+      .select({ key: groupKey, at: lastChange })
+      .from(schema.cmsEntries)
+      .where(filters.length ? and(...filters) : undefined)
+      .groupBy(groupKey)
+      .having(having)
+      .orderBy(desc(lastChange), desc(groupKey))
+      .limit(limit + 1);
+    const page = toKeysetPage(groups, limit, (g) => ({ at: g.at, id: g.key }));
+    if (page.items.length === 0) return { items: [], nextCursor: null };
+    const rank = new Map(page.items.map((g, i) => [g.key, i]));
+    const rows = await this.selectDirectoryEntries(
+      [...filters, inArray(groupKey, [...rank.keys()])],
+      keysetOrder(schema.cmsEntries.updatedAt, schema.cmsEntries.id),
+      limit * 50,
+    );
+    return {
+      nextCursor: page.nextCursor,
+      items: rows
+        .map((r) => r.row)
+        .sort((a, b) => rank.get(a.translationGroupId)! - rank.get(b.translationGroupId)!),
+    };
+  }
+
+  async findDirectoryEntries(input: {
+    collectionId?: string;
+    status?: EntryStatus;
+    locale?: string;
+    ids?: string[];
+    contains?: string;
+    limit: number;
+  }): Promise<(CmsEntryDirectoryRow & { searchText: string })[]> {
+    const filters = entryDirectoryFilters(input);
+    if (input.ids) {
+      if (input.ids.length === 0) return [];
+      filters.push(inArray(schema.cmsEntries.id, input.ids));
+    }
+    const pattern = input.contains ? likePattern(input.contains) : null;
+    if (pattern) {
+      filters.push(
+        or(ilike(schema.cmsEntries.searchText, pattern), ilike(schema.cmsEntries.slug, pattern))!,
+      );
+    }
+    const rows = await this.selectDirectoryEntries(
+      filters,
+      [desc(schema.cmsEntries.updatedAt), desc(schema.cmsEntries.id)],
+      clampLimit(input.limit, 30, 200),
+    );
+    return rows.map((r) => ({ ...r.row, searchText: r.searchText }));
+  }
+
+  private async selectDirectoryEntries(
+    filters: SQL[],
+    orderBy: SQL[],
+    limit: number,
+  ): Promise<{ id: string; updatedAt: Date; searchText: string; row: CmsEntryDirectoryRow }[]> {
+    const ctx = getCurrentContext();
+    const rows = await ctx.db
+      .select({
+        id: schema.cmsEntries.id,
+        collectionId: schema.cmsEntries.collectionId,
+        slug: schema.cmsEntries.slug,
+        locale: schema.cmsEntries.locale,
+        translationGroupId: schema.cmsEntries.translationGroupId,
+        status: schema.cmsEntries.status,
+        data: schema.cmsEntries.data,
+        searchText: schema.cmsEntries.searchText,
+        version: schema.cmsEntries.version,
+        scheduledAt: schema.cmsEntries.scheduledAt,
+        publishedAt: schema.cmsEntries.publishedAt,
+        updatedAt: schema.cmsEntries.updatedAt,
+        collectionSlug: schema.cmsCollections.slug,
+        collectionName: schema.cmsCollections.name,
+        collectionFields: schema.cmsCollections.fields,
+      })
+      .from(schema.cmsEntries)
+      .innerJoin(
+        schema.cmsCollections,
+        eq(schema.cmsCollections.id, schema.cmsEntries.collectionId),
+      )
+      .where(filters.length === 0 ? undefined : and(...filters))
+      .orderBy(...orderBy)
+      .limit(limit);
+    return rows.map((r) => ({
+      id: r.id,
+      updatedAt: r.updatedAt,
+      searchText: r.searchText,
+      row: {
+        id: r.id,
+        collectionId: r.collectionId,
+        collectionSlug: r.collectionSlug,
+        collectionName: r.collectionName,
+        slug: r.slug,
+        locale: r.locale,
+        translationGroupId: r.translationGroupId,
+        status: r.status as EntryStatus,
+        title:
+          deriveEntryTitle((r.collectionFields ?? []) as FieldDef[], r.data ?? {}).title ?? r.slug,
+        version: r.version,
+        scheduledAt: r.scheduledAt?.toISOString() ?? null,
+        publishedAt: r.publishedAt?.toISOString() ?? null,
+        updatedAt: r.updatedAt.toISOString(),
+      },
+    }));
+  }
+
+  async getEntryDetail(id: string): Promise<CmsEntryDetailDto> {
+    const ctx = getCurrentContext();
+    const entry = await this.getEntry(id, ['references']);
+    const collection = await this.getCollectionById(entry.collectionId);
+    const [siblings, defaultLocale, editor] = await Promise.all([
+      ctx.db
+        .select({
+          id: schema.cmsEntries.id,
+          locale: schema.cmsEntries.locale,
+          slug: schema.cmsEntries.slug,
+          status: schema.cmsEntries.status,
+          data: schema.cmsEntries.data,
+          updatedAt: schema.cmsEntries.updatedAt,
+        })
+        .from(schema.cmsEntries)
+        .where(eq(schema.cmsEntries.translationGroupId, entry.translationGroupId))
+        .orderBy(asc(schema.cmsEntries.locale)),
+      ctx.db
+        .select({ code: schema.cmsLocales.code })
+        .from(schema.cmsLocales)
+        .where(eq(schema.cmsLocales.isDefault, true))
+        .limit(1),
+      ctx.db
+        .select({ type: schema.cmsEntries.updatedByType, name: schema.users.name })
+        .from(schema.cmsEntries)
+        .leftJoin(
+          schema.users,
+          and(
+            eq(schema.cmsEntries.updatedByType, 'user'),
+            eq(schema.users.id, schema.cmsEntries.updatedById),
+          ),
+        )
+        .where(eq(schema.cmsEntries.id, id))
+        .limit(1),
+    ]);
+    const defaultCode = defaultLocale[0]?.code ?? null;
+    const derivedTitle = deriveEntryTitle(collection.fields, entry.data ?? {});
+    const titleOf = (data: Record<string, unknown> | null, slug: string) =>
+      deriveEntryTitle(collection.fields, data ?? {}).title ?? slug;
+    return {
+      ...entry,
+      collectionName: collection.name,
+      fields: collection.fields,
+      title: derivedTitle.title ?? entry.slug,
+      titleFieldName: derivedTitle.fieldName,
+      updatedBy: {
+        type: editor[0]?.type === 'user' ? 'user' : 'agent',
+        name: editor[0]?.name ?? null,
+      },
+      liveUrl: renderLiveUrl(readLiveUrlTemplate(collection.settings, entry.locale), {
+        slug: entry.slug,
+        locale: entry.locale,
+        collectionSlug: collection.slug,
+      }),
+      translations: siblings.map((row) => ({
+        id: row.id,
+        locale: row.locale,
+        slug: row.slug,
+        status: row.status as EntryStatus,
+        updatedAt: row.updatedAt.toISOString(),
+        title: titleOf(row.data, row.slug),
+        isDefaultLocale: row.locale === defaultCode,
+      })),
     };
   }
 
@@ -1514,6 +1874,35 @@ export class CmsService {
     };
   }
 
+  async listVersionsMeta(entryId: string): Promise<CmsVersionMetaDto[]> {
+    const ctx = getCurrentContext();
+    await this.loadEntryRow(entryId);
+    const rows = await ctx.db
+      .select({
+        version: schema.cmsEntryVersions.version,
+        status: schema.cmsEntryVersions.status,
+        createdAt: schema.cmsEntryVersions.createdAt,
+        authorType: schema.cmsEntryVersions.createdByType,
+        authorName: schema.users.name,
+      })
+      .from(schema.cmsEntryVersions)
+      .leftJoin(
+        schema.users,
+        and(
+          eq(schema.cmsEntryVersions.createdByType, 'user'),
+          eq(schema.users.id, schema.cmsEntryVersions.createdById),
+        ),
+      )
+      .where(eq(schema.cmsEntryVersions.entryId, entryId))
+      .orderBy(desc(schema.cmsEntryVersions.version))
+      .limit(200);
+    return rows.map((r) => ({
+      ...r,
+      status: r.status as EntryStatus,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
+
   async getVersion(entryId: string, version: number): Promise<VersionDto> {
     const ctx = getCurrentContext();
     await this.loadEntryRow(entryId);
@@ -1571,6 +1960,90 @@ export class CmsService {
       .orderBy(desc(schema.cmsAssets.createdAt))
       .limit(limit);
     return rows.map(toAssetDto);
+  }
+
+  async listAssetsPage(input: {
+    kind?: AssetKind;
+    contains?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<AssetDirectoryRow>> {
+    const ctx = getCurrentContext();
+    const limit = clampLimit(input.limit, 60, 200);
+    const filters: SQL[] = [eq(schema.cmsAssets.uploaded, true)];
+    if (input.kind) filters.push(assetKindFilter(input.kind));
+    const pattern = input.contains ? likePattern(input.contains) : null;
+    if (pattern) {
+      filters.push(or(ilike(schema.cmsAssets.name, pattern), ilike(schema.cmsAssets.altText, pattern))!);
+    }
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new CmsInvalidError('cursor is not valid', { code: 'cms_invalid_cursor' });
+      filters.push(keysetBefore(schema.cmsAssets.createdAt, schema.cmsAssets.id, cursor));
+    }
+    const usage = ctx.db
+      .select({
+        assetId: schema.cmsAssetReferences.assetId,
+        count: sql<number>`count(distinct ${schema.cmsAssetReferences.fromEntryId})::int`.as('count'),
+      })
+      .from(schema.cmsAssetReferences)
+      .groupBy(schema.cmsAssetReferences.assetId)
+      .as('usage');
+    const rows = await ctx.db
+      .select({ asset: schema.cmsAssets, usageCount: usage.count })
+      .from(schema.cmsAssets)
+      .leftJoin(usage, eq(usage.assetId, schema.cmsAssets.id))
+      .where(and(...filters))
+      .orderBy(...keysetOrder(schema.cmsAssets.createdAt, schema.cmsAssets.id))
+      .limit(limit + 1);
+    const page = toKeysetPage(rows, limit, (r) => ({ at: r.asset.createdAt, id: r.asset.id }));
+    return {
+      nextCursor: page.nextCursor,
+      items: page.items.map((r) => toAssetDirectoryRow(r.asset, r.usageCount ?? 0)),
+    };
+  }
+
+  async getAssetDetail(id: string): Promise<AssetDetailDto> {
+    const ctx = getCurrentContext();
+    const [asset] = await ctx.db
+      .select()
+      .from(schema.cmsAssets)
+      .where(and(eq(schema.cmsAssets.id, id), eq(schema.cmsAssets.uploaded, true)))
+      .limit(1);
+    if (!asset) throw new NotFoundException(`cms_not_found: asset ${id}`);
+    const refs = await ctx.db
+      .selectDistinct({
+        entryId: schema.cmsAssetReferences.fromEntryId,
+        fieldName: schema.cmsAssetReferences.fieldName,
+      })
+      .from(schema.cmsAssetReferences)
+      .where(eq(schema.cmsAssetReferences.assetId, id));
+    const entryIds = [...new Set(refs.map((r) => r.entryId))];
+    const entries = await this.findDirectoryEntries({ ids: entryIds, limit: entryIds.length || 1 });
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    const usedIn = refs
+      .flatMap((ref) => {
+        const entry = byId.get(ref.entryId);
+        if (!entry) return [];
+        return [
+          {
+            entryId: entry.id,
+            title: entry.title,
+            collectionName: entry.collectionName,
+            locale: entry.locale,
+            status: entry.status,
+            fieldName: ref.fieldName,
+          },
+        ];
+      })
+      .sort((a, b) => a.title.localeCompare(b.title) || a.fieldName.localeCompare(b.fieldName));
+    return {
+      ...toAssetDirectoryRow(asset, entryIds.filter((eid) => byId.has(eid)).length),
+      variants: [...asset.variants]
+        .sort((a, b) => a.width - b.width)
+        .map((v) => ({ width: v.width, height: v.height, publicUrl: v.publicUrl, sizeBytes: v.sizeBytes })),
+      usedIn,
+    };
   }
 
   async requestAssetUpload(input: {
@@ -2881,6 +3354,49 @@ function toVersionSummaryDto(
   };
 }
 
+export function assetKindOf(mime: string): AssetKind {
+  const top = mime.toLowerCase().split('/')[0];
+  if (top === 'image' || top === 'video' || top === 'audio') return top;
+  return 'document';
+}
+
+export function pickAssetThumbnail(
+  mime: string,
+  publicUrl: string,
+  variants: readonly { width: number; publicUrl: string }[],
+): string | null {
+  if (assetKindOf(mime) !== 'image') return null;
+  const sorted = [...variants].sort((a, b) => a.width - b.width);
+  return (sorted.find((v) => v.width >= 320) ?? sorted[sorted.length - 1])?.publicUrl ?? publicUrl;
+}
+
+function assetKindFilter(kind: AssetKind): SQL {
+  if (kind === 'document') {
+    return sql`split_part(lower(${schema.cmsAssets.mime}), '/', 1) not in ('image', 'video', 'audio')`;
+  }
+  return ilike(schema.cmsAssets.mime, `${kind}/%`);
+}
+
+function toAssetDirectoryRow(
+  row: typeof schema.cmsAssets.$inferSelect,
+  usageCount: number,
+): AssetDirectoryRow {
+  return {
+    id: row.id,
+    name: row.name,
+    mime: row.mime,
+    kind: assetKindOf(row.mime),
+    sizeBytes: row.sizeBytes,
+    width: row.width,
+    height: row.height,
+    altText: row.altText,
+    publicUrl: row.publicUrl,
+    thumbnailUrl: pickAssetThumbnail(row.mime, row.publicUrl, row.variants),
+    usageCount,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
 function toAssetDto(row: typeof schema.cmsAssets.$inferSelect): AssetDto {
   return {
     id: row.id,
@@ -2962,6 +3478,18 @@ function remapEntryData(
     }
   }
   return out;
+}
+
+function entryDirectoryFilters(input: {
+  collectionId?: string;
+  status?: EntryStatus;
+  locale?: string;
+}): SQL[] {
+  const filters: SQL[] = [];
+  if (input.collectionId) filters.push(eq(schema.cmsEntries.collectionId, input.collectionId));
+  if (input.status) filters.push(eq(schema.cmsEntries.status, input.status));
+  if (input.locale) filters.push(eq(schema.cmsEntries.locale, input.locale));
+  return filters;
 }
 
 function clampLimit(value: number | undefined, fallback: number, max: number): number {

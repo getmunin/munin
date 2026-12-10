@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { api, ApiError } from '../../api';
 import { getErrorCode, useTranslateError } from '../../i18n/translate-error';
 import { notify } from '../../lib/notify';
+import { useDebounced } from '../../lib/use-debounced';
 import { useRealtime, type SubscriptionChannel } from '../../realtime';
 import type { ConversationDetail, MessageDto, Status } from './inbox-types';
 import { subjectAwaitsTranslation, untranslatedMessageIds } from './inbox-translation';
@@ -313,15 +314,6 @@ export interface QueueController {
   addNote: (id: string, body: string) => Promise<boolean>;
   rejectDraft: (id: string) => Promise<void>;
   requestDraft: (id: string, note?: string, language?: string) => Promise<void>;
-}
-
-function useDebounced(value: string, delayMs: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
 }
 
 export function useConversationQueue(

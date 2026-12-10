@@ -5,7 +5,9 @@ import {
   Controller,
   Get,
   HttpCode,
+  NotFoundException,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -28,9 +30,17 @@ import {
   type CurationCandidateDto,
   type CurationCandidateSummary,
   type CurationDecisionDto,
+  type DocumentDirectoryRow,
   type DocumentDto,
+  type KbDocumentDetailDto,
+  type VersionDto,
+  type VersionMetaDto,
   type SpaceDto,
+  type SpaceWithCountDto,
 } from '../modules/kb/kb.service.ts';
+import { CONTAINS_QUERY_MAX } from '../common/contains-search.ts';
+import { KbSearchService, type DocumentSearchRow } from '../modules/kb/kb.search.ts';
+import type { KeysetPage } from '../common/keyset-cursor.ts';
 
 class PublishCandidateBody extends createZodDto(
   z.object({
@@ -62,6 +72,18 @@ class DismissCandidateBody extends createZodDto(
     reason: z.string().min(1).max(500).optional(),
   }),
 ) {}
+
+const DocumentSearchQuery = z.object({
+  q: z.string().max(CONTAINS_QUERY_MAX),
+  spaceId: z.string().min(1).max(128).optional(),
+});
+
+const DocumentListQuery = z.object({
+  spaceId: z.string().min(1).max(128).optional(),
+  tag: z.string().min(1).max(200).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().positive().max(200).optional(),
+});
 
 interface CandidateListResponse {
   items: CurationCandidateSummary[];
@@ -168,6 +190,11 @@ export class KbSpacesController {
   async list(): Promise<SpaceDto[]> {
     return this.kb.listSpaces();
   }
+
+  @Get('summary')
+  async summary(): Promise<{ spaces: SpaceWithCountDto[] }> {
+    return { spaces: await this.kb.listSpacesWithCounts() };
+  }
 }
 
 @Controller('v1/kb/documents')
@@ -175,11 +202,41 @@ export class KbSpacesController {
 @UseInterceptors(TenancyInterceptor, AuditInterceptor)
 @AdmitAdminKeyScope('kb:read')
 export class KbDocumentsController {
-  constructor(private readonly kb: KbService) {}
+  constructor(
+    private readonly kb: KbService,
+    private readonly search: KbSearchService,
+  ) {}
+
+  @Get()
+  async list(@Query() query: unknown): Promise<KeysetPage<DocumentDirectoryRow>> {
+    const parsed = DocumentListQuery.safeParse(query);
+    if (!parsed.success) throw new BadRequestException(parsed.error.message);
+    return translate(() => this.kb.listDocumentsPage(parsed.data));
+  }
+
+  @Get('search')
+  async searchDocuments(@Query() query: unknown): Promise<{ items: DocumentSearchRow[] }> {
+    const parsed = DocumentSearchQuery.safeParse(query);
+    if (!parsed.success) throw new BadRequestException(parsed.error.message);
+    return this.search.searchDirectory({ query: parsed.data.q, spaceId: parsed.data.spaceId });
+  }
+
+  @Get(':id/versions')
+  async versions(@Param('id') id: string): Promise<{ versions: VersionMetaDto[] }> {
+    return { versions: await translateRead(() => this.kb.listVersionsMeta(id)) };
+  }
+
+  @Get(':id/versions/:version')
+  async version(
+    @Param('id') id: string,
+    @Param('version', ParseIntPipe) version: number,
+  ): Promise<VersionDto> {
+    return translateRead(() => this.kb.getVersion(id, version));
+  }
 
   @Get(':id')
-  async get(@Param('id') id: string): Promise<DocumentDto> {
-    return translate(() => this.kb.getDocument(id));
+  async get(@Param('id') id: string): Promise<KbDocumentDetailDto> {
+    return translateRead(() => this.kb.getDocumentDetail(id));
   }
 }
 
@@ -206,6 +263,19 @@ export class KbCurationDecisionsController {
     );
     return { items };
   }
+}
+
+function translateRead<T>(fn: () => Promise<T>): Promise<T> {
+  return translate(async () => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof KbNotFoundError) {
+        throw new NotFoundException({ message: err.message, code: err.code });
+      }
+      throw err;
+    }
+  });
 }
 
 async function translate<T>(fn: () => Promise<T>): Promise<T> {

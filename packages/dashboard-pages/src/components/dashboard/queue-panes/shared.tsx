@@ -57,21 +57,62 @@ export const MD_COMPONENTS: Components = {
   ),
 };
 
+export const DOCUMENT_MD_COMPONENTS: Components = {
+  ...MD_COMPONENTS,
+  p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+  ul: ({ children }) => <ul className="mb-3 list-disc space-y-1 pl-5">{children}</ul>,
+  ol: ({ children }) => <ol className="mb-3 list-decimal space-y-1 pl-5">{children}</ol>,
+  h1: ({ children }) => (
+    <h2 className="mb-3 mt-6 text-[22px] font-semibold leading-tight tracking-title text-ink first:mt-0 dark:text-foreground">
+      {children}
+    </h2>
+  ),
+  h2: ({ children }) => (
+    <h3 className="mb-2 mt-6 text-[18px] font-semibold leading-snug text-ink first:mt-0 dark:text-foreground">
+      {children}
+    </h3>
+  ),
+  h3: ({ children }) => (
+    <h4 className="mb-2 mt-5 text-base font-semibold leading-snug text-ink first:mt-0 dark:text-foreground">
+      {children}
+    </h4>
+  ),
+  h4: ({ children }) => (
+    <h5 className="mb-2 mt-4 text-base font-medium leading-snug text-ink first:mt-0 dark:text-foreground">
+      {children}
+    </h5>
+  ),
+  blockquote: ({ children }) => (
+    <blockquote className="mb-3 border-l-2 border-rule-soft pl-4 text-ink-mute dark:border-rule-on-dark">
+      {children}
+    </blockquote>
+  ),
+  pre: ({ children }) => (
+    <pre className="mb-3 overflow-x-auto rounded-sm bg-paper-deep p-3 font-mono text-[13px] dark:bg-secondary">
+      {children}
+    </pre>
+  ),
+  hr: () => <hr className="my-5 border-rule-soft dark:border-rule-on-dark" />,
+};
+
 const REF_PLUGINS = [remarkGfm, remarkRefTokens];
 
 export function Markdown({
   children,
   refs,
   locale,
+  variant = 'compact',
 }: {
   children: string;
   refs?: Record<string, CmsRefExpanded>;
   locale?: string;
+  variant?: 'compact' | 'document';
 }) {
   const components = useMemo<Components>(() => {
-    if (!refs) return MD_COMPONENTS;
+    const base = variant === 'document' ? DOCUMENT_MD_COMPONENTS : MD_COMPONENTS;
+    if (!refs) return base;
     return {
-      ...MD_COMPONENTS,
+      ...base,
       a: ({ href, children: label }) => {
         const id = refIdFromHref(href);
         if (id === null) {
@@ -87,7 +128,7 @@ export function Markdown({
         return <EntryRefChip id={id} refs={refs} locale={locale} label={label} />;
       },
     };
-  }, [refs, locale]);
+  }, [refs, locale, variant]);
   if (!refs) {
     return (
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>

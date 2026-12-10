@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { cn } from '@getmunin/ui';
+import { LocaleTag } from '../locale-tag';
 import { useRelative } from '../../lib/use-relative';
 import { QueueKindIcon } from './queue-kind-icon';
 import { QueueRow, RowTime } from './queue-row';
@@ -56,6 +56,7 @@ export function ReviewGroupRow({
         <span className="flex items-center gap-1.5">
           <span className="truncate">{first?.raw.collectionName}</span>
           <span
+            role="img"
             className="flex shrink-0 items-center gap-1"
             aria-label={t('groupLanguages', {
               waiting: group.members.length,
@@ -63,22 +64,7 @@ export function ReviewGroupRow({
             })}
           >
             {group.translations.map((tr) => (
-              <span
-                key={tr.id}
-                aria-hidden
-                className={cn(
-                  'border-[1px] px-1 text-[13px] leading-[1.5] font-medium',
-                  tr.status === 'published'
-                    ? 'border-verdigris bg-verdigris-tint text-verdigris dark:border-verdigris-soft dark:bg-transparent dark:text-verdigris-soft'
-                    : tr.status === 'scheduled'
-                      ? 'border-cobalt text-cobalt dark:border-cobalt-soft dark:text-cobalt-soft'
-                      : tr.status === 'archived'
-                        ? 'border-rule-soft text-ink-mute line-through dark:border-rule-on-dark'
-                        : 'border-ink/40 text-ink dark:border-foreground/40 dark:text-foreground',
-                )}
-              >
-                {tr.locale}
-              </span>
+              <LocaleTag key={tr.id} code={tr.locale} status={tr.status} />
             ))}
           </span>
         </span>

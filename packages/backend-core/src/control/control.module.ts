@@ -11,6 +11,7 @@ import { AssistantsController } from './assistants.controller.ts';
 import { AuditLogController } from './audit-log.controller.ts';
 import { UsageController } from './usage.controller.ts';
 import { WebhooksController } from './webhooks.controller.ts';
+import { CmsContentController } from './cms-content.controller.ts';
 import { CmsDeliveryController } from './cms-delivery.controller.ts';
 import { CmsDraftsController } from './cms-drafts.controller.ts';
 import { SocialDraftsController } from './social-drafts.controller.ts';
@@ -107,6 +108,7 @@ import { ReviewModule } from '../modules/review/review.module.ts';
     AuditLogController,
     UsageController,
     WebhooksController,
+    CmsContentController,
     CmsDraftsController,
     SocialDraftsController,
     SocialAccountsController,

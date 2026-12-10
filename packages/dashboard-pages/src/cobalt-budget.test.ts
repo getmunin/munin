@@ -9,9 +9,12 @@ const COBALT = /(?<![\w:/-])(?:dark:)?(?:text|bg|fill|stroke|border)-cobalt(?:-s
 
 const ALLOWED: Record<string, number> = {
   'components/agent-config/provider-card.tsx': 5,
-  'components/dashboard/conversation-filters.tsx': 6,
+  'components/console-filters.tsx': 6,
+  'components/content/cms-group-row.tsx': 2,
+  'components/content/media-view.tsx': 1,
+  'components/content/version-history.tsx': 2,
   'components/dashboard/conversation-pane.tsx': 4,
-  'components/dashboard/queue-panes/cms.tsx': 13,
+  'components/dashboard/queue-panes/cms.tsx': 9,
   'components/dashboard/queue-panes/kb.tsx': 1,
   'components/dashboard/queue-panes/outreach.tsx': 1,
   'components/dashboard/queue-panes/shared.tsx': 6,
@@ -22,7 +25,6 @@ const ALLOWED: Record<string, number> = {
   'components/dashboard/review-decided-pane.tsx': 2,
   'components/dashboard/review-decision-notice.tsx': 3,
   'components/dashboard/review-outreach-pane.tsx': 4,
-  'components/dashboard/review-row.tsx': 4,
   'components/dashboard/sent-email-card.tsx': 2,
   'components/dashboard/spark.tsx': 2,
   'components/integrations/publishing-accounts-grid.tsx': 8,

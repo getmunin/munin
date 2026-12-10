@@ -64,7 +64,7 @@ const skipReason = TEST_URL
       }
     })();
     kb = new KbService(holder, new DefaultQuotasService(), new WebhookDispatcher());
-    search = new KbSearchService(holder);
+    search = new KbSearchService(holder, kb);
   });
 
   afterAll(async () => {
@@ -195,5 +195,85 @@ const skipReason = TEST_URL
     );
     const hits = await runAs(admin, () => search.search({ query: 'Findme', spaceId }));
     expect(hits.every((h) => h.spaceId === spaceId)).toBe(true);
+  });
+
+  describe('searchDirectory', () => {
+    it('finds part of a word that full-text search misses, and ranks it first', async () => {
+      await runAs(admin, () =>
+        kb.createDocument({
+          spaceId,
+          title: 'Retur og bytte',
+          body: 'Varer kan returneres innen 30 dager etter levering.',
+        }),
+      );
+      await runAs(admin, () =>
+        kb.createDocument({ spaceId, title: 'Åpningstider', body: 'Vi har åpent fra ni til fire.' }),
+      );
+      const fts = await runAs(admin, () => search.search({ query: 'returner' }));
+      expect(fts.some((h) => h.source !== 'vector')).toBe(false);
+
+      const { items } = await runAs(admin, () => search.searchDirectory({ query: 'returner' }));
+      expect(items[0]).toMatchObject({ title: 'Retur og bytte', isSystem: false });
+      expect(items[0]!.excerpt).toContain('returneres innen 30 dager');
+      expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+    });
+
+    it('keeps the curation inbox and agent setup out unless that space is chosen', async () => {
+      const inbox = await runAs(admin, () =>
+        kb.createSpace({ name: 'Inbox', slug: 'kb-curation-inbox' }),
+      );
+      const runtime = await runAs(admin, () =>
+        kb.createSpace({ name: 'Agent runtime', slug: 'agent-runtime' }),
+      );
+      await runAs(admin, () =>
+        kb.createDocument({ spaceId: inbox.id, title: 'Kandidat om frakt', body: 'Frakt koster 99.' }),
+      );
+      await runAs(admin, () =>
+        kb.createDocument({ spaceId: runtime.id, title: 'Instruks om frakt', body: 'Svar om frakt.' }),
+      );
+      await runAs(admin, () =>
+        kb.createDocument({ spaceId, title: 'Frakt og levering', body: 'Vi sender med posten.' }),
+      );
+
+      const all = await runAs(admin, () => search.searchDirectory({ query: 'frakt' }));
+      expect(all.items.map((i) => i.title)).toEqual(['Frakt og levering']);
+
+      const agent = await runAs(admin, () =>
+        search.searchDirectory({ query: 'frakt', spaceId: runtime.id }),
+      );
+      expect(agent.items.map((i) => i.title)).toEqual(['Instruks om frakt']);
+
+      const inboxOnly = await runAs(admin, () =>
+        search.searchDirectory({ query: 'frakt', spaceId: inbox.id }),
+      );
+      expect(inboxOnly.items).toEqual([]);
+    });
+
+    it('ignores a query shorter than two characters', async () => {
+      await runAs(admin, () => kb.createDocument({ spaceId, title: 'A', body: 'a' }));
+      const { items } = await runAs(admin, () => search.searchDirectory({ query: ' a ' }));
+      expect(items).toEqual([]);
+    });
+
+    it('falls back to text matching when the embedding provider fails', async () => {
+      class DownProvider extends StubEmbeddingProvider {
+        override embed(): Promise<number[][]> {
+          return Promise.reject(new Error('provider down'));
+        }
+      }
+      const failing = new (class extends EmbeddingProviderHolder {
+        override get() {
+          return new DownProvider();
+        }
+      })();
+      const offline = new KbSearchService(failing, kb);
+      await runAs(admin, () =>
+        kb.createDocument({ spaceId, title: 'Staging setup', body: 'Use the staging profile.' }),
+      );
+      const hits = await runAs(admin, () => offline.search({ query: 'staging profile' }));
+      expect(hits.map((h) => h.title)).toEqual(['Staging setup']);
+      const { items } = await runAs(admin, () => offline.searchDirectory({ query: 'stag' }));
+      expect(items.map((i) => i.title)).toEqual(['Staging setup']);
+    });
   });
 });

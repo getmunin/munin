@@ -195,6 +195,7 @@
     "skills": "Skills",
     "partner": "Partner",
     "journeys": "Journeys",
+    "content": "Content",
     "automation": "Automation",
     "review": "Review",
     "openMenu": "Open menu",
@@ -529,7 +530,10 @@
         },
         "authorAgent": "Agent",
         "authorTeammate": "Teammate",
-        "authorSystem": "System"
+        "authorSystem": "System",
+        "cmsBooleanYes": "Yes",
+        "cmsBooleanNo": "No",
+        "cmsOpenInMedia": "Show in Media"
       },
       "relative": {
         "justNow": "just now",
@@ -1724,6 +1728,146 @@
         }
       }
     },
+    "content": {
+      "title": "Content",
+      "viewsLabel": "Content views",
+      "views": {
+        "kb": "Knowledge base",
+        "cms": "CMS",
+        "media": "Media"
+      },
+      "backToList": "Back to the list",
+      "selectEmpty": "Pick something in the list to read it.",
+      "selectNone": "Nothing to show here yet.",
+      "readOnlyHint": "Changes are made by your agents and approved in Review.",
+      "opensInNewTab": "(opens in a new tab)",
+      "kb": {
+        "spaceLabel": "Space",
+        "allSpaces": "All knowledge ({count})",
+        "spaceOption": "{name} ({count})",
+        "groupKnowledge": "Knowledge",
+        "groupImported": "Imported from website",
+        "groupAgent": "Agent setup",
+        "count": "{count, plural, one {# document} other {# documents}}",
+        "emptyTitle": "The knowledge base is empty",
+        "emptyBody": "When your agents write articles or import your website, the documents show up here.",
+        "emptyFilteredTitle": "No documents in this space",
+        "emptyFilteredBody": "Pick another space, or show all knowledge.",
+        "untitled": "Untitled",
+        "unknownSpace": "Knowledge base",
+        "meta": "Version {version} · updated {when}",
+        "audienceInternal": "Internal only",
+        "audienceCustomers": "Customer-facing",
+        "agentConfigNotice": "This document configures your support agent. Changing it changes how the agent answers.",
+        "emptyBodyText": "This document has no text.",
+        "loadFailed": "Couldn't load this document",
+        "gone": "This document no longer exists.",
+        "searchPlaceholder": "Search the knowledge base",
+        "searchLabel": "Search the knowledge base",
+        "metaBy": "Version {version} · updated {when} by {who}"
+      },
+      "cms": {
+        "collectionLabel": "Collection",
+        "allCollections": "All collections ({count})",
+        "statusLabel": "Status",
+        "allStatuses": "All statuses",
+        "localeLabel": "Language",
+        "allLocales": "All languages",
+        "status": {
+          "draft": "Draft",
+          "published": "Published",
+          "scheduled": "Scheduled",
+          "archived": "Archived"
+        },
+        "count": "{count, plural, one {# entry} other {# entries}}",
+        "countShown": "Matching entries",
+        "emptyTitle": "No CMS content yet",
+        "emptyBody": "When your agents create collections and entries, they show up here.",
+        "emptyFilteredTitle": "No entries match",
+        "emptyFilteredBody": "Loosen a filter to see more.",
+        "translationsLabel": "Translations",
+        "openLive": "Open live page",
+        "scheduledFor": "Publishes {when}",
+        "noFields": "This entry has no content yet.",
+        "loadFailed": "Couldn't load this entry",
+        "gone": "This entry no longer exists.",
+        "searchPlaceholder": "Search entries",
+        "searchLabel": "Search CMS entries",
+        "groupCount": "{groups, plural, one {# article} other {# articles}} · {entries, plural, one {# language version} other {# language versions}}",
+        "openLocale": "Open {locale}",
+        "languages": "Languages",
+        "localeStatus": {
+          "draft": "{locale} is a draft",
+          "published": "{locale} is published",
+          "scheduled": "{locale} is scheduled",
+          "archived": "{locale} is archived"
+        }
+      },
+      "searchCount": "{count, plural, one {# match} other {# matches}}",
+      "searchEmptyTitle": "Nothing matches “{query}”",
+      "searchEmptyBody": "Try another word, or clear a filter.",
+      "history": {
+        "tabContent": "Content",
+        "tabHistory": "History",
+        "note": "Each version is a change to the content. Publishing on its own does not add a version.",
+        "listLabel": "Versions",
+        "version": "Version {version}",
+        "byAgent": "Agent",
+        "byPerson": "A person",
+        "firstVersion": "Version {version}, the first one",
+        "changesIn": "Changes from version {previous} to {version}",
+        "empty": "No versions are stored for this yet.",
+        "titleChanged": "Title changed from “{before}” to “{after}”.",
+        "bodyUnchanged": "The text did not change in this version.",
+        "noFieldChanges": "No fields changed in this version. Only the status did.",
+        "kind": {
+          "added": "filled in",
+          "removed": "cleared",
+          "changed": "changed"
+        },
+        "onlyCurrent": "Only version {version} is stored. Earlier versions were not kept.",
+        "oldestStored": "Version {version}, the oldest one stored. Earlier versions were not kept."
+      },
+      "media": {
+        "searchPlaceholder": "Search files",
+        "searchLabel": "Search the media library",
+        "kindLabel": "File type",
+        "allKinds": "All file types",
+        "kind": {
+          "image": "Image",
+          "video": "Video",
+          "audio": "Audio",
+          "document": "Document"
+        },
+        "count": "{count, plural, one {# file} other {# files}}",
+        "countShown": "{count} files shown",
+        "usedCount": "{count, plural, one {Used once} other {Used # times}}",
+        "unused": "Not in use",
+        "emptyTitle": "No files yet",
+        "emptyBody": "Images and documents the agents upload to the CMS show up here.",
+        "emptyFilteredTitle": "No files of this type",
+        "emptyFilteredBody": "Pick another file type to see more.",
+        "gone": "This file no longer exists. It may have been deleted.",
+        "loadFailed": "Couldn’t load this file",
+        "uploaded": "uploaded {when}",
+        "openFile": "Open file",
+        "noPreview": "This file can’t be previewed here.",
+        "altText": "Alt text",
+        "altMissing": "Missing. Screen readers have nothing to read for this image.",
+        "altNotNeeded": "Not used for this file type.",
+        "fileType": "File type",
+        "variants": "Sizes",
+        "usedInTitle": "Used in",
+        "usedInNone": "No CMS entries use this file.",
+        "layoutLabel": "View",
+        "layoutGrid": "Thumbnails",
+        "layoutList": "List"
+      },
+      "editor": {
+        "agent": "an agent",
+        "person": "a person"
+      }
+    },
     "endUsers": {
       "eyebrow": "Access · End-users",
       "title": "Everyone you've <em>talked to</em>.",
@@ -2253,10 +2397,6 @@
         "detailFailed": "This conversation didn't load.",
         "customerTyping": "{name} is typing…",
         "filters": {
-          "label": "Filters",
-          "showing": "Showing",
-          "clearAll": "Clear all",
-          "removeFilter": "Remove the {dimension} filter",
           "status": "Status",
           "statusOption": {
             "any": "All except spam",
@@ -2322,6 +2462,12 @@
         "translationStalled": "Couldn't translate this conversation",
         "retryTranslation": "Try again",
         "searchLabel": "Search conversations"
+      },
+      "filterBar": {
+        "label": "Filters",
+        "showing": "Showing",
+        "removeFilter": "Remove the {dimension} filter",
+        "clearAll": "Clear all"
       }
     },
     "firstRun": {
@@ -3155,7 +3301,9 @@
     "outreach_broadcast_empty_audience": "Nobody in the segment can receive this broadcast, so there's nothing to approve.",
     "outreach_broadcast_state": "Someone already decided on this broadcast. Refresh to see where it stands.",
     "journeys_draft_changed": "This journey changed while you were editing it. Reload to see the latest draft, then make your change again.",
-    "journeys_node_exists": "A step with that id already exists. Choose another id."
+    "journeys_node_exists": "A step with that id already exists. Choose another id.",
+    "kb_not_found": "We couldn't find this in the knowledge base. It may have been deleted.",
+    "cms_not_found": "We couldn't find this in the CMS. It may have been deleted."
   },
   "footer": {
     "privacy": "Privacy",

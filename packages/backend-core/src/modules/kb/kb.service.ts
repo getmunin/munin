@@ -1,5 +1,19 @@
 import { Injectable, Inject } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { likePattern } from '../../common/contains-search.ts';
 import { schema } from '@getmunin/db';
 import { newImportResult, resolveId } from '../../common/transfer/transfer.helpers.ts';
 import {
@@ -12,6 +26,7 @@ import type { IdMap, ImportResult } from '../../common/transfer/transfer.types.t
 import {
   chunkDocument,
   contentHash,
+  AGENT_RUNTIME_PROMPT_SPACE_SLUG,
   getCurrentContext,
   isSystemRuntimeDoc,
   WebhookDispatcher,
@@ -25,6 +40,13 @@ import {
   type TextReplacement,
 } from '../../common/text-replacements.ts';
 import { countWords, SUMMARY_LEAD_CHARS } from '../cms/cms.summary.ts';
+import {
+  decodeKeysetCursor,
+  keysetBefore,
+  keysetOrder,
+  toKeysetPage,
+  type KeysetPage,
+} from '../../common/keyset-cursor.ts';
 
 const AUDIENCES: readonly Audience[] = ['admin', 'self_service'];
 
@@ -168,6 +190,32 @@ export interface DocumentSummary {
   updatedAt: string;
 }
 
+export interface LastEditorDto {
+  type: 'agent' | 'user';
+  name: string | null;
+}
+
+export interface KbDocumentDetailDto extends DocumentDto {
+  updatedBy: LastEditorDto;
+}
+
+export interface VersionMetaDto {
+  version: number;
+  title: string;
+  createdAt: string;
+  authorType: string;
+  authorName: string | null;
+}
+
+export interface SpaceWithCountDto extends SpaceDto {
+  documentCount: number;
+}
+
+export interface DocumentDirectoryRow extends DocumentSummary {
+  isSystem: boolean;
+  createdAt: string;
+}
+
 export interface VersionDto {
   id: string;
   documentId: string;
@@ -291,6 +339,95 @@ export class KbService {
     }));
   }
 
+  async listSpacesWithCounts(): Promise<SpaceWithCountDto[]> {
+    const ctx = getCurrentContext();
+    const documentCount = sql<number>`count(${schema.kbDocuments.id})::int`;
+    const rows = await ctx.db
+      .select({ space: schema.kbSpaces, documentCount })
+      .from(schema.kbSpaces)
+      .leftJoin(schema.kbDocuments, eq(schema.kbDocuments.spaceId, schema.kbSpaces.id))
+      .where(ne(schema.kbSpaces.slug, CURATION_INBOX_SLUG))
+      .groupBy(schema.kbSpaces.id)
+      .orderBy(asc(schema.kbSpaces.name));
+    return rows.map((r) => ({ ...toSpaceDto(r.space), documentCount: Number(r.documentCount) }));
+  }
+
+  async listDocumentsPage(input: {
+    spaceId?: string;
+    tag?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<KeysetPage<DocumentDirectoryRow>> {
+    const ctx = getCurrentContext();
+    const limit = clampLimit(input.limit, 50, 200);
+    const filters = this.visibleDocumentFilters(input.spaceId);
+    if (input.tag) {
+      filters.push(sql`${schema.kbDocuments.tags} @> ${JSON.stringify([input.tag])}::jsonb`);
+    }
+    if (input.cursor !== undefined) {
+      const cursor = decodeKeysetCursor(input.cursor);
+      if (!cursor) throw new KbInvalidError('cursor is not valid', 'kb_invalid_cursor');
+      filters.push(keysetBefore(schema.kbDocuments.updatedAt, schema.kbDocuments.id, cursor));
+    }
+    const rows = await ctx.db
+      .select(DIRECTORY_COLUMNS)
+      .from(schema.kbDocuments)
+      .where(and(...filters))
+      .orderBy(...keysetOrder(schema.kbDocuments.updatedAt, schema.kbDocuments.id))
+      .limit(limit + 1);
+    const page = toKeysetPage(rows, limit, (r) => ({ at: r.updatedAt, id: r.id }));
+    return { nextCursor: page.nextCursor, items: page.items.map(toDirectoryRow) };
+  }
+
+  async findDirectoryDocuments(input: {
+    spaceId?: string;
+    ids?: string[];
+    contains?: string;
+    limit: number;
+  }): Promise<(DocumentDirectoryRow & { body: string })[]> {
+    const ctx = getCurrentContext();
+    const filters = this.visibleDocumentFilters(input.spaceId);
+    if (input.ids) {
+      if (input.ids.length === 0) return [];
+      filters.push(inArray(schema.kbDocuments.id, input.ids));
+    }
+    const pattern = input.contains ? likePattern(input.contains) : null;
+    if (pattern) {
+      filters.push(
+        or(ilike(schema.kbDocuments.title, pattern), ilike(schema.kbDocuments.body, pattern))!,
+      );
+    }
+    const rows = await ctx.db
+      .select({ ...DIRECTORY_COLUMNS, body: schema.kbDocuments.body })
+      .from(schema.kbDocuments)
+      .where(and(...filters))
+      .orderBy(
+        ...(pattern ? [sql`(${schema.kbDocuments.title} ILIKE ${pattern}) DESC`] : []),
+        desc(schema.kbDocuments.updatedAt),
+        desc(schema.kbDocuments.id),
+      )
+      .limit(clampLimit(input.limit, 30, 200));
+    return rows.map((r) => ({ ...toDirectoryRow(r), body: r.body }));
+  }
+
+  private visibleDocumentFilters(spaceId: string | undefined): SQL[] {
+    const ctx = getCurrentContext();
+    const hiddenSlugs = spaceId
+      ? [CURATION_INBOX_SLUG]
+      : [CURATION_INBOX_SLUG, AGENT_RUNTIME_PROMPT_SPACE_SLUG];
+    const filters: SQL[] = [
+      notInArray(
+        schema.kbDocuments.spaceId,
+        ctx.db
+          .select({ id: schema.kbSpaces.id })
+          .from(schema.kbSpaces)
+          .where(inArray(schema.kbSpaces.slug, hiddenSlugs)),
+      ),
+    ];
+    if (spaceId) filters.push(eq(schema.kbDocuments.spaceId, spaceId));
+    return filters;
+  }
+
   async getDocument(id: string): Promise<DocumentDto> {
     const ctx = getCurrentContext();
     const rows = await ctx.db
@@ -301,6 +438,31 @@ export class KbService {
     const row = rows[0];
     if (!row) throw new KbNotFoundError('document', id);
     return toDocumentDto(row);
+  }
+
+  async getDocumentDetail(id: string): Promise<KbDocumentDetailDto> {
+    const ctx = getCurrentContext();
+    const rows = await ctx.db
+      .select({ document: schema.kbDocuments, editorName: schema.users.name })
+      .from(schema.kbDocuments)
+      .leftJoin(
+        schema.users,
+        and(
+          eq(schema.kbDocuments.updatedByType, 'user'),
+          eq(schema.users.id, schema.kbDocuments.updatedById),
+        ),
+      )
+      .where(eq(schema.kbDocuments.id, id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) throw new KbNotFoundError('document', id);
+    return {
+      ...toDocumentDto(row.document),
+      updatedBy: {
+        type: row.document.updatedByType === 'user' ? 'user' : 'agent',
+        name: row.editorName,
+      },
+    };
   }
 
   async createDocument(input: {
@@ -949,6 +1111,48 @@ export class KbService {
     return rows.map(toVersionDto);
   }
 
+  async listVersionsMeta(documentId: string): Promise<VersionMetaDto[]> {
+    const ctx = getCurrentContext();
+    await this.assertDocumentExists(documentId);
+    const rows = await ctx.db
+      .select({
+        version: schema.kbDocumentVersions.version,
+        title: schema.kbDocumentVersions.title,
+        createdAt: schema.kbDocumentVersions.createdAt,
+        authorType: schema.kbDocumentVersions.createdByType,
+        authorName: schema.users.name,
+      })
+      .from(schema.kbDocumentVersions)
+      .leftJoin(
+        schema.users,
+        and(
+          eq(schema.kbDocumentVersions.createdByType, 'user'),
+          eq(schema.users.id, schema.kbDocumentVersions.createdById),
+        ),
+      )
+      .where(eq(schema.kbDocumentVersions.documentId, documentId))
+      .orderBy(desc(schema.kbDocumentVersions.version))
+      .limit(200);
+    return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+  }
+
+  async getVersion(documentId: string, version: number): Promise<VersionDto> {
+    const ctx = getCurrentContext();
+    await this.assertDocumentExists(documentId);
+    const rows = await ctx.db
+      .select()
+      .from(schema.kbDocumentVersions)
+      .where(
+        and(
+          eq(schema.kbDocumentVersions.documentId, documentId),
+          eq(schema.kbDocumentVersions.version, version),
+        ),
+      )
+      .limit(1);
+    if (!rows[0]) throw new KbNotFoundError('version', `${documentId}@${version}`);
+    return toVersionDto(rows[0]);
+  }
+
   async restoreVersion(input: {
     documentId: string;
     version: number;
@@ -1363,6 +1567,49 @@ function clampLimit(value: number | undefined, fallback: number, max: number): n
 }
 
 export const CURATION_INBOX_SLUG = 'kb-curation-inbox';
+
+const DIRECTORY_COLUMNS = {
+  id: schema.kbDocuments.id,
+  spaceId: schema.kbDocuments.spaceId,
+  slug: schema.kbDocuments.slug,
+  title: schema.kbDocuments.title,
+  sourceUrl: schema.kbDocuments.sourceUrl,
+  audiences: schema.kbDocuments.audiences,
+  version: schema.kbDocuments.version,
+  tags: schema.kbDocuments.tags,
+  isSystem: schema.kbDocuments.isSystem,
+  createdAt: schema.kbDocuments.createdAt,
+  updatedAt: schema.kbDocuments.updatedAt,
+};
+
+function toDirectoryRow(r: {
+  id: string;
+  spaceId: string;
+  slug: string | null;
+  title: string;
+  sourceUrl: string | null;
+  audiences: Audience[];
+  version: number;
+  tags: string[];
+  isSystem: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): DocumentDirectoryRow {
+  return {
+    id: r.id,
+    spaceId: r.spaceId,
+    slug: r.slug,
+    title: r.title,
+    sourceUrl: r.sourceUrl,
+    audiences: r.audiences,
+    version: r.version,
+    tags: r.tags,
+    isSystem: r.isSystem,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
 
 function extractCandidateRefs(tags: string[]): {
   proposedTargetSpaceSlug: string | null;

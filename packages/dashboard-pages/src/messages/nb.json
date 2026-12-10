@@ -195,6 +195,7 @@
     "skills": "Ferdigheter",
     "partner": "Partner",
     "journeys": "Kundereiser",
+    "content": "Innhold",
     "automation": "Automatisering",
     "review": "Godkjenning",
     "openMenu": "Åpne meny",
@@ -529,7 +530,10 @@
         },
         "authorAgent": "Agent",
         "authorTeammate": "Teammedlem",
-        "authorSystem": "System"
+        "authorSystem": "System",
+        "cmsBooleanYes": "Ja",
+        "cmsBooleanNo": "Nei",
+        "cmsOpenInMedia": "Vis i Medier"
       },
       "relative": {
         "justNow": "akkurat nå",
@@ -1724,6 +1728,146 @@
         }
       }
     },
+    "content": {
+      "title": "Innhold",
+      "viewsLabel": "Innholdsvisninger",
+      "views": {
+        "kb": "Kunnskapsbase",
+        "cms": "CMS",
+        "media": "Medier"
+      },
+      "backToList": "Tilbake til listen",
+      "selectEmpty": "Velg noe i listen for å lese det.",
+      "selectNone": "Ingenting å vise her ennå.",
+      "readOnlyHint": "Endringer gjøres av agentene og godkjennes under Godkjenning.",
+      "opensInNewTab": "(åpnes i ny fane)",
+      "kb": {
+        "spaceLabel": "Område",
+        "allSpaces": "All kunnskap ({count})",
+        "spaceOption": "{name} ({count})",
+        "groupKnowledge": "Kunnskap",
+        "groupImported": "Importert fra nettsted",
+        "groupAgent": "Agentoppsett",
+        "count": "{count, plural, one {# dokument} other {# dokumenter}}",
+        "emptyTitle": "Kunnskapsbasen er tom",
+        "emptyBody": "Når agentene skriver artikler eller importerer nettstedet ditt, dukker dokumentene opp her.",
+        "emptyFilteredTitle": "Ingen dokumenter i dette området",
+        "emptyFilteredBody": "Velg et annet område, eller vis all kunnskap.",
+        "untitled": "Uten tittel",
+        "unknownSpace": "Kunnskapsbase",
+        "meta": "Versjon {version} · oppdatert {when}",
+        "audienceInternal": "Bare internt",
+        "audienceCustomers": "Brukes mot kunder",
+        "agentConfigNotice": "Dette dokumentet styrer supportagenten. Endrer du det, endrer du hvordan agenten svarer.",
+        "emptyBodyText": "Dokumentet har ingen tekst.",
+        "loadFailed": "Kunne ikke laste dokumentet",
+        "gone": "Dokumentet finnes ikke lenger.",
+        "searchPlaceholder": "Søk i kunnskapsbasen",
+        "searchLabel": "Søk i kunnskapsbasen",
+        "metaBy": "Versjon {version} · oppdatert {when} av {who}"
+      },
+      "cms": {
+        "collectionLabel": "Samling",
+        "allCollections": "Alle samlinger ({count})",
+        "statusLabel": "Status",
+        "allStatuses": "Alle statuser",
+        "localeLabel": "Språk",
+        "allLocales": "Alle språk",
+        "status": {
+          "draft": "Utkast",
+          "published": "Publisert",
+          "scheduled": "Planlagt",
+          "archived": "Arkivert"
+        },
+        "count": "{count, plural, one {# oppføring} other {# oppføringer}}",
+        "countShown": "Treff",
+        "emptyTitle": "Ingen CMS-innhold ennå",
+        "emptyBody": "Når agentene lager samlinger og oppføringer, dukker de opp her.",
+        "emptyFilteredTitle": "Ingen oppføringer passer",
+        "emptyFilteredBody": "Løsne på et filter for å se flere.",
+        "translationsLabel": "Oversettelser",
+        "openLive": "Åpne publisert side",
+        "scheduledFor": "Publiseres {when}",
+        "noFields": "Oppføringen har ikke noe innhold ennå.",
+        "loadFailed": "Kunne ikke laste oppføringen",
+        "gone": "Oppføringen finnes ikke lenger.",
+        "searchPlaceholder": "Søk i oppføringer",
+        "searchLabel": "Søk i CMS-oppføringer",
+        "groupCount": "{groups, plural, one {# artikkel} other {# artikler}} · {entries, plural, one {# språkversjon} other {# språkversjoner}}",
+        "openLocale": "Åpne {locale}",
+        "languages": "Språk",
+        "localeStatus": {
+          "draft": "{locale} er et utkast",
+          "published": "{locale} er publisert",
+          "scheduled": "{locale} er planlagt",
+          "archived": "{locale} er arkivert"
+        }
+      },
+      "searchCount": "{count, plural, one {# treff} other {# treff}}",
+      "searchEmptyTitle": "Ingen treff på «{query}»",
+      "searchEmptyBody": "Prøv et annet ord, eller fjern et filter.",
+      "history": {
+        "tabContent": "Innhold",
+        "tabHistory": "Historikk",
+        "note": "Hver versjon er en endring i innholdet. Publisering alene lager ikke en ny versjon.",
+        "listLabel": "Versjoner",
+        "version": "Versjon {version}",
+        "byAgent": "Agent",
+        "byPerson": "En person",
+        "firstVersion": "Versjon {version}, den første",
+        "changesIn": "Endringer fra versjon {previous} til {version}",
+        "empty": "Ingen versjoner er lagret for dette ennå.",
+        "titleChanged": "Tittelen ble endret fra «{before}» til «{after}».",
+        "bodyUnchanged": "Teksten ble ikke endret i denne versjonen.",
+        "noFieldChanges": "Ingen felt ble endret i denne versjonen, bare statusen.",
+        "kind": {
+          "added": "fylt inn",
+          "removed": "tømt",
+          "changed": "endret"
+        },
+        "onlyCurrent": "Bare versjon {version} er lagret. Eldre versjoner ble ikke tatt vare på.",
+        "oldestStored": "Versjon {version}, den eldste som er lagret. Eldre versjoner ble ikke tatt vare på."
+      },
+      "media": {
+        "searchPlaceholder": "Søk i filer",
+        "searchLabel": "Søk i mediebiblioteket",
+        "kindLabel": "Filtype",
+        "allKinds": "Alle filtyper",
+        "kind": {
+          "image": "Bilde",
+          "video": "Video",
+          "audio": "Lyd",
+          "document": "Dokument"
+        },
+        "count": "{count, plural, one {# fil} other {# filer}}",
+        "countShown": "{count} filer vises",
+        "usedCount": "{count, plural, one {Brukt én gang} other {Brukt # ganger}}",
+        "unused": "Ikke i bruk",
+        "emptyTitle": "Ingen filer ennå",
+        "emptyBody": "Bilder og dokumenter agentene laster opp til CMS-et vises her.",
+        "emptyFilteredTitle": "Ingen filer av denne typen",
+        "emptyFilteredBody": "Velg en annen filtype for å se flere.",
+        "gone": "Denne filen finnes ikke lenger. Den kan ha blitt slettet.",
+        "loadFailed": "Kunne ikke laste filen",
+        "uploaded": "lastet opp {when}",
+        "openFile": "Åpne fil",
+        "noPreview": "Denne filen kan ikke forhåndsvises her.",
+        "altText": "Alt-tekst",
+        "altMissing": "Mangler. Skjermlesere har ingenting å lese opp for dette bildet.",
+        "altNotNeeded": "Brukes ikke for denne filtypen.",
+        "fileType": "Filtype",
+        "variants": "Størrelser",
+        "usedInTitle": "Brukt i",
+        "usedInNone": "Ingen CMS-oppføringer bruker denne filen.",
+        "layoutLabel": "Visning",
+        "layoutGrid": "Miniatyrer",
+        "layoutList": "Liste"
+      },
+      "editor": {
+        "agent": "en agent",
+        "person": "en person"
+      }
+    },
     "endUsers": {
       "eyebrow": "Tilgang · Sluttbrukere",
       "title": "Alle du har <em>snakket med</em>.",
@@ -2253,10 +2397,6 @@
         "detailFailed": "Samtalen ble ikke lastet.",
         "customerTyping": "{name} skriver …",
         "filters": {
-          "label": "Filtre",
-          "showing": "Viser",
-          "clearAll": "Nullstill alt",
-          "removeFilter": "Fjern filteret for {dimension}",
           "status": "Status",
           "statusOption": {
             "any": "Alle unntatt søppelpost",
@@ -2322,6 +2462,12 @@
         "translationStalled": "Fikk ikke oversatt samtalen",
         "retryTranslation": "Prøv igjen",
         "searchLabel": "Søk i samtaler"
+      },
+      "filterBar": {
+        "label": "Filtre",
+        "showing": "Viser",
+        "removeFilter": "Fjern filteret for {dimension}",
+        "clearAll": "Nullstill alt"
       }
     },
     "firstRun": {
@@ -3155,7 +3301,9 @@
     "outreach_broadcast_empty_audience": "Ingen i segmentet kan motta denne utsendelsen, så det er ingenting å godkjenne.",
     "outreach_broadcast_state": "Noen har allerede tatt stilling til denne utsendelsen. Oppdater for å se status.",
     "journeys_draft_changed": "Kundereisen ble endret mens du redigerte den. Last inn på nytt for å se siste utkast, og gjør endringen igjen.",
-    "journeys_node_exists": "Et steg med den id-en finnes allerede. Velg en annen id."
+    "journeys_node_exists": "Et steg med den id-en finnes allerede. Velg en annen id.",
+    "kb_not_found": "Fant ikke dette i kunnskapsbasen. Det kan ha blitt slettet.",
+    "cms_not_found": "Fant ikke dette i CMS-et. Det kan ha blitt slettet."
   },
   "footer": {
     "privacy": "Personvern",

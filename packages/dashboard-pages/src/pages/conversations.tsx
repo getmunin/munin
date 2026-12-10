@@ -24,6 +24,7 @@ import { api } from '../api';
 import { ConversationRow } from '../components/dashboard/conversation-row';
 import { ConversationPane } from '../components/dashboard/conversation-pane';
 import { ConsoleSectionLabel } from '../components/console-section-label';
+import { ConsoleSearchInput } from '../components/console-search-input';
 import {
   ConsoleSplitHandle,
   useConsoleSplit,
@@ -211,12 +212,11 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
       >
         <ConsoleListHeader title={t('eyebrow')}>
           <div className="flex items-stretch gap-2">
-            <input
+            <ConsoleSearchInput
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={setSearch}
               placeholder={t('searchPlaceholder')}
-              aria-label={t('searchLabel')}
-              className="h-9 min-w-0 flex-1 rounded-full border border-rule-field bg-paper px-4 text-base outline-none placeholder:text-ink-mute focus-visible:border-cobalt focus-visible:ring-[3px] focus-visible:ring-cobalt/25 md:text-[14.5px] dark:border-rule-on-dark dark:bg-secondary"
+              label={t('searchLabel')}
             />
             <ConversationFiltersTrigger
               filters={filters}

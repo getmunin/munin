@@ -12,10 +12,12 @@ export const DEMO = {
   password: process.env.MUNIN_CAPTURE_PASSWORD ?? 'capture-only-password-01',
   name: 'Demo Operator',
   orgName: 'Acme Kitchen',
+  journeyName: 'Ask for feedback after support',
 };
 
 const WIDGET_ORIGIN = 'https://shop.acme.test';
 const OUTREACH_CHANNEL_KEY = 'ch_email';
+const JOURNEY_SEGMENT_KEY = 'seg_recent';
 
 interface ImportResult {
   created: number;
@@ -234,7 +236,14 @@ async function seedConversations(cookie: string, key: string): Promise<Map<strin
       if (!res.ok) throw new Error(`agent reply → ${res.status} ${await res.text()}`);
     }
 
-    if (conversationId) byVisitor.set(thread.visitor.email, conversationId);
+    if (conversationId) {
+      await call(`/v1/conversations/${conversationId}/customer-language`, {
+        method: 'POST',
+        cookie,
+        body: { customerLanguage: 'en' },
+      });
+      byVisitor.set(thread.visitor.email, conversationId);
+    }
   }
 
   return byVisitor;
@@ -287,9 +296,24 @@ async function seedCuration(key: string, conversations: Map<string, string>): Pr
   return candidates.length;
 }
 
-async function seedOutreach(cookie: string, idMap: Record<string, string>): Promise<number> {
+async function seedJourney(key: string, senderChannelId: string, idMap: Record<string, string>): Promise<void> {
+  const segmentId = idMap[JOURNEY_SEGMENT_KEY];
+  if (!segmentId) throw new Error(`no seeded segment for ${JOURNEY_SEGMENT_KEY}`);
+  await callTool(key, 'journeys_instantiate_template', {
+    slug: 'csat-after-conversation',
+    locale: 'en',
+    name: DEMO.journeyName,
+    senderChannelId,
+    params: { segmentId },
+  });
+}
+
+async function seedOutreach(
+  cookie: string,
+  idMap: Record<string, string>,
+  channel: EmailChannel,
+): Promise<number> {
   const records = JSON.parse(readFileSync(join(fixtures, 'outreach.json'), 'utf8')) as unknown;
-  const channel = await emailChannel(cookie);
   const res = await call('/v1/outreach/import', {
     method: 'POST',
     cookie,
@@ -334,8 +358,12 @@ export async function seed(): Promise<void> {
   const conversations = await seedConversations(cookie, key);
   console.log(`seeded ${conversations.size} conversations through the widget channel`);
 
-  const proposals = await seedOutreach(cookie, idMap);
+  const email = await emailChannel(cookie);
+  const proposals = await seedOutreach(cookie, idMap, email);
   console.log(`seeded ${proposals} outreach records awaiting review`);
+
+  await seedJourney(key, email.id, idMap);
+  console.log('seeded 1 draft journey');
 
   const candidates = await seedCuration(key, conversations);
   console.log(`seeded ${candidates} curation candidates awaiting review`);

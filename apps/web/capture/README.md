@@ -8,7 +8,7 @@ Two rigs, because the two surfaces need different things:
 | Asset | Rig | Needs a backend? |
 |---|---|---|
 | `widget-demo.webp` | `widget.capture.ts` | no — the widget bundle runs against mocked `/v1/widget/*` and a mocked realtime socket |
-| `dashboard.png`, `dashboard-overview.png`, `review-queue.png` | `dashboard.capture.ts` | yes — a real backend, a scratch database, and a seeded org |
+| `dashboard.png`, `review-queue.png`, `journey.png` | `dashboard.capture.ts` | yes — a real backend, a scratch database, and a seeded org |
 
 Everything a customer could be identified by is a placeholder: `Ola Nordmann`,
 `Acme Kitchen`, `example.com`, `shop.acme.test`. Keep it that way — these files end up
@@ -112,6 +112,16 @@ widget channel, so the seed configures SMTP against a placeholder host that is n
 dialled. Curation candidates have no control-plane endpoint at all: the seed calls
 `kb_propose_curation_candidate` over `/mcp` with the same admin key, sourced from a
 seeded conversation so the pane can link back to it.
+
+The journey comes from the built-in `csat-after-conversation` template through
+`journeys_instantiate_template` over `/mcp`, sending from the seeded email channel and
+entering through the seeded `seg_recent` segment. It stays a draft, because publishing
+needs a signed-in person, and the draft graph is what the screenshot shows.
+
+Each seeded conversation also gets its customer language recorded
+(`POST /v1/conversations/:id/customer-language`), which is what the runner does
+once it has detected the language. Without it the inbox asks for a translation that
+never arrives, and the conversation header reads "Detecting language…".
 
 Edit `fixtures/threads.json` to change the inbox, `fixtures/outreach.json` and
 `fixtures/curation.json` for the review queue, `fixtures/kb.json` and

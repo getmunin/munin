@@ -12,12 +12,12 @@ const HIDE_DEV_CHROME = 'nextjs-portal, [data-nextjs-dev-tools-button] { display
 
 const SHOTS = [
   { name: 'dashboard', path: '/en/dashboard/conversations', open: 'Ola Nordmann' },
-  { name: 'dashboard-overview', path: '/en/dashboard' },
   {
     name: 'review-queue',
     path: '/en/dashboard/review',
     open: "Your stand mixer's first service check",
   },
+  { name: 'journey', path: '/en/dashboard/journeys', open: DEMO.journeyName },
 ];
 
 async function signIn(page: Page): Promise<void> {
@@ -43,7 +43,7 @@ test('console screenshots', async ({ page }) => {
     }
 
     await page.addStyleTag({ content: HIDE_DEV_CHROME });
-    await page.mouse.move(720, 20);
+    await page.mouse.move(1435, 895);
     await page.waitForTimeout(1200);
     await page.screenshot({ path: join(assets, `${shot.name}.png`) });
   }

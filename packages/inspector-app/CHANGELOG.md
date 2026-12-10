@@ -1,5 +1,16 @@
 # @getmunin/inspector-app
 
+## 5.58.0
+
+### Patch Changes
+
+- Updated dependencies [bdcee7f]
+- Updated dependencies [84d088b]
+- Updated dependencies [20214ac]
+  - @getmunin/dashboard-pages@5.58.0
+  - @getmunin/ui@5.58.0
+  - @getmunin/types@5.58.0
+
 ## 5.57.0
 
 ### Patch Changes

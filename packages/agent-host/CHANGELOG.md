@@ -1,5 +1,20 @@
 # @getmunin/agent-host
 
+## 5.58.0
+
+### Patch Changes
+
+- Updated dependencies [bdcee7f]
+- Updated dependencies [84d088b]
+- Updated dependencies [3d24455]
+- Updated dependencies [7ec58cd]
+- Updated dependencies [20214ac]
+  - @getmunin/backend-core@5.58.0
+  - @getmunin/db@5.58.0
+  - @getmunin/core@5.58.0
+  - @getmunin/agent-runtime@5.58.0
+  - @getmunin/types@5.58.0
+
 ## 5.57.0
 
 ### Patch Changes

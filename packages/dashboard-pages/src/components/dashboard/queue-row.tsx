@@ -5,21 +5,21 @@ import { cn } from '@getmunin/ui';
 
 export function QueueRow({
   code,
+  codeWidth = 'label',
   title,
-  emphasizeTitle,
   meta,
   trailing,
   active,
-  faded,
+  expanded,
   onSelect,
 }: {
   code?: ReactNode;
+  codeWidth?: 'label' | 'icon';
   title: ReactNode;
-  emphasizeTitle?: boolean;
   meta?: ReactNode;
   trailing?: ReactNode;
   active: boolean;
-  faded?: boolean;
+  expanded?: boolean;
   onSelect: () => void;
 }) {
   return (
@@ -27,6 +27,8 @@ export function QueueRow({
       <div
         role="button"
         tabIndex={0}
+        aria-current={active ? 'true' : undefined}
+        aria-expanded={expanded}
         onClick={onSelect}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -35,25 +37,22 @@ export function QueueRow({
           }
         }}
         className={cn(
-          'grid cursor-pointer grid-cols-[52px_minmax(0,1fr)_auto] items-start gap-3.5 border-b border-rule-soft px-5 py-3.5 transition-[background-color,opacity] duration-fast ease-munin dark:border-rule-on-dark',
-          faded && !active && 'opacity-[var(--qfade,0.55)]',
+          codeWidth === 'icon'
+            ? 'grid-cols-[36px_minmax(0,1fr)_auto]'
+            : 'grid-cols-[52px_minmax(0,1fr)_auto]',
+          'grid cursor-pointer items-start gap-3.5 border-b border-rule-soft px-5 py-3.5 transition-colors duration-fast ease-munin dark:border-rule-on-dark',
           active
-            ? 'border-l-2 border-l-cobalt bg-paper-deep pl-[18px] dark:border-l-cobalt-soft dark:bg-card'
-            : 'hover:bg-paper-deep hover:!opacity-100 dark:hover:bg-card',
+            ? 'bg-cobalt-tint dark:bg-cobalt/15'
+            : 'hover:bg-ink/[0.04] dark:hover:bg-white/[0.04]',
         )}
       >
         <span className="flex self-center justify-self-start">{code}</span>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span
-            className={cn(
-              'truncate text-sm text-ink dark:text-foreground',
-              emphasizeTitle && 'font-medium',
-            )}
-          >
+          <span className="truncate text-base font-medium text-ink dark:text-foreground">
             {title}
           </span>
           {meta ? (
-            <span className="truncate text-[13px] text-ink-mute dark:text-foreground/50">
+            <span className="truncate text-[14.5px] text-ink-mute dark:text-foreground/50">
               {meta}
             </span>
           ) : null}
@@ -69,13 +68,13 @@ export function RowTime({
   tone = 'mute',
 }: {
   children: ReactNode;
-  tone?: 'mute' | 'cobalt';
+  tone?: 'mute' | 'ink';
 }) {
   return (
     <span
       className={cn(
-        'whitespace-nowrap font-mono text-[10px]',
-        tone === 'cobalt' ? 'text-cobalt dark:text-cobalt-soft' : 'text-ink-mute',
+        'whitespace-nowrap text-[13px] tabular-nums',
+        tone === 'ink' ? 'text-ink dark:text-foreground' : 'text-ink-mute',
       )}
     >
       {children}

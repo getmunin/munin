@@ -21,7 +21,7 @@ interface RailGroupProps extends React.ComponentProps<'div'> {
 function RailGroup({ label, className, children, ...props }: RailGroupProps) {
   return (
     <div data-slot="rail-group" className={cn('mb-6', className)} {...props}>
-      <p className="px-3 pb-3 block font-mono uppercase tracking-eyebrow text-ink-mute text-[11px]">
+      <p className="px-3 pb-3 block text-ink-mute text-[13px] font-medium">
         {label}
       </p>
       <ul className="space-y-px">{children}</ul>
@@ -31,10 +31,10 @@ function RailGroup({ label, className, children, ...props }: RailGroupProps) {
 
 function railItemClass(active?: boolean) {
   return cn(
-    'flex items-center justify-between gap-2 px-3 py-1.5 text-sm border-l-2 border-transparent transition-colors duration-fast ease-munin',
+    'flex items-center justify-between gap-2 rounded-full px-3 py-1.5 text-[14.5px] transition-colors duration-fast ease-munin',
     active
-      ? 'border-cobalt bg-paper text-ink font-medium dark:bg-card dark:text-foreground dark:border-cobalt-soft'
-      : 'text-ink-soft hover:bg-paper hover:text-ink dark:hover:bg-card dark:hover:text-foreground',
+      ? 'bg-paper-deep text-ink font-medium dark:bg-card dark:text-foreground'
+      : 'text-ink-soft hover:bg-paper-deep hover:text-ink dark:text-foreground/70 dark:hover:bg-card dark:hover:text-foreground',
   );
 }
 
@@ -53,7 +53,7 @@ function RailItem({ active, count, children, render }: RailItemProps) {
       {count != null ? (
         <span
           className={cn(
-            'font-mono text-[10px] tracking-eyebrow uppercase',
+            'text-[13px] font-medium',
             active ? 'text-cobalt dark:text-cobalt-soft' : 'text-ink-mute',
           )}
         >

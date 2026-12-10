@@ -126,7 +126,7 @@ export function OAuthConsentPage({
   if (!clientId || !oauthQuery) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center bg-bone px-6 dark:bg-background">
-        <div className="max-w-md border-[1px] border-ink bg-paper p-6 text-sm text-destructive dark:border-rule-on-dark dark:bg-card">
+        <div className="max-w-md p-6 text-sm text-destructive rounded-card bg-card">
           {t('missingParams')}
         </div>
       </div>
@@ -188,7 +188,7 @@ export function OAuthConsentPage({
           resourceName={resourceName}
         />
 
-        <section className="mt-8 border-[1px] border-ink bg-paper dark:border-rule-on-dark dark:bg-card">
+        <section className="mt-8 border-[1px] border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-card rounded-sm">
           {stale ? (
             <ExpiredPane clientInfo={clientInfo} identity={identity} />
           ) : wrongAccount ? (
@@ -250,16 +250,16 @@ function EditorialHeader({ flow, clientName, userName, resourceName }: Editorial
   if (flow === 'wrongAccount') {
     return (
       <header className="mb-6">
-        <div className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-mute">
+        <div className="mb-4 text-[13px] font-medium text-ink-mute">
           {t('wrongAccount.eyebrow')}
         </div>
-        <h1 className="font-serif text-[clamp(46px,6.6vw,72px)] font-normal leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word]">
-          {t.rich('wrongAccount.title', { em: (chunks) => <em className="not-italic text-ink italic dark:text-foreground">{chunks}</em> })}
+        <h1 className="text-[clamp(46px,6.6vw,72px)] leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word] font-semibold">
+          {t.rich('wrongAccount.title', { em: (chunks) => <em className="not-italic text-ink dark:text-foreground">{chunks}</em> })}
         </h1>
         <p className="mt-4 max-w-[54ch] text-base leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
           {t.rich('wrongAccount.sub', {
-            client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{clientName}</em>,
-            user: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{userName || '…'}</em>,
+            client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{clientName}</em>,
+            user: () => <em className="not-italic font-medium text-ink dark:text-foreground">{userName || '…'}</em>,
           })}
         </p>
       </header>
@@ -268,15 +268,15 @@ function EditorialHeader({ flow, clientName, userName, resourceName }: Editorial
   if (flow === 'expired') {
     return (
       <header className="mb-6">
-        <div className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-mute">
+        <div className="mb-4 text-[13px] font-medium text-ink-mute">
           {t('expired.eyebrow')}
         </div>
-        <h1 className="font-serif text-[clamp(46px,6.6vw,72px)] font-normal leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word]">
-          {t.rich('expired.title', { em: (chunks) => <em className="not-italic text-ink italic dark:text-foreground">{chunks}</em> })}
+        <h1 className="text-[clamp(46px,6.6vw,72px)] leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word] font-semibold">
+          {t.rich('expired.title', { em: (chunks) => <em className="not-italic text-ink dark:text-foreground">{chunks}</em> })}
         </h1>
         <p className="mt-4 max-w-[54ch] text-base leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
           {t.rich('expired.sub', {
-            client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{clientName}</em>,
+            client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{clientName}</em>,
           })}
         </p>
       </header>
@@ -285,16 +285,16 @@ function EditorialHeader({ flow, clientName, userName, resourceName }: Editorial
   if (flow === 'blocked') {
     return (
       <header className="mb-6">
-        <div className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-mute">
+        <div className="mb-4 text-[13px] font-medium text-ink-mute">
           {t('blocked.eyebrow')}
         </div>
-        <h1 className="font-serif text-[clamp(46px,6.6vw,72px)] font-normal leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word]">
-          {t.rich('blocked.title', { em: (chunks) => <em className="not-italic text-ink italic dark:text-foreground">{chunks}</em> })}
+        <h1 className="text-[clamp(46px,6.6vw,72px)] leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word] font-semibold">
+          {t.rich('blocked.title', { em: (chunks) => <em className="not-italic text-ink dark:text-foreground">{chunks}</em> })}
         </h1>
         <p className="mt-4 max-w-[54ch] text-base leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
           {t.rich('blocked.sub', {
-            client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{clientName}</em>,
-            resource: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{resourceName}</em>,
+            client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{clientName}</em>,
+            resource: () => <em className="not-italic font-medium text-ink dark:text-foreground">{resourceName}</em>,
           })}
         </p>
       </header>
@@ -303,16 +303,16 @@ function EditorialHeader({ flow, clientName, userName, resourceName }: Editorial
   if (flow === 'granted') {
     return (
       <header className="mb-6">
-        <div className="mb-4 flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-mute">
-          <span className="text-cobalt dark:text-cobalt-soft">✓</span>
+        <div className="mb-4 flex items-center gap-2 text-[13px] font-medium text-ink-mute">
+          <span className="text-success">✓</span>
           <span>{t('granted.eyebrow')}</span>
         </div>
-        <h1 className="font-serif text-[clamp(46px,6.6vw,72px)] font-normal leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word]">
-          {t.rich('granted.title', { em: (chunks) => <em className="not-italic text-cobalt italic dark:text-cobalt-soft">{chunks}</em> })}
+        <h1 className="text-[clamp(46px,6.6vw,72px)] leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word] font-semibold">
+          {t.rich('granted.title', { em: (chunks) => <em className="not-italic">{chunks}</em> })}
         </h1>
         <p className="mt-4 max-w-[54ch] text-base leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
           {t.rich('granted.sub', {
-            client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{clientName}</em>,
+            client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{clientName}</em>,
             strong: (chunks) => <strong className="font-medium text-ink dark:text-foreground">{chunks}</strong>,
           })}
         </p>
@@ -322,15 +322,15 @@ function EditorialHeader({ flow, clientName, userName, resourceName }: Editorial
   if (flow === 'denied') {
     return (
       <header className="mb-6">
-        <div className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-mute">
+        <div className="mb-4 text-[13px] font-medium text-ink-mute">
           {t('denied.eyebrow')}
         </div>
-        <h1 className="font-serif text-[clamp(46px,6.6vw,72px)] font-normal leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word]">
-          {t.rich('denied.title', { em: (chunks) => <em className="not-italic text-ink italic dark:text-foreground">{chunks}</em> })}
+        <h1 className="text-[clamp(46px,6.6vw,72px)] leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word] font-semibold">
+          {t.rich('denied.title', { em: (chunks) => <em className="not-italic text-ink dark:text-foreground">{chunks}</em> })}
         </h1>
         <p className="mt-4 max-w-[54ch] text-base leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
           {t.rich('denied.sub', {
-            client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{clientName}</em>,
+            client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{clientName}</em>,
             strong: (chunks) => <strong className="font-medium text-ink dark:text-foreground">{chunks}</strong>,
           })}
         </p>
@@ -339,16 +339,16 @@ function EditorialHeader({ flow, clientName, userName, resourceName }: Editorial
   }
   return (
     <header className="mb-6">
-      <div className="mb-4 font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-mute">
+      <div className="mb-4 text-[13px] font-medium text-ink-mute">
         {t('eyebrow')}
       </div>
-      <h1 className="font-serif text-[clamp(46px,6.6vw,72px)] font-normal leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word]">
-        {t.rich('title', { client: () => <em className="not-italic text-cobalt italic dark:text-cobalt-soft">{clientName}</em> })}
+      <h1 className="text-[clamp(46px,6.6vw,72px)] leading-[0.98] tracking-[-0.02em] min-w-0 [overflow-wrap:anywhere] [word-break:break-word] font-semibold">
+        {t.rich('title', { client: () => <em className="not-italic">{clientName}</em> })}
       </h1>
       <p className="mt-4 max-w-[54ch] text-base leading-relaxed text-ink-soft dark:text-foreground/80">
         {t.rich(resourceName ? 'resourceLede' : 'lede', {
-          client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{clientName}</em>,
-          resource: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{resourceName}</em>,
+          client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{clientName}</em>,
+          resource: () => <em className="not-italic font-medium text-ink dark:text-foreground">{resourceName}</em>,
         })}
       </p>
     </header>
@@ -393,10 +393,10 @@ function RequestPane({
 
       <div className="px-7 pt-2 pb-1">
         <div className="flex items-baseline justify-between py-4">
-          <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-mute">
+          <span className="text-[13px] font-medium text-ink-mute">
             {t('scopesLabel')}
           </span>
-          <span className="font-mono text-[11px] text-ink-soft dark:text-foreground/80">
+          <span className="font-mono text-[13px] text-ink-soft dark:text-foreground/80">
             {permissions
               ? t('resourceScopesCount', { scopes: permissions.length })
               : t('scopesCount', { modules: groupedScopes.length, scopes: totalScopeCount })}
@@ -459,7 +459,7 @@ function IdentityCard({ clientInfo, identity }: IdentityCardProps) {
         registeredLabel || redirectHost ? 'items-start' : 'items-center'
       }`}
     >
-      <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center overflow-hidden rounded-xl border-[1px] border-ink bg-white font-serif text-[28px] leading-none text-ink dark:border-rule-on-dark">
+      <div className="flex h-[50px] w-[50px] shrink-0 items-center justify-center overflow-hidden rounded-xl border-[1px] border-rule-soft bg-white text-[28px] leading-none text-ink dark:border-rule-on-dark font-semibold tracking-tight">
         {identity.showClientIcon && clientInfo?.icon_url ? (
           <img
             src={clientInfo.icon_url}
@@ -475,7 +475,7 @@ function IdentityCard({ clientInfo, identity }: IdentityCardProps) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="min-w-0 font-serif text-[26px] leading-tight tracking-[-0.01em] [overflow-wrap:anywhere]">
+          <span className="min-w-0 text-[26px] leading-tight tracking-[-0.01em] [overflow-wrap:anywhere] font-semibold">
             {displayName}
           </span>
         </div>
@@ -483,7 +483,7 @@ function IdentityCard({ clientInfo, identity }: IdentityCardProps) {
           <div className="mt-0.5 text-[13px] leading-snug text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
             {t.rich('redirectsTo', {
               host: () => (
-                <span className="font-mono text-[12.5px] font-medium text-ink dark:text-foreground">
+                <span className="font-mono text-[13px] font-medium text-ink dark:text-foreground">
                   {redirectHost}
                 </span>
               ),
@@ -491,7 +491,7 @@ function IdentityCard({ clientInfo, identity }: IdentityCardProps) {
           </div>
         )}
         {registeredLabel && (
-          <div className="font-mono text-[11px] tracking-[0.02em] text-ink-mute">
+          <div className="font-mono text-[13px] tracking-[0.02em] text-ink-mute">
             {t('registered', { date: registeredLabel })}
           </div>
         )}
@@ -510,7 +510,7 @@ function ImpersonationWarning({ product, host }: { product: string; host: string
       <b className="font-semibold text-destructive">{t('impersonation.lead')}</b>{' '}
       {t.rich(host ? 'impersonation.body' : 'impersonation.bodyNoHost', {
         product: () => <b className="font-semibold text-ink dark:text-foreground">{product}</b>,
-        host: () => <span className="font-mono text-[12.5px] font-medium text-ink dark:text-foreground">{host}</span>,
+        host: () => <span className="font-mono text-[13px] font-medium text-ink dark:text-foreground">{host}</span>,
       })}
     </div>
   );
@@ -554,7 +554,7 @@ function PermissionRow({ group }: { group: ConsentScopeGroup }) {
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 border-t-[1px] border-rule-soft py-3.5 first:border-t-0 dark:border-rule-on-dark">
       <div className="min-w-0">
-        <div className="text-[15px] font-semibold text-ink [overflow-wrap:anywhere] dark:text-foreground">{title}</div>
+        <div className="text-[14.5px] font-semibold text-ink [overflow-wrap:anywhere] dark:text-foreground">{title}</div>
         <div className="mt-1 text-[13px] leading-snug text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
           {description}
         </div>
@@ -572,7 +572,7 @@ function ResourcePermissionRow({ permission }: { permission: OAuthResourcePermis
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 border-t-[1px] border-rule-soft py-3.5 first:border-t-0 dark:border-rule-on-dark">
       <div className="min-w-0">
-        <div className="text-[15px] font-semibold text-ink dark:text-foreground">{permission.label}</div>
+        <div className="text-[14.5px] font-semibold text-ink dark:text-foreground">{permission.label}</div>
         {permission.description && (
           <div className="mt-1 text-[13px] leading-snug text-ink-soft dark:text-foreground/80">{permission.description}</div>
         )}
@@ -596,7 +596,7 @@ function ExpiredPane({ clientInfo, identity }: ExpiredPaneProps) {
       <IdentityCard clientInfo={clientInfo} identity={identity} />
 
       <div className="flex flex-col gap-4 px-7 py-8">
-        <div className="font-serif text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere]">
+        <div className="text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere] font-semibold">
           {t('expired.panelTitle')}
         </div>
         <div className="max-w-[52ch] text-sm leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
@@ -647,12 +647,12 @@ function WrongAccountPane({
       <IdentityCard clientInfo={clientInfo} identity={identity} />
 
       <div className="flex flex-col gap-4 px-7 py-8">
-        <div className="font-serif text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere]">
+        <div className="text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere] font-semibold">
           {t('wrongAccount.panelTitle')}
         </div>
         <div className="max-w-[52ch] text-sm leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
           {t.rich('wrongAccount.body', {
-            org: () => <code className="font-mono text-[12.5px] text-ink dark:text-foreground">{orgId}</code>,
+            org: () => <code className="font-mono text-[13px] text-ink dark:text-foreground">{orgId}</code>,
             user: () => <b className="font-semibold text-ink dark:text-foreground">{userName || '…'}</b>,
           })}
         </div>
@@ -708,9 +708,9 @@ function BlockedPane({
       <IdentityCard clientInfo={clientInfo} identity={identity} />
 
       <div className="flex flex-col gap-4 px-7 py-8">
-        <div className="font-serif text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere]">
+        <div className="text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere] font-semibold">
           {t.rich('blocked.panelTitle', {
-            resource: () => <em className="not-italic italic">{denial.resourceName}</em>,
+            resource: () => <em className="not-italic">{denial.resourceName}</em>,
           })}
         </div>
         <div className="max-w-[52ch] text-sm leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
@@ -754,7 +754,7 @@ function ScopePill({ kind, label }: { kind: 'read' | 'write'; label: string }) {
       : 'border-rule-soft text-ink-soft dark:border-rule-on-dark dark:text-foreground/80';
   return (
     <span
-      className={`whitespace-nowrap rounded-full border-[1px] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.1em] ${cls}`}
+      className={`whitespace-nowrap rounded-full border-[1px] px-2 py-0.5 text-[13px] font-medium ${cls}`}
     >
       {label}
     </span>
@@ -764,7 +764,7 @@ function ScopePill({ kind, label }: { kind: 'read' | 'write'; label: string }) {
 function ReassuranceBlock({ displayName, userName }: { displayName: string; userName: string }) {
   const t = useTranslations('dashboard.oauthConsent');
   return (
-    <div className="mx-7 my-3 border-[1px] border-rule-soft bg-paper-deep px-4 py-3.5 text-[12.5px] leading-relaxed text-ink-soft [overflow-wrap:anywhere] [word-break:break-word] dark:border-rule-on-dark dark:bg-secondary dark:text-foreground/80">
+    <div className="mx-7 my-3 border-[1px] border-rule-soft bg-paper-deep px-4 py-3.5 text-[13px] leading-relaxed text-ink-soft [overflow-wrap:anywhere] [word-break:break-word] dark:border-rule-on-dark dark:bg-secondary dark:text-foreground/80 rounded-card">
       <b className="font-semibold text-ink dark:text-foreground">{t('reassurance.lead')}</b>{' '}
       {t.rich('reassurance.body', {
         client: () => <b className="font-semibold text-ink dark:text-foreground">{displayName}</b>,
@@ -811,7 +811,7 @@ function ActionsFooter({ userName, busy, onAuthorize, onDeny, onSwitchAccount }:
       >
         {busy === 'deny' ? t('denying') : t('deny')}
       </Button>
-      <div className="ml-auto text-right text-[12px] leading-snug text-ink-mute">
+      <div className="ml-auto text-right text-[13px] leading-snug text-ink-mute">
         {t.rich('actingAs', {
           user: () => <span>{userName || '…'}</span>,
         })}
@@ -845,7 +845,7 @@ function ResultPane({
       <div
         className={`inline-flex h-11 w-11 items-center justify-center rounded-full border-[1px] ${
           isGranted
-            ? 'border-cobalt/40 bg-cobalt/10 text-cobalt-deep dark:border-cobalt-soft/40 dark:bg-cobalt-soft/10 dark:text-cobalt-soft'
+            ? 'border-success/40 bg-success-tint text-success'
             : 'border-rule-soft bg-paper-deep text-ink-soft dark:border-rule-on-dark dark:bg-secondary dark:text-foreground/80'
         }`}
       >
@@ -859,23 +859,23 @@ function ResultPane({
           </svg>
         )}
       </div>
-      <div className="font-serif text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere]">
+      <div className="text-[24px] tracking-[-0.01em] [overflow-wrap:anywhere] font-semibold">
         {isGranted
-          ? t.rich('granted.panelTitle', { client: () => <em className="not-italic italic">{displayName}</em> })
+          ? t.rich('granted.panelTitle', { client: () => <em className="not-italic">{displayName}</em> })
           : t('denied.panelTitle')}
       </div>
       <div className="max-w-[52ch] text-sm leading-relaxed text-ink-soft [overflow-wrap:anywhere] dark:text-foreground/80">
         {isGranted
           ? t.rich('granted.panelBody', {
-              client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{displayName}</em>,
+              client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{displayName}</em>,
               strong: (chunks) => <strong className="font-medium text-ink dark:text-foreground">{chunks}</strong>,
             })
           : t.rich('denied.panelBody', {
-              client: () => <em className="not-italic font-medium text-ink italic dark:text-foreground">{displayName}</em>,
+              client: () => <em className="not-italic font-medium text-ink dark:text-foreground">{displayName}</em>,
             })}
       </div>
       {redirectHost && (
-        <div className="mt-1 flex items-center gap-2.5 font-mono text-[11px] tracking-[0.04em] text-ink-mute">
+        <div className="mt-1 flex items-center gap-2.5 font-mono text-[13px] tracking-[0.04em] text-ink-mute">
           <Spinner />
           <span>
             {isGranted

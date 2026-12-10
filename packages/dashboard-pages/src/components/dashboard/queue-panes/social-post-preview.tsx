@@ -227,7 +227,7 @@ function FacebookPost({
 
         {card ? (
           <div className="border-y-[1px] border-[#CED0D4] bg-[#F2F3F5] px-3 py-2">
-            <p className="truncate text-[12px] uppercase leading-[16px] tracking-[0.02em] text-[#65676B]">
+            <p className="truncate text-[12px] leading-[16px] text-[#65676B] font-medium">
               {card.host}
             </p>
             {card.title ? (
@@ -389,7 +389,7 @@ function Picture({
 function CardImage({ label, className }: { label: string; className: string }) {
   return (
     <div className={cn('flex aspect-[1.91/1] items-center justify-center', className)}>
-      <p className="px-4 text-center font-mono text-[10px] font-medium uppercase tracking-eyebrow">
+      <p className="px-4 text-center text-[12px] font-medium">
         {label}
       </p>
     </div>

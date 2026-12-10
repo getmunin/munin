@@ -24,7 +24,7 @@ export function BroadcastEmailPreview({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+        <span className="text-[13px] font-medium text-ink-label">
           {recipientName ? t('previewFor', { name: recipientName }) : t('previewHeading')}
         </span>
         <Segmented<PreviewView>
@@ -32,12 +32,12 @@ export function BroadcastEmailPreview({
           options={VIEWS.map((v) => ({ value: v, label: t(`view.${v}`) }))}
           value={view}
           onChange={setView}
-          className="ml-auto [&>button]:flex-none [&>button]:px-2.5 [&>button]:py-1 [&>button]:text-[12px]"
+          className="ml-auto [&>button]:flex-none [&>button]:px-2.5 [&>button]:py-1 [&>button]:text-[13px]"
         />
       </div>
-      <div className="flex justify-center overflow-x-auto border border-ink bg-paper-deep dark:border-rule-on-dark dark:bg-secondary">
+      <div className="flex justify-center overflow-x-auto border border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary rounded-sm">
         {view === 'text' ? (
-          <pre className="min-h-[320px] w-full whitespace-pre-wrap break-words bg-paper px-5 py-4 font-sans text-[13.5px] leading-relaxed text-ink dark:bg-card dark:text-foreground">
+          <pre className="min-h-[320px] w-full whitespace-pre-wrap break-words bg-paper px-5 py-4 font-sans text-[13px] leading-relaxed text-ink dark:bg-card dark:text-foreground">
             {text}
           </pre>
         ) : (

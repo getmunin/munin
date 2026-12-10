@@ -222,7 +222,7 @@ function ReadyCard({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-serif text-2xl text-ink dark:text-foreground">
+        <h2 className="text-[22px] leading-tight tracking-title text-ink dark:text-foreground font-semibold">
           {t('wizard.readyTitle')}
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">{t('wizard.readyLede')}</p>
@@ -230,7 +230,7 @@ function ReadyCard({
       <ul className="space-y-2.5 text-sm">
         {lines.map((line, i) => (
           <li key={i} className="flex items-baseline gap-2.5">
-            <span aria-hidden className="text-cobalt">✓</span>
+            <span aria-hidden className="text-success">✓</span>
             <span className="text-ink dark:text-foreground">{line}</span>
           </li>
         ))}
@@ -268,7 +268,7 @@ interface CuratorJobDto {
   progress: WebImportProgress | null;
 }
 
-const MONO_LABEL = 'font-mono text-[11px] font-medium uppercase tracking-[0.14em]';
+const MONO_LABEL = 'text-[13px] font-medium';
 
 function WebsiteImportStatus({ jobId, initialUrl }: { jobId: string; initialUrl: string | null }) {
   const t = useTranslations('agentSetup.websiteImport.status');
@@ -352,18 +352,18 @@ function WebsiteImportStatus({ jobId, initialUrl }: { jobId: string; initialUrl:
           {t('failedSummary', { host })}
         </p>
         {detail && (
-          <p className="mt-2 break-words font-mono text-[11px] text-ink-mute">{detail}</p>
+          <p className="mt-2 break-words font-mono text-[13px] text-ink-mute">{detail}</p>
         )}
         <div className="mt-3.5 flex items-center gap-3">
           <button
             type="button"
             onClick={() => void retry()}
             disabled={retrying || !url}
-            className="border border-rule px-3.5 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink transition-colors duration-base hover:bg-ink hover:text-paper disabled:opacity-50 dark:text-foreground"
+            className="border border-rule px-3.5 py-2 text-[13px] font-medium text-ink transition-colors duration-base hover:bg-ink hover:text-paper disabled:opacity-50 dark:text-foreground"
           >
             {retrying ? tCommon('saving') : t('retry')}
           </button>
-          {retryError && <span className="text-xs text-destructive">{retryError}</span>}
+          {retryError && <span className="text-[13px] text-destructive">{retryError}</span>}
         </div>
       </div>
     );
@@ -373,10 +373,10 @@ function WebsiteImportStatus({ jobId, initialUrl }: { jobId: string; initialUrl:
     const count = parseImportedCount(job?.lastReplyText ?? null) ?? job?.lastToolCalls ?? 0;
     const duration = importDuration(job?.createdAt ?? null, job?.doneAt ?? null);
     return (
-      <div className="border border-rule-soft px-5 py-4">
+      <div className="border border-rule-soft px-5 py-4 rounded-card">
         <div className="flex items-baseline justify-between gap-3">
-          <span className={`${MONO_LABEL} text-cobalt`}>✓ {t('doneLabel')}</span>
-          <span className="font-mono text-[11px] text-ink-mute">{t('pagesChip', { count })}</span>
+          <span className={`${MONO_LABEL} text-success`}>✓ {t('doneLabel')}</span>
+          <span className="font-mono text-[13px] text-ink-mute">{t('pagesChip', { count })}</span>
         </div>
         <p className="mt-2.5 text-sm leading-relaxed text-ink-soft dark:text-foreground/80">
           {count <= 0
@@ -393,11 +393,11 @@ function WebsiteImportStatus({ jobId, initialUrl }: { jobId: string; initialUrl:
   const hasTotal = progress !== null && progress.total > 0;
   const pct = hasTotal ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0;
   return (
-    <div className="border border-rule-soft px-5 py-4">
+    <div className="border border-rule-soft px-5 py-4 rounded-card">
       <div className="flex items-baseline justify-between gap-3">
-        <span className={`${MONO_LABEL} text-cobalt`}>{t('readingLabel')}</span>
+        <span className={`${MONO_LABEL} text-ink dark:text-foreground`}>{t('readingLabel')}</span>
         {hasTotal && (
-          <span className="font-mono text-[11px] text-ink-mute">
+          <span className="font-mono text-[13px] text-ink-mute">
             {t('counter', { done: progress.done, total: progress.total })}
           </span>
         )}
@@ -408,15 +408,15 @@ function WebsiteImportStatus({ jobId, initialUrl }: { jobId: string; initialUrl:
       <div className="mt-3.5 h-[3px] overflow-hidden bg-rule-soft">
         {hasTotal ? (
           <div
-            className="h-[3px] bg-cobalt transition-all duration-slow"
+            className="h-[3px] bg-ink transition-all duration-slow dark:bg-foreground"
             style={{ width: `${pct}%` }}
           />
         ) : (
-          <div className="h-[3px] w-1/3 bg-cobalt animate-import-indeterminate" />
+          <div className="h-[3px] w-1/3 bg-ink animate-import-indeterminate dark:bg-foreground" />
         )}
       </div>
       {progress && progress.recentPaths.length > 0 && (
-        <div className="mt-2.5 truncate font-mono text-[10px] tracking-[0.04em] text-ink-mute">
+        <div className="mt-2.5 truncate font-mono text-[13px] tracking-[0.04em] text-ink-mute">
           {progress.recentPaths.join(' · ')} …
         </div>
       )}

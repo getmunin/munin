@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@getmunin/ui';
 import { Skeleton } from './skeleton';
@@ -25,17 +26,28 @@ export function ConsoleRowsSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
-export function ConsoleSplitSkeleton({ grid, lede }: { grid: string; lede?: boolean }) {
+export function ConsoleSplitSkeleton({
+  grid,
+  search,
+  style,
+}: {
+  grid: string;
+  search?: boolean;
+  style?: CSSProperties;
+}) {
   const t = useTranslations('common');
 
   return (
-    <div role="status" aria-busy="true" className={cn('grid h-full min-h-0 grid-cols-1', grid)}>
+    <div role="status" aria-busy="true" className={cn('grid h-full min-h-0 grid-cols-1', grid)} style={style}>
       <span className="sr-only">{t('loading')}</span>
-      <section className="flex min-h-0 flex-col border-r border-ink dark:border-rule-on-dark">
-        <header className="shrink-0 space-y-3 border-b border-rule-soft px-5 pb-4 pt-6 dark:border-rule-on-dark">
-          <Skeleton className="h-2.5 w-36" />
-          <Skeleton className="h-7 w-4/5" />
-          {lede ? <Skeleton className="h-3 w-3/5" /> : <Skeleton className="h-8 w-full" />}
+      <section className="flex min-h-0 flex-col border-r border-rule-soft dark:border-rule-on-dark">
+        <header className="shrink-0 space-y-3 border-b border-rule-soft px-5 pb-3.5 pt-5 dark:border-rule-on-dark">
+          {search ? <Skeleton className="h-11 w-full rounded-full" /> : null}
+          <div className="flex gap-1.5">
+            <Skeleton className="h-8 w-24 rounded-full" />
+            <Skeleton className="h-8 w-20 rounded-full" />
+            <Skeleton className="h-8 w-20 rounded-full" />
+          </div>
         </header>
         <ul className="min-h-0 flex-1 overflow-hidden">
           <ConsoleRowsSkeleton />

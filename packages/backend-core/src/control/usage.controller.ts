@@ -86,13 +86,11 @@ export class UsageController {
     const sevenAgo = addDays(startOfDay(now), -6);
     const fourteenAgo = addDays(startOfDay(now), -13);
 
-    const monthSparkStart = addDays(startOfDay(now), -29);
-
     const [mcp, api, aiTokens, conv, lat] = await Promise.all([
-      this.mcpCallsTile(orgId, monthStart, prevMonthStart, monthSparkStart, now),
-      this.apiCallsTile(orgId, monthStart, prevMonthStart, monthSparkStart, now),
-      this.dailyCounterTile(orgId, 'ai_tokens_day', monthStart, prevMonthStart, monthSparkStart, now),
-      this.conversationsTile(orgId, monthStart, prevMonthStart, monthSparkStart, now),
+      this.mcpCallsTile(orgId, monthStart, prevMonthStart, monthStart, now),
+      this.apiCallsTile(orgId, monthStart, prevMonthStart, monthStart, now),
+      this.dailyCounterTile(orgId, 'ai_tokens_day', monthStart, prevMonthStart, monthStart, now),
+      this.conversationsTile(orgId, monthStart, prevMonthStart, monthStart, now),
       this.latencyTile(orgId, sevenAgo, fourteenAgo, now),
     ]);
 

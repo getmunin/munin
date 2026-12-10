@@ -32,7 +32,7 @@ export function FormError({
     >
       <p className="text-sm leading-snug text-destructive">{detail.message}</p>
       {detail.requestId && (
-        <p className="break-all font-mono text-[11px] text-ink-mute">
+        <p className="break-all font-mono text-[13px] text-ink-mute">
           request_id {detail.requestId}
         </p>
       )}

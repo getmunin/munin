@@ -100,7 +100,7 @@ export function TemplateChangesDialog({
             const html = previews[`${change.version}:${change.nodeId}`];
             return (
               <section key={`${change.version}:${change.nodeId}`}>
-                <h3 className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">
+                <h3 className="text-base font-semibold text-ink dark:text-foreground">
                   {t('step', {
                     node: change.nodeId,
                     version: change.version,
@@ -110,7 +110,7 @@ export function TemplateChangesDialog({
                 {change.deleted ? (
                   <p className="mt-1 text-destructive">{t('deleted')}</p>
                 ) : html === '' ? (
-                  <p className="mt-1 font-mono text-xs text-ink-mute">{t('noPreview')}</p>
+                  <p className="mt-1 text-[14.5px] text-ink-mute">{t('noPreview')}</p>
                 ) : html ? (
                   <iframe
                     title={t('previewFrame', { node: change.nodeId })}
@@ -119,7 +119,7 @@ export function TemplateChangesDialog({
                     className="mt-2 h-72 w-full rounded-card border-[1px] border-rule-soft bg-white dark:border-rule-on-dark"
                   />
                 ) : (
-                  <p className="mt-1 font-mono text-xs text-ink-mute">{t('loadingPreview')}</p>
+                  <p className="mt-1 text-[14.5px] text-ink-mute">{t('loadingPreview')}</p>
                 )}
               </section>
             );

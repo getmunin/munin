@@ -50,7 +50,7 @@ export function VendorFieldRow({
         aria-invalid={errorText ? true : undefined}
       />
       {errorText ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-[13px] text-destructive" role="alert">
           {errorText}
         </p>
       ) : hint ? (

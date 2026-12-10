@@ -48,15 +48,15 @@ export function ReviewDecisionNotice({
         >
           <Check aria-hidden className="size-4 shrink-0 text-cobalt-soft" />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-mono text-[11px] font-medium uppercase tracking-eyebrow text-paper/55 dark:text-foreground/55">
+            <div className="truncate text-[13px] font-medium text-paper/55 dark:text-foreground/55">
               {eyebrow(notice, t)}
             </div>
-            <div className="mt-1 truncate text-[15px] leading-snug">{notice.title}</div>
+            <div className="mt-1 truncate text-[14.5px] leading-snug">{notice.title}</div>
           </div>
           <button
             type="button"
             onClick={() => onView(notice.id)}
-            className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-eyebrow text-cobalt-soft transition-colors duration-fast ease-munin hover:text-paper dark:hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-cobalt-soft transition-colors duration-fast ease-munin hover:text-paper dark:hover:text-foreground"
           >
             {t('noticeView')}
             <MetaArrow />

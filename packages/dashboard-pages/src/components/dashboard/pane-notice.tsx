@@ -18,10 +18,8 @@ export function PaneNotice({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-1 border-l-2',
-        filled ? 'px-3 py-2' : 'py-1 pl-3',
-        tone === 'bad' ? 'border-alert-bad-border' : 'border-cobalt',
-        filled && (tone === 'bad' ? 'bg-alert-bad' : 'bg-cobalt/[0.06] dark:bg-cobalt/10'),
+        'flex flex-wrap items-center gap-x-4 gap-y-1 rounded-input px-3.5 py-2.5',
+        tone === 'bad' ? 'bg-alert-bad' : 'bg-paper-deep dark:bg-card',
         className,
       )}
     >
@@ -29,8 +27,8 @@ export function PaneNotice({
         {eyebrow ? (
           <span
             className={cn(
-              'font-mono text-[10px] font-medium uppercase tracking-eyebrow',
-              tone === 'bad' ? 'text-alert-bad-ink' : 'text-cobalt dark:text-cobalt-soft',
+              'text-[13px] font-medium',
+              tone === 'bad' ? 'text-alert-bad-ink' : 'text-ink-label dark:text-foreground/80',
             )}
           >
             {eyebrow}

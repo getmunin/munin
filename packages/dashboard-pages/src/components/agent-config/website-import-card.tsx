@@ -87,7 +87,7 @@ export function WebsiteImportCard({ onEnqueued, onSkip, onBack, bare }: WebsiteI
             inputMode="url"
             autoComplete="url"
           />
-          <p className="text-xs text-muted-foreground">{t('urlHint')}</p>
+          <p className="text-[13px] text-muted-foreground">{t('urlHint')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" onClick={() => void submit()} disabled={!canSubmit}>

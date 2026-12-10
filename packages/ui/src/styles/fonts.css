@@ -1,25 +1,9 @@
 @font-face {
-  font-family: 'Instrument Serif';
+  font-family: 'Geist';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 100 900;
   font-display: swap;
-  src: url('../fonts/Instrument-Serif-latin.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Instrument Serif';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url('../fonts/Instrument-Serif-Italic-latin.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 300 700;
-  font-display: swap;
-  src: url('../fonts/Inter-300-latin.woff2') format('woff2');
+  src: url('../fonts/Geist-latin.woff2') format('woff2');
 }
 
 @font-face {

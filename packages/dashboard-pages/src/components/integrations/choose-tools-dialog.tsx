@@ -82,24 +82,24 @@ export function ChooseToolsDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[540px] gap-0 p-0">
+      <DialogContent className="max-w-[540px] gap-0 overflow-hidden p-0">
         <DialogHeader className="space-y-2 border-b-[1px] border-rule-soft px-8 py-5 dark:border-rule-on-dark">
-          <DialogTitle className="font-serif text-2xl leading-tight text-ink dark:text-foreground">
+          <DialogTitle>
             {t('title', { name: connectionName })}
           </DialogTitle>
-          <p className="text-[13px] leading-relaxed text-ink-mute">{t('intro')}</p>
+          <p className="text-[14.5px] leading-relaxed text-ink-mute">{t('intro')}</p>
         </DialogHeader>
 
         <div className="px-8 py-1">
           {loadError && (
-            <p className="text-[13px] leading-relaxed text-destructive">{loadError}</p>
+            <p className="text-[14.5px] leading-relaxed text-destructive">{loadError}</p>
           )}
 
           {!loadError && tools === null && (
-            <p className="text-[13px] text-ink-mute">{t('loading')}</p>
+            <p className="text-[14.5px] text-ink-mute">{t('loading')}</p>
           )}
 
-          {tools?.length === 0 && <p className="text-[13px] text-ink-mute">{t('empty')}</p>}
+          {tools?.length === 0 && <p className="text-[14.5px] text-ink-mute">{t('empty')}</p>}
 
           {hasTools && (
             <div className="max-h-[22rem] overflow-y-auto">
@@ -116,17 +116,17 @@ export function ChooseToolsDialog({
                   />
                   <span className="flex flex-1 flex-col gap-1">
                     <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      <span className="font-mono text-[13px] text-ink dark:text-foreground">
+                      <span className="font-mono text-[14.5px] font-medium text-ink dark:text-foreground">
                         {tool.name}
                       </span>
                       {tool.destructive && (
-                        <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-destructive">
+                        <span className="text-[13px] font-medium text-destructive">
                           {t('notReadOnly')}
                         </span>
                       )}
                     </span>
                     {tool.description && (
-                      <span className="text-[13px] leading-snug text-ink-mute">
+                      <span className="text-[14.5px] leading-[1.5] text-ink-mute">
                         {tool.description}
                       </span>
                     )}

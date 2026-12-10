@@ -33,13 +33,13 @@ export const AuthInput = forwardRef<HTMLInputElement, AuthInputProps>(
         ref={ref}
         {...props}
         className={cn(
-          'border-[1px] bg-paper px-4 py-3.5 text-[15px] text-ink',
+          'h-12 border-[1px] bg-paper px-4 text-[14.5px] text-ink rounded-input',
           'placeholder:text-ink-mute',
           'transition-colors duration-fast ease-munin',
-          'focus:outline-none focus:ring-[3px] focus:ring-ink/[0.08]',
+          'focus:outline-none focus:ring-[3px] focus:ring-cobalt/25',
           invalid
             ? 'border-alert-bad-border focus:border-alert-bad-border'
-            : 'border-rule-soft focus:border-ink',
+            : 'border-rule-field focus:border-cobalt',
           className,
         )}
       />
@@ -58,12 +58,12 @@ export const AuthSubmit = forwardRef<HTMLButtonElement, AuthSubmitProps>(
         ref={ref}
         {...props}
         className={cn(
-          'mt-2 inline-flex w-full items-center justify-center gap-2 border-[1px] px-[18px] py-4 text-[15px] font-medium',
-          'transition-colors duration-fast ease-munin active:translate-y-px',
+          'mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border-[1px] px-[18px] text-[14.5px] font-semibold',
+          'transition-[background-color,border-color,transform] duration-fast ease-munin active:scale-[0.985]',
           'disabled:cursor-not-allowed disabled:opacity-60',
           variant === 'navy'
-            ? 'border-ink bg-ink text-paper hover:border-cobalt-deep hover:bg-cobalt-deep'
-            : 'border-ink bg-transparent text-ink hover:bg-ink hover:text-paper',
+            ? 'border-transparent bg-ink text-paper hover:bg-ink/85'
+            : 'border-ink/15 bg-transparent text-ink hover:bg-paper-deep hover:border-ink/30',
           className,
         )}
       >
@@ -83,7 +83,7 @@ export function AuthFieldHint({
   return (
     <span
       className={cn(
-        'font-mono text-[11px] tracking-wide',
+        'font-mono text-[13px] tracking-wide',
         tone === 'bad' ? 'text-alert-bad-ink' : 'text-ink-mute',
       )}
     >
@@ -102,8 +102,8 @@ export function AuthOAuthButton({
       type="button"
       {...props}
       className={cn(
-        'inline-flex w-full items-center justify-center gap-3.5 border-[1px] border-rule-soft bg-paper px-[18px] py-4 text-[15px] text-ink',
-        'transition-colors duration-fast ease-munin hover:border-ink active:translate-y-px',
+        'inline-flex h-12 w-full items-center justify-center gap-3 rounded-full border-[1px] border-ink/15 bg-paper px-[18px] text-[14.5px] font-medium text-ink',
+        'transition-colors duration-fast ease-munin hover:bg-paper-deep active:scale-[0.985]',
         className,
       )}
     >

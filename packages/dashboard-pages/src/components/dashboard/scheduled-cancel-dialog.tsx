@@ -78,7 +78,7 @@ export function ScheduledCancelDialog({ controller }: { controller: InboxControl
         >
           {needsReason && (
             <label className="flex flex-col gap-1.5">
-              <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+              <span className="text-[13px] font-medium text-ink-label">
                 {t('cancelReasonLabel')}
               </span>
               <input

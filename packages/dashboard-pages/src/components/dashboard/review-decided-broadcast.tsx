@@ -98,7 +98,7 @@ export function BroadcastDecidedContent({
   const share = (n: number) => (total > 0 ? (n / total) * 100 : 0);
   const sentRatio = total > 0 ? counts.sent / total : 0;
   const segments: { key: string; label: string; value: number; swatch: string }[] = [
-    { key: 'sent', label: t('broadcastSent'), value: counts.sent, swatch: 'bg-cobalt dark:bg-cobalt-soft' },
+    { key: 'sent', label: t('broadcastSent'), value: counts.sent, swatch: 'bg-ink dark:bg-foreground' },
     { key: 'queued', label: t('broadcastQueued'), value: counts.queued, swatch: 'bg-transparent ring-1 ring-inset ring-ink-mute' },
     { key: 'skipped', label: t('broadcastSkipped'), value: counts.skipped, swatch: HATCH },
     { key: 'failed', label: t('broadcastFailed'), value: counts.failed, swatch: 'bg-alert-bad-border' },
@@ -128,21 +128,21 @@ export function BroadcastDecidedContent({
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule-soft pb-2.5 dark:border-rule-on-dark">
-        <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+        <span className="text-[13px] font-medium text-ink-label">
           {t('broadcastLabel')}
         </span>
         <div className="flex items-center gap-3">
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-meta',
-              live ? 'text-cobalt dark:text-cobalt-soft' : 'text-ink-mute',
+              'inline-flex items-center gap-1.5 text-[13px] font-medium',
+              live ? 'text-success' : 'text-ink-mute',
             )}
           >
             <span
               aria-hidden
               className={cn(
                 'size-1.5 rounded-full',
-                live ? 'bg-cobalt dark:bg-cobalt-soft' : 'bg-ink-mute',
+                live ? 'bg-success' : 'bg-ink-mute',
                 status === 'sending' && 'animate-pulse',
               )}
             />
@@ -161,14 +161,14 @@ export function BroadcastDecidedContent({
       <div className="flex flex-col gap-3">
         <div className="flex items-end justify-between gap-4">
           <p className="flex items-baseline gap-2 text-ink dark:text-foreground">
-            <span className="font-serif text-[44px] leading-none tabular-nums tracking-tight">
+            <span className="font-mono text-[34px] font-medium leading-none tabular-nums tracking-tight">
               {counts.sent}
             </span>
-            <span className="text-[15px] text-ink-soft dark:text-foreground/70">
+            <span className="text-[14.5px] text-ink-soft dark:text-foreground/70">
               {t('broadcastOfTotal', { total })}
             </span>
           </p>
-          <span className="pb-1 font-mono text-[12px] tabular-nums text-ink-soft dark:text-foreground/70">
+          <span className="pb-1 font-mono text-[13px] tabular-nums text-ink-soft dark:text-foreground/70">
             {format.number(sentRatio, { style: 'percent', maximumFractionDigits: 0 })}
           </span>
         </div>
@@ -194,7 +194,7 @@ export function BroadcastDecidedContent({
             <li
               key={segment.key}
               className={cn(
-                'inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-meta',
+                'inline-flex items-center gap-1.5 text-[13px] font-medium',
                 segment.value > 0 ? 'text-ink-soft dark:text-foreground/70' : 'text-ink-mute opacity-70',
               )}
             >
@@ -206,7 +206,7 @@ export function BroadcastDecidedContent({
         </ul>
 
         {timing.length > 0 ? (
-          <div className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] text-ink-mute">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-mute">
             {timing.map((line) => (
               <span key={line}>{line}</span>
             ))}
@@ -217,15 +217,15 @@ export function BroadcastDecidedContent({
       <dl className="grid grid-cols-3 divide-x divide-rule-soft border-y border-rule-soft dark:divide-rule-on-dark dark:border-rule-on-dark">
         {outcomes.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1.5 px-4 py-3.5 first:pl-0">
-            <dt className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <dt className="text-[13px] font-medium text-ink-label">
               {label}
             </dt>
             <dd className="flex items-baseline gap-2">
-              <span className="font-serif text-[28px] leading-none tabular-nums text-ink dark:text-foreground">
+              <span className="font-mono text-[28px] font-medium leading-none tabular-nums text-ink dark:text-foreground">
                 {value}
               </span>
               {counts.sent > 0 ? (
-                <span className="font-mono text-[10.5px] tabular-nums text-ink-mute">
+                <span className="font-mono text-[13px] tabular-nums text-ink-mute">
                   {t('broadcastRateOfSent', {
                     rate: format.number(value / counts.sent, {
                       style: 'percent',
@@ -239,7 +239,7 @@ export function BroadcastDecidedContent({
         ))}
       </dl>
 
-      <p className="text-[12.5px] leading-snug text-ink-mute">{t('broadcastRecipientsHint')}</p>
+      <p className="text-[13px] leading-snug text-ink-mute">{t('broadcastRecipientsHint')}</p>
       </>
       ) : null}
 
@@ -262,7 +262,7 @@ export function BroadcastDecidedContent({
           <DialogHeader>
             <DialogTitle>{t('broadcastStopTitle')}</DialogTitle>
           </DialogHeader>
-          <p className="text-[13.5px] leading-relaxed text-ink-soft dark:text-foreground/70">
+          <p className="text-[14.5px] leading-relaxed text-ink-mute">
             {t('broadcastStopBody', { sent: counts.sent })}
           </p>
           <Input

@@ -15,7 +15,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "inline-flex items-stretch border-b-[1px] border-rule-soft text-ink-label dark:border-rule-on-dark",
+        "inline-flex items-stretch gap-1 border-b-[1px] border-rule-soft text-ink-mute dark:border-rule-on-dark dark:text-foreground/60",
         className
       )}
       {...props}
@@ -31,7 +31,7 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap px-4 py-2.5 -mb-px font-mono text-[10px] uppercase tracking-eyebrow font-medium border-b-2 border-transparent transition-colors duration-fast ease-munin outline-none focus-visible:text-ink hover:text-ink disabled:pointer-events-none disabled:opacity-50 data-[active]:border-cobalt data-[active]:text-ink dark:hover:text-foreground dark:data-[active]:text-foreground dark:data-[active]:border-cobalt-soft",
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2.5 -mb-px text-[14.5px] font-medium border-b-2 border-transparent transition-colors duration-fast ease-munin outline-none focus-visible:text-ink hover:text-ink disabled:pointer-events-none disabled:opacity-50 data-[active]:border-cobalt data-[active]:text-ink dark:hover:text-foreground dark:data-[active]:text-foreground dark:data-[active]:border-cobalt-soft",
         className
       )}
       {...props}
@@ -47,7 +47,7 @@ function TabsPanel({
     <TabsPrimitive.Panel
       data-slot="tabs-panel"
       className={cn(
-        "mt-6 outline-none focus-visible:ring-1 focus-visible:ring-cobalt",
+        "mt-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className
       )}
       {...props}

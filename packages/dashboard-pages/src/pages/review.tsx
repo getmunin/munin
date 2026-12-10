@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { cn, Tabs, TabsList, TabsPanel, TabsTrigger } from '@getmunin/ui';
+import { cn } from '@getmunin/ui';
 import { LoadFailed } from '../components/load-failed';
 import { useInboxLoadFailedProps } from '../lib/use-load-failed-props';
 import { useOrgHref, usePathname, useRouter } from '../i18n-navigation';
@@ -30,19 +30,24 @@ import { ReviewKbPane } from '../components/dashboard/review-kb-pane';
 import { ReviewBlockingPane } from '../components/dashboard/review-blocking-pane';
 import { ReviewDecidedRow } from '../components/dashboard/review-decided-row';
 import { decidedTitle } from '../components/dashboard/review-decided-labels';
+import { groupDecided } from '../components/dashboard/review-decided-groups';
 import { ReviewDecidedPane } from '../components/dashboard/review-decided-pane';
 import { ReviewScheduledRow } from '../components/dashboard/review-scheduled-row';
 import { ReviewScheduledPane } from '../components/dashboard/review-scheduled-pane';
 import { DECIDED_WINDOW_DAYS, useReviewDecided } from '../components/dashboard/review-decided';
 import { useProvideMobileBack } from '../shells/mobile-back';
-import { ConsoleSectionLabel } from '../components/console-section-label';
+import {
+  ConsoleSplitHandle,
+  useConsoleSplit,
+  ConsoleListHeader,
+  ConsolePillTabs,
+} from '../components/console-split';
 import { ConsoleListEmpty } from '../components/console-empty';
 import { ConsoleRowsSkeleton, ConsoleSplitSkeleton } from '../components/console-skeleton';
 import { ReviewFirstRun, useFirstRunGate } from '../components/first-run';
 
 const ROOT = '/dashboard/review';
 const SPLIT_BREAKPOINT = '(min-width: 768px)';
-const SPLIT_GRID = 'md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]';
 
 type ReviewTab = 'waiting' | 'scheduled' | 'decided';
 
@@ -69,6 +74,12 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
   );
   const blockingEntries = useMemo(() => groupReviewQueue(blocking, locale), [blocking, locale]);
   const recentDecisions = decisions.items;
+  const decidedEntries = useMemo(
+    () => groupDecided(recentDecisions, (item) => decidedTitle(item, t)),
+    [recentDecisions, t],
+  );
+  const [openDecidedGroup, setOpenDecidedGroup] = useState<string | null>(null);
+  const [closedDecidedGroup, setClosedDecidedGroup] = useState<string | null>(null);
 
   const scheduled = inbox.scheduled;
 
@@ -168,6 +179,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
     improvements.length === 0 &&
     scheduled.length === 0 &&
     recentDecisions.length === 0;
+  const split = useConsoleSplit();
   const gate = useFirstRunGate({
     firstRun: (setup) =>
       resolveReviewFirstRun(setup.reviewQueue, { loaded: listLoaded, empty: nothingToReview }),
@@ -241,7 +253,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
     );
   }
 
-  if (gate.view === 'loading') return <ConsoleSplitSkeleton grid={SPLIT_GRID} lede />;
+  if (gate.view === 'loading') return <ConsoleSplitSkeleton grid={split.gridClassName} style={split.style} />;
   if (gate.view === 'firstRun') {
     return <ReviewFirstRun setup={gate.setup} decidedCount={decisions.items.length} />;
   }
@@ -305,28 +317,26 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
   const arrived = arrival !== null && activeId === arrival.id;
 
   return (
-    <div className={cn('grid h-full min-h-0 grid-cols-1', SPLIT_GRID)}>
+    <div className={cn('grid h-full min-h-0 grid-cols-1', split.gridClassName)} style={split.style}>
       <section
         className={cn(
-          'flex min-h-0 flex-col border-r border-ink max-md:overflow-y-auto dark:border-rule-on-dark',
+          'relative flex min-h-0 flex-col border-r border-rule-soft max-md:overflow-y-auto dark:border-rule-on-dark',
           routeSelectedId ? 'max-md:hidden' : '',
         )}
       >
-        <header className="shrink-0 border-b border-rule-soft px-5 pb-4 pt-6 dark:border-rule-on-dark">
-          <div className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-cobalt dark:text-cobalt-soft">
-            {t('eyebrow')}
-          </div>
-          <h1 className="mb-2 mt-1 font-serif text-[26px] font-normal leading-[1.05] tracking-tight text-ink md:text-[28px] dark:text-foreground">
-            {t.rich('title', {
-              em: (chunks) => (
-                <em className="italic text-cobalt dark:text-cobalt-soft">{chunks}</em>
-              ),
-            })}
-          </h1>
-          <p className="max-w-[42ch] text-[13px] leading-relaxed text-ink-soft dark:text-foreground/80">
-            {t('lede')}
-          </p>
-        </header>
+        <ConsoleListHeader title={t('eyebrow')} />
+
+        <ConsolePillTabs
+          label={t('tabsLabel')}
+          value={tab}
+          onChange={changeTab}
+          tabs={[
+            { value: 'waiting', label: t('tabWaiting'), count: waitingCount },
+            { value: 'scheduled', label: t('tabScheduled'), count: scheduled.length },
+            { value: 'decided', label: t('tabDecided') },
+          ]}
+          aside={tab === 'waiting' && waitingCount > 1 ? t('sortOldestFirst') : undefined}
+        />
 
         <ReviewDecisionNotice
           notice={routeSelectedId ? null : notice}
@@ -335,47 +345,24 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
           className="shrink-0 md:hidden"
         />
 
-        <Tabs
-          value={tab}
-          onValueChange={(next) => changeTab(next as ReviewTab)}
-          className="flex min-h-0 flex-col md:flex-1"
-        >
-          <TabsList className="w-full shrink-0 gap-5 px-5">
-            <TabsTrigger value="waiting" className="px-0">
-              {t('tabWaiting')}
-              {waitingCount > 0 ? (
-                <span className="ml-1.5 text-ink-mute"> · {waitingCount}</span>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value="scheduled" className="px-0">
-              {t('tabScheduled')}
-              {scheduled.length > 0 ? (
-                <span className="ml-1.5 text-ink-mute"> · {scheduled.length}</span>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value="decided" className="px-0">
-              {t('tabDecided')}
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsPanel
-            value="waiting"
-                className="mt-0 md:min-h-0 md:flex-1 md:overflow-y-auto"
-          >
-            <ul className="pb-6">
-              {!listLoaded ? (
-                <ConsoleRowsSkeleton />
-              ) : (
-                <>
-                  <ConsoleSectionLabel
-                    note={blocking.length > 0 ? t('sectionBlockingNote') : undefined}
-                  >
-                    {t('sectionBlocking', { count: blockingEntries.length })}
-                  </ConsoleSectionLabel>
-                  {blockingEntries.length === 0 ? (
-                    <ConsoleListEmpty body={t('emptyBlockingBody')} />
-                  ) : (
-                    blockingEntries.map((entry) =>
+        <div className="flex min-h-0 flex-col md:flex-1">
+          {tab === 'waiting' ? (
+            <div role="tabpanel" className="md:min-h-0 md:flex-1 md:overflow-y-auto">
+              <ul className="pb-6">
+                {!listLoaded ? (
+                  <ConsoleRowsSkeleton />
+                ) : (
+                  <>
+                    {blockingEntries.length === 0 && improvements.length === 0 ? (
+                      <ConsoleListEmpty
+                        tone="welcome"
+                        title={t.rich('title', {
+                          em: (chunks) => <em className="not-italic">{chunks}</em>,
+                        })}
+                        body={t('lede')}
+                      />
+                    ) : null}
+                    {blockingEntries.map((entry) =>
                       entry.type === 'group' ? (
                         <ReviewGroupRow
                           key={`group-${entry.group.groupId}`}
@@ -396,78 +383,109 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                           onSelect={() => select(entry.item.id)}
                         />
                       ),
-                    )
-                  )}
-
-                  <ConsoleSectionLabel
-                    note={improvements.length > 0 ? t('sectionImprovementsNote') : undefined}
-                  >
-                    {t('sectionImprovements', { count: improvements.length })}
-                  </ConsoleSectionLabel>
-                  {improvements.length === 0 ? (
-                    <ConsoleListEmpty body={t('emptyImprovementsBody')} />
-                  ) : (
-                    improvements.map((item) => (
+                    )}
+                    {improvements.map((item) => (
                       <ReviewRow
                         key={`${item.kind}-${item.id}`}
                         item={item}
                         active={item.id === activeId}
                         onSelect={() => select(item.id)}
                       />
-                    ))
-                  )}
-                </>
-              )}
-            </ul>
-          </TabsPanel>
+                    ))}
+                  </>
+                )}
+              </ul>
+            </div>
+          ) : null}
 
-          <TabsPanel
-            value="scheduled"
-                className="mt-0 md:min-h-0 md:flex-1 md:overflow-y-auto"
-          >
-            <ul className="pb-6">
-              {!listLoaded ? (
-                <ConsoleRowsSkeleton rows={3} />
-              ) : scheduled.length === 0 ? (
-                <ConsoleListEmpty title={t('emptyScheduledTitle')} body={t('emptyScheduledBody')} />
-              ) : (
-                scheduled.map((item) => (
-                  <ReviewScheduledRow
-                    key={`${item.kind}-${item.id}`}
-                    item={item}
-                    active={item.id === activeId}
-                    onSelect={() => select(item.id)}
-                  />
-                ))
-              )}
-            </ul>
-          </TabsPanel>
+          {tab === 'scheduled' ? (
+            <div role="tabpanel" className="md:min-h-0 md:flex-1 md:overflow-y-auto">
+              <ul className="pb-6">
+                {!listLoaded ? (
+                  <ConsoleRowsSkeleton rows={3} />
+                ) : scheduled.length === 0 ? (
+                  <ConsoleListEmpty title={t('emptyScheduledTitle')} body={t('emptyScheduledBody')} />
+                ) : (
+                  scheduled.map((item) => (
+                    <ReviewScheduledRow
+                      key={`${item.kind}-${item.id}`}
+                      item={item}
+                      active={item.id === activeId}
+                      onSelect={() => select(item.id)}
+                    />
+                  ))
+                )}
+              </ul>
+            </div>
+          ) : null}
 
-          <TabsPanel
-            value="decided"
-                className="mt-0 md:min-h-0 md:flex-1 md:overflow-y-auto"
-          >
-            <ul className="pb-6">
-              {!listLoaded ? (
-                <ConsoleRowsSkeleton rows={3} />
-              ) : recentDecisions.length === 0 ? (
-                <ConsoleListEmpty
-                  title={t('emptyDecidedTitle')}
-                  body={t('emptyDecidedBody', { days: DECIDED_WINDOW_DAYS })}
-                />
-              ) : (
-                recentDecisions.map((item) => (
-                  <ReviewDecidedRow
-                    key={item.id}
-                    item={item}
-                    active={item.id === activeId}
-                    onSelect={() => select(item.id)}
+          {tab === 'decided' ? (
+            <div role="tabpanel" className="md:min-h-0 md:flex-1 md:overflow-y-auto">
+              <ul className="pb-6">
+                {!listLoaded ? (
+                  <ConsoleRowsSkeleton rows={3} />
+                ) : recentDecisions.length === 0 ? (
+                  <ConsoleListEmpty
+                    title={t('emptyDecidedTitle')}
+                    body={t('emptyDecidedBody', { days: DECIDED_WINDOW_DAYS })}
                   />
-                ))
-              )}
-            </ul>
-          </TabsPanel>
-        </Tabs>
+                ) : (
+                  decidedEntries.map((entry) => {
+                    if (entry.type === 'item') {
+                      return (
+                        <ReviewDecidedRow
+                          key={entry.item.id}
+                          item={entry.item}
+                          active={entry.item.id === activeId}
+                          onSelect={() => select(entry.item.id)}
+                        />
+                      );
+                    }
+                    const lead = entry.items[0]!;
+                    const open =
+                      openDecidedGroup === entry.key ||
+                      (closedDecidedGroup !== entry.key &&
+                        entry.items.some((member) => member.id === activeId));
+                    return (
+                      <li key={entry.key} className="contents">
+                        <ul>
+                          <ReviewDecidedRow
+                            item={lead}
+                            count={entry.items.length}
+                            expanded={open}
+                            active={!open && lead.id === activeId}
+                            onSelect={() => {
+                              if (open) {
+                                setOpenDecidedGroup(null);
+                                setClosedDecidedGroup(entry.key);
+                                return;
+                              }
+                              setOpenDecidedGroup(entry.key);
+                              setClosedDecidedGroup(null);
+                              select(lead.id);
+                            }}
+                          />
+                          {open
+                            ? entry.items.map((member) => (
+                                <ReviewDecidedRow
+                                  key={member.id}
+                                  item={member}
+                                  nested
+                                  active={member.id === activeId}
+                                  onSelect={() => select(member.id)}
+                                />
+                              ))
+                            : null}
+                        </ul>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+        <ConsoleSplitHandle split={split} />
       </section>
 
       <div
@@ -486,18 +504,12 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
           )}
         >
         {!activeId ? (
-          <section className="hidden min-h-0 flex-col bg-paper-deep md:flex dark:bg-secondary">
+          <section className="hidden min-h-0 flex-col bg-paper md:flex dark:bg-background">
             {activeIds.length > 0 ? (
-              <span className="p-8 font-mono text-[11px] font-medium uppercase tracking-eyebrow text-ink-label">
+              <span className="p-8 text-[13px] font-medium text-ink-label">
                 {t('selectEmpty')}
               </span>
-            ) : (
-              <PaneEmpty
-                eyebrow={t('paneEmptyEyebrow')}
-                title={t('paneEmpty')}
-                body={t('paneEmptyBody', { days: DECIDED_WINDOW_DAYS })}
-              />
-            )}
+            ) : null}
           </section>
         ) : selectedBlocking?.kind === 'cms' && selectedGroup ? (
           <ReviewCmsGroupPane
@@ -560,28 +572,4 @@ function useIsDesktopSplit(): boolean {
   }, []);
 
   return isDesktop;
-}
-
-function PaneEmpty({
-  eyebrow,
-  title,
-  body,
-}: {
-  eyebrow: string;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="px-5 pt-6 md:px-7">
-      <div className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-ink-label">
-        {eyebrow}
-      </div>
-      <h2 className="mb-2 mt-1 font-serif text-[26px] font-normal leading-[1.05] tracking-tight text-ink md:text-[28px] dark:text-foreground">
-        {title}
-      </h2>
-      <p className="max-w-[42ch] text-[13px] leading-relaxed text-ink-soft dark:text-foreground/80">
-        {body}
-      </p>
-    </div>
-  );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { api, ApiError } from '../../api';
 import { notify } from '../../lib/notify';
+import { spaceLabel } from '../../lib/space-label';
 import {
   prepareImageForUpload,
   uploadToPresigned,
@@ -55,7 +56,7 @@ function useQueueBuilder() {
               snippet: k.revisesDocumentId
                 ? tQueue('kbSnippetRevision', { title: k.revisesDocumentTitle ?? k.title })
                 : tQueue('kbSnippetProposed', {
-                    space: k.proposedTargetSpaceSlug ?? DEFAULT_CURATION_TARGET_SPACE,
+                    space: spaceLabel(k.proposedTargetSpaceSlug ?? DEFAULT_CURATION_TARGET_SPACE),
                   }),
               createdAt: item.at,
               raw: k,

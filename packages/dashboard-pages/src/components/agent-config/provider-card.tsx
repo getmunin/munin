@@ -181,7 +181,7 @@ export function ProviderCard({
               <span className="min-w-0">
                 <span className="block font-semibold text-ink dark:text-foreground">{p.name}</span>
                 {description && (
-                  <span className="block text-sm text-muted-foreground">{description}</span>
+                  <span className="block text-[13px] leading-[1.45] text-ink-mute">{description}</span>
                 )}
               </span>
             </button>
@@ -197,7 +197,7 @@ export function ProviderCard({
         <SettingsLabel htmlFor="providerBaseUrl">{t('provider.urlLabel')}</SettingsLabel>
         <Input
           id="providerBaseUrl"
-          className={SETTINGS_MEASURE_FIELD}
+          className={headless ? undefined : SETTINGS_MEASURE_FIELD}
           value={providerBaseUrl}
           onChange={(e) => {
             setProviderBaseUrl(e.target.value);
@@ -210,7 +210,7 @@ export function ProviderCard({
         <SettingsLabel htmlFor="apiKey">{t('apiKey.label')}</SettingsLabel>
         <Input
           id="apiKey"
-          className={SETTINGS_MEASURE_FIELD}
+          className={headless ? undefined : SETTINGS_MEASURE_FIELD}
           type="password"
           value={apiKey}
           placeholder={
@@ -231,7 +231,7 @@ export function ProviderCard({
 
   function submitRow(onClick: () => void, disabled: boolean) {
     return (
-      <div className="flex items-center gap-3">
+      <div className={headless ? 'flex items-center justify-end gap-3' : 'flex items-center gap-3'}>
         <SaveButton
           dirty={!disabled}
           saving={testing}
@@ -244,13 +244,13 @@ export function ProviderCard({
             {tCommon('back')}
           </Button>
         )}
-        {message && <span className="text-sm text-ink-mute">{message}</span>}
+        {message && <span className="text-[13px] text-ink-mute">{message}</span>}
       </div>
     );
   }
 
   const body = (
-    <div className="space-y-4 text-sm">
+    <div className="space-y-4 text-[14.5px]">
       {managedPreset ? (
         <>
           <button
@@ -263,7 +263,7 @@ export function ProviderCard({
                 : 'border-rule-soft hover:border-ink/30')
             }
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-input bg-cobalt/10 text-cobalt">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-input bg-paper-deep text-ink dark:bg-secondary dark:text-foreground">
               {managedPreset.icon ?? <Sparkles className="size-5" aria-hidden />}
             </span>
             <span className="flex-1">
@@ -272,13 +272,13 @@ export function ProviderCard({
                   {managedPreset.name}
                 </span>
                 {managedPreset.badge && (
-                  <span className="rounded bg-cobalt/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-eyebrow text-cobalt">
+                  <span className="rounded bg-ink/[0.06] px-1.5 py-0.5 text-[13px] font-semibold text-ink dark:bg-white/[0.08] dark:text-foreground">
                     {managedPreset.badge}
                   </span>
                 )}
               </span>
               {managedPreset.description && (
-                <span className="mt-0.5 block text-sm text-muted-foreground">
+                <span className="mt-0.5 block text-[13px] leading-[1.45] text-ink-mute">
                   {managedPreset.description}
                 </span>
               )}
@@ -293,7 +293,7 @@ export function ProviderCard({
           <button
             type="button"
             onClick={() => setShowByok((v) => !v)}
-            className="flex w-full items-center justify-center gap-2 rounded-input border border-dashed border-rule-soft px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:text-ink dark:hover:text-foreground"
+            className="flex w-full items-center justify-center gap-2 rounded-input border border-dashed border-rule-soft px-3 py-2.5 text-[14.5px] text-ink-mute transition-colors hover:text-ink dark:hover:text-foreground"
           >
             {showByok ? (
               <ChevronDown className="size-4 shrink-0" aria-hidden />
@@ -323,7 +323,7 @@ export function ProviderCard({
         </>
       )}
       {error && (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="text-[14.5px] text-destructive" role="alert">
           {error}
         </p>
       )}

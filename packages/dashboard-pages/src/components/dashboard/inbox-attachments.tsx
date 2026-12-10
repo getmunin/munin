@@ -24,7 +24,7 @@ export function MessageAttachments({
           a.deleted || !a.url ? (
             <div
               key={a.id}
-              className="flex items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-[11px] text-ink-mute"
+              className="flex items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-[13px] text-ink-mute"
             >
               <ImageOff aria-hidden className="size-3.5 shrink-0" />
               <span className="max-w-[14rem] truncate">{t('removed', { name: a.name })}</span>
@@ -50,7 +50,7 @@ export function MessageAttachments({
                   onClick={() => onDelete(a)}
                   aria-label={t('delete', { name: a.name })}
                   className={cn(
-                    'absolute right-1 top-1 rounded-md bg-paper/90 px-1.5 py-0.5 text-[11px] text-ink-mute shadow-sm',
+                    'absolute right-1 top-1 rounded-md bg-paper/90 px-1.5 py-0.5 text-[13px] text-ink-mute shadow-sm',
                     'opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100',
                   )}
                 >

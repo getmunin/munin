@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Copy } from 'lucide-react';
-import { useFormatter, useNow, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { stripTrailingSlashes, CreateTrackerBody, UpdateTrackerBody } from '@getmunin/types';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
-import { CardGridSkeleton } from '../components/skeleton';
-import { EmptyCallout } from '../components/empty-callout';
+import { Skeleton } from '../components/skeleton';
 import { CopyableSecret } from '../components/copyable-secret';
 import { useConfirm } from '../components/confirm-dialog';
 import { FormField } from '../components/form-field';
@@ -16,6 +15,7 @@ import { FormError, toFormError, type FormErrorDetail } from '../components/form
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { useRelativeAgo } from '../lib/use-relative';
 import { useCopy } from '../lib/use-copy';
 import { dialogButtonClass, dialogFooterClass, dialogHintClass, dialogLabelClass } from '../lib/dialog-style';
 import {
@@ -26,16 +26,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  Hero,
   Input,
   Label,
-  SectionHead,
   cn,
 } from '@getmunin/ui';
-import { CardGrid, CardMenu, SettingsCard, StatusLine } from '../components/card-kit';
-import { Sparkline } from '../components/sparkline';
+import {
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRow,
+  SettingsRowAction,
+  SettingsRows,
+  SettingsSection,
+} from '../components/settings/scaffold';
 
 interface TrackerSummary {
   id: string;
@@ -182,12 +185,70 @@ export function TrackersPage() {
   }
 
   return (
-    <>
-      <Hero
+    <SettingsColumn>
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
+
+      <SettingsSection
+        title={t('trackersTitle')}
+        description={
+          neverFiredCount > 0 ? t('neverFiredCount', { count: neverFiredCount }) : undefined
+        }
+        action={<Button onClick={() => setCreateOpen(true)}>{t('addTracker')}</Button>}
+      >
+        {trackers === null ? (
+          <SettingsRows>
+            <div role="status" aria-busy="true">
+              <span className="sr-only">{tCommon('loading')}</span>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="space-y-2 py-[22px]">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-3 w-72 max-w-full" />
+                </div>
+              ))}
+            </div>
+          </SettingsRows>
+        ) : (
+          <SettingsRows>
+            {trackers.length === 0 ? (
+              <SettingsEmptyRow>
+                <span className="block font-medium text-ink dark:text-foreground">
+                  {t('emptyTitle')}
+                </span>
+                {t.rich('emptyBody', {
+                  tag: (chunks) => (
+                    <code className="font-mono text-[13px] text-ink-soft dark:text-foreground/80">&lt;{chunks}&gt;</code>
+                  ),
+                })}
+                <ul className="mt-3 space-y-1.5">
+                  {(['pages', 'searches', 'sources'] as const).map((key) => (
+                    <li key={key} className="flex gap-2.5">
+                      <span aria-hidden className="mt-[0.6em] size-1 shrink-0 rounded-full bg-ink-mute" />
+                      {t(`emptyPoints.${key}`)}
+                    </li>
+                  ))}
+                </ul>
+                <code className="mt-4 block overflow-x-auto whitespace-pre rounded-input bg-paper-deep px-3 py-2.5 font-mono text-[13px] text-ink-soft dark:bg-card dark:text-foreground/80">
+                  {`<script async src="${stripTrailingSlashes(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001')}/tracker.js" data-key="mn_track_…"></script>`}
+                </code>
+              </SettingsEmptyRow>
+            ) : (
+              trackers.map((tr) => (
+                <TrackerRow
+                  key={tr.id}
+                  tracker={tr}
+                  viewSummary={viewsSummary[tr.id] ?? null}
+                  onEdit={() => setEditing(tr)}
+                  onShowEmbed={() => setEmbedFor(tr)}
+                />
+              ))
+            )}
+          </SettingsRows>
+        )}
+      </SettingsSection>
 
       <CreateTrackerDialog
         open={createOpen}
@@ -206,6 +267,21 @@ export function TrackersPage() {
           onSaved={() => {
             void tryLoad();
           }}
+          onRotateKey={() => {
+            const tr = editing;
+            setEditing(null);
+            void rotateKey(tr);
+          }}
+          onRotateIdentity={() => {
+            const tr = editing;
+            setEditing(null);
+            void rotateIdentity(tr);
+          }}
+          onRevoke={() => {
+            const tr = editing;
+            setEditing(null);
+            void revoke(tr);
+          }}
         />
       )}
 
@@ -223,54 +299,16 @@ export function TrackersPage() {
       {embedFor && (
         <EmbedSnippetDialog tracker={embedFor} onClose={() => setEmbedFor(null)} />
       )}
-
-      <section className="space-y-4">
-        <SectionHead
-          title={
-            trackers
-              ? t('trackersTitleCount', { count: trackers.length })
-              : t('trackersTitle')
-          }
-          meta={
-            neverFiredCount > 0 ? t('neverFiredCount', { count: neverFiredCount }) : undefined
-          }
-          actions={
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              {t('addTracker')}
-            </Button>
-          }
-          divider={false}
-        />
-
-        {trackers === null ? (
-          <CardGridSkeleton count={3} />
-        ) : trackers.length === 0 ? (
-          <EmptyCallout title={t('emptyTitle')} body={t('emptyBody')} />
-        ) : (
-          <CardGrid>
-            {trackers.map((tr) => (
-              <TrackerRow
-                key={tr.id}
-                tracker={tr}
-                viewSummary={viewsSummary[tr.id] ?? null}
-                onEdit={() => setEditing(tr)}
-                onShowEmbed={() => setEmbedFor(tr)}
-                onRotateKey={() => {
-                  void rotateKey(tr);
-                }}
-                onRotateIdentity={() => {
-                  void rotateIdentity(tr);
-                }}
-                onRevoke={() => {
-                  void revoke(tr);
-                }}
-              />
-            ))}
-          </CardGrid>
-        )}
-      </section>
-    </>
+    </SettingsColumn>
   );
+}
+
+function originHost(origin: string): string {
+  try {
+    return new URL(origin).host || origin;
+  } catch {
+    return origin;
+  }
 }
 
 function TrackerRow({
@@ -278,78 +316,60 @@ function TrackerRow({
   viewSummary,
   onEdit,
   onShowEmbed,
-  onRotateKey,
-  onRotateIdentity,
-  onRevoke,
 }: {
   tracker: TrackerSummary;
   viewSummary: TrackerViewSummary | null;
   onEdit: () => void;
   onShowEmbed: () => void;
-  onRotateKey: () => void;
-  onRotateIdentity: () => void;
-  onRevoke: () => void;
 }) {
   const t = useTranslations('dashboard.trackers');
   const tCommon = useTranslations('common');
   const format = useFormatter();
-  const now = useNow();
+  const ago = useRelativeAgo();
   const origins = tracker.allowedOrigins;
-  const qualifier = origins.length > 0 ? origins[0] : t('anyOrigin');
+  const host =
+    origins.length > 0
+      ? `${originHost(origins[0]!)}${origins.length > 1 ? ` +${origins.length - 1}` : ''}`
+      : t('anyOrigin');
   const hasFired = tracker.lastUsedAt !== null;
-  const status = hasFired ? (
-    <StatusLine
-      tone="active"
-      label={t('status.receiving', {
-        time: format.relativeTime(new Date(tracker.lastUsedAt!), now),
-      })}
-    />
-  ) : (
-    <StatusLine tone="pending" label={t('status.neverFired')} />
-  );
+  const status = hasFired
+    ? t('status.receiving', { time: ago(tracker.lastUsedAt!) })
+    : t('status.neverFired');
   const totalViews = viewSummary?.totalViews ?? 0;
-  const points = viewSummary?.points ?? [];
 
   return (
-    <SettingsCard
-      kind={t('kindWebsite')}
-      name={tracker.name}
-      qualifier={qualifier}
-      status={status}
-      accent={hasFired ? undefined : 'pending'}
-      footerAction={
+    <SettingsRow
+      title={tracker.name}
+      description={
         <>
-          <Button variant="outline" size="sm" onClick={onEdit}>
-            {tCommon('edit')}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onShowEmbed}>
-            {hasFired ? t('showEmbed') : t('install')}
-          </Button>
+          <span className="block">
+            {host}
+            {tracker.keyPrefix ? (
+              <>
+                {' · '}
+                <span className="font-mono text-[13px]">{tracker.keyPrefix}…</span>
+              </>
+            ) : null}
+          </span>
+          <span className="mt-0.5 block text-[13px] leading-[1.45]">
+            <span className={hasFired ? undefined : 'text-warning'}>{status}</span>
+            {' · '}
+            <span className="font-mono tabular-nums text-ink dark:text-foreground">
+              {format.number(totalViews)}
+            </span>{' '}
+            {t('viewsLabel')}
+          </span>
         </>
       }
-      menu={
-        <CardMenu label={t('moreActions')}>
-          <DropdownMenuItem onClick={onRotateKey}>{t('rotateKey')}</DropdownMenuItem>
-          <DropdownMenuItem onClick={onRotateIdentity}>{t('rotateIdentity')}</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive" onClick={onRevoke}>
-            {t('revoke')}
-          </DropdownMenuItem>
-        </CardMenu>
+      action={
+        <>
+          <SettingsRowAction onClick={onShowEmbed}>
+            {hasFired ? t('showEmbed') : t('install')}
+          </SettingsRowAction>
+          <SettingsRowAction onClick={onEdit}>{tCommon('edit')}</SettingsRowAction>
+        </>
       }
-    >
-      <div className="flex items-baseline gap-1.5">
-        <span className="font-serif text-[26px] leading-none tracking-tight text-ink dark:text-foreground">
-          {totalViews.toLocaleString()}
-        </span>
-        <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
-          {t('viewsLabel')}
-        </span>
-      </div>
-      <div className="mt-2">
-        <Sparkline points={points} />
-      </div>
-    </SettingsCard>
+    />
   );
 }
 
@@ -482,7 +502,7 @@ function CreateTrackerDialog({
                   aria-invalid={originsError ? true : undefined}
                 />
                 {originsError && (
-                  <p className="text-sm text-destructive" role="alert">
+                  <p className="text-[14.5px] text-destructive" role="alert">
                     {originsError}
                   </p>
                 )}
@@ -520,10 +540,16 @@ function EditTrackerDialog({
   tracker,
   onOpenChange,
   onSaved,
+  onRotateKey,
+  onRotateIdentity,
+  onRevoke,
 }: {
   tracker: TrackerSummary;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
+  onRotateKey: () => void;
+  onRotateIdentity: () => void;
+  onRevoke: () => void;
 }) {
   const t = useTranslations('dashboard.trackers');
   const tCommon = useTranslations('common');
@@ -618,12 +644,24 @@ function EditTrackerDialog({
               aria-invalid={originsError ? true : undefined}
             />
             {originsError && (
-              <p className="text-sm text-destructive" role="alert">
+              <p className="text-[14.5px] text-destructive" role="alert">
                 {originsError}
               </p>
             )}
           </FormField>
           {submitError && <FormError detail={submitError} />}
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t-[1px] border-rule-soft pt-4 dark:border-rule-on-dark">
+            <SettingsRowAction onClick={onRotateKey} disabled={saving}>
+              {t('rotateKey')}
+            </SettingsRowAction>
+            <SettingsRowAction onClick={onRotateIdentity} disabled={saving}>
+              {t('rotateIdentity')}
+            </SettingsRowAction>
+            <SettingsRowAction tone="destructive" onClick={onRevoke} disabled={saving}>
+              {t('revoke')}
+            </SettingsRowAction>
+          </div>
 
           <DialogFooter className={dialogFooterClass}>
             <Button
@@ -803,7 +841,7 @@ function EmbedSnippetDialog({
         <div className="space-y-8 py-2">
           <div className="space-y-3">
             <Label className={dialogLabelClass}>{t('embed.scriptLabel')}</Label>
-            <pre className="overflow-x-auto border border-ink bg-paper-deep px-3.5 py-2.5 font-mono text-xs text-ink dark:border-rule-on-dark dark:bg-secondary dark:text-foreground">
+            <pre className="overflow-x-auto rounded-card bg-paper-deep px-3.5 py-2.5 font-mono text-[13px] text-ink dark:bg-secondary dark:text-foreground">
               {scriptSnippet}
             </pre>
             <Button variant="outline" size="sm" onClick={() => snippetCopy.copy(scriptSnippet)}>
@@ -816,7 +854,7 @@ function EmbedSnippetDialog({
           <div className="space-y-3">
             <Label className={dialogLabelClass}>{t('embed.hashLabel')}</Label>
             <p className={dialogHintClass}>{t('embed.hashHint')}</p>
-            <div className="flex w-fit border-[1px] border-ink dark:border-foreground">
+            <div className="flex w-fit rounded-full bg-paper-deep p-1 gap-1 dark:bg-white/[0.06]">
               {HASH_SNIPPETS.map((s) => {
                 const active = s.language === language;
                 return (
@@ -825,10 +863,10 @@ function EmbedSnippetDialog({
                     type="button"
                     onClick={() => setLanguage(s.language)}
                     className={cn(
-                      'w-24 h-7 px-2.5 font-mono text-[11px] font-medium uppercase tracking-eyebrow border-r-[1px] border-rule-soft last:border-r-0 transition-colors duration-fast ease-munin',
+                      'w-24 h-7 rounded-full px-2.5 text-[13px] font-medium transition-colors duration-fast ease-munin',
                       active
-                        ? 'bg-ink text-paper dark:bg-foreground dark:text-background'
-                        : 'bg-paper hover:bg-paper-deep dark:bg-card dark:hover:bg-secondary',
+                        ? 'bg-paper text-ink shadow-sm dark:bg-secondary dark:text-foreground'
+                        : 'text-ink-mute hover:text-ink dark:text-foreground/70 dark:hover:text-foreground',
                     )}
                   >
                     {s.label}
@@ -836,7 +874,7 @@ function EmbedSnippetDialog({
                 );
               })}
             </div>
-            <pre className="overflow-x-auto border border-ink bg-paper-deep px-3.5 py-2.5 font-mono text-xs text-ink dark:border-rule-on-dark dark:bg-secondary dark:text-foreground">
+            <pre className="overflow-x-auto rounded-card bg-paper-deep px-3.5 py-2.5 font-mono text-[13px] text-ink dark:bg-secondary dark:text-foreground">
               {hashSnippet}
             </pre>
             <Button variant="outline" size="sm" onClick={() => hashCopy.copy(hashSnippet)}>

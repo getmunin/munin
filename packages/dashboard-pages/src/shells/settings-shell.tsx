@@ -1,87 +1,132 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, Menu } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import {
+  Activity,
+  Blocks,
+  Bot,
+  Building2,
+  ChartLine,
+  Gauge,
+  KeyRound,
+  MessagesSquare,
+  ScrollText,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { PageSpinner, Sheet, SheetContent, SheetTitle, cn } from '@getmunin/ui';
+import { PageSpinner, cn } from '@getmunin/ui';
 import { isOwnerOrAdmin, useActiveRole } from '../auth/use-active-role';
 import { Link, usePathname, useRouter } from '../i18n-navigation';
-import { settingsGroupsForRole, type SettingsSubNavGroup } from '../nav/settings-groups';
+import { useDocumentTitleDetail } from '../components/document-title';
+import {
+  settingsGroupsForRole,
+  type SettingsIcon,
+  type SettingsSubNavGroup,
+} from '../nav/settings-groups';
 import { useOpenAlertSources } from '../lib/use-open-alert-sources';
+
+const SETTINGS_ICONS: Record<SettingsIcon, LucideIcon> = {
+  account: Building2,
+  team: Users,
+  ai: Sparkles,
+  channels: MessagesSquare,
+  sending: Send,
+  integrations: Blocks,
+  trackers: ChartLine,
+  privacy: ShieldCheck,
+  apiKeys: KeyRound,
+  agents: Bot,
+  endUsers: UserRound,
+  usage: Gauge,
+  activity: Activity,
+  auditLog: ScrollText,
+};
 
 export interface SettingsShellProps {
   groups: SettingsSubNavGroup[];
   children: ReactNode;
 }
 
+function scrollActiveIntoView(el: HTMLAnchorElement | null) {
+  el?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
 export function SettingsShell({ groups, children }: SettingsShellProps) {
   const router = useRouter();
   const pathname = usePathname();
   const tNav = useTranslations('nav');
-  const tSettings = useTranslations('dashboard.settings');
   const tGroups = useTranslations('dashboard.settings.groups');
   const { role, loading } = useActiveRole();
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const isAdmin = isOwnerOrAdmin(role);
   const visibleGroups = settingsGroupsForRole(groups, isAdmin);
   const openAlertSources = useOpenAlertSources(!loading && isAdmin);
+  const activeSetting = visibleGroups
+    .flatMap((group) => group.items)
+    .find((item) => pathname.startsWith(item.href));
+  useDocumentTitleDetail(activeSetting ? tNav(activeSetting.labelKey) : null);
 
   useEffect(() => {
     if (loading || isAdmin) return;
     router.replace('/dashboard/conversations');
   }, [loading, isAdmin, router]);
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
   if (loading || !isAdmin) {
     return <PageSpinner className="min-h-screen bg-background" />;
   }
 
-  const backLink = (
-    <Link
-      href="/dashboard"
-      className="group inline-flex items-center gap-2.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-soft transition-colors duration-fast ease-munin hover:text-cobalt dark:text-foreground/80 dark:hover:text-cobalt-soft"
-    >
-      <ArrowLeft
-        aria-hidden
-        className="relative -top-px size-[15px] transition-transform duration-base ease-munin group-hover:-translate-x-0.5"
-      />
-      <span>{tSettings('backToOverview')}</span>
-    </Link>
-  );
-
   const navTree = (
-    <nav className="flex flex-col gap-6">
-      {visibleGroups.map((group) => (
-        <div key={group.groupKey}>
-          <p className="mb-2 px-5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+    <nav aria-label={tNav('settings')} className="flex flex-col">
+      {visibleGroups.map((group, index) => (
+        <div
+          key={group.groupKey}
+          className={cn(
+            index > 0 && 'mt-5 border-t border-rule-soft pt-5 dark:border-rule-on-dark',
+          )}
+        >
+          <p className="mb-2 px-3 text-[13px] font-semibold text-ink-label dark:text-foreground/70">
             {tGroups(group.groupKey)}
           </p>
-          <ul className="space-y-px">
+          <ul className="space-y-0.5">
             {group.items.map((item) => {
               const active = pathname.startsWith(item.href);
               const needsAttention = !!item.alertSource && openAlertSources.has(item.alertSource);
+              const Icon = item.icon ? SETTINGS_ICONS[item.icon] : null;
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'flex items-center justify-between gap-2 border-l-[3px] py-2 pl-[17px] pr-5 text-[14.5px] transition-colors duration-fast ease-munin',
+                      'flex items-center gap-2.5 rounded-full px-3 py-2 text-[14.5px] transition-colors duration-fast ease-munin',
                       active
-                        ? 'border-cobalt bg-paper text-ink dark:border-cobalt-soft dark:bg-card dark:text-foreground'
-                        : 'border-transparent text-ink-soft hover:text-ink dark:text-foreground/70 dark:hover:text-foreground',
+                        ? 'bg-paper-deep font-medium text-ink dark:bg-white/[0.08] dark:text-foreground'
+                        : 'text-ink-soft hover:bg-paper-deep hover:text-ink dark:text-foreground/70 dark:hover:bg-white/[0.08] dark:hover:text-foreground',
                     )}
                   >
-                    {tNav(item.labelKey)}
+                    {Icon ? (
+                      <Icon
+                        aria-hidden
+                        strokeWidth={1.75}
+                        className={cn(
+                          'size-4 shrink-0',
+                          active ? 'text-ink dark:text-foreground' : 'text-ink-mute dark:text-foreground/55',
+                        )}
+                      />
+                    ) : (
+                      <span aria-hidden className="size-4 shrink-0" />
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{tNav(item.labelKey)}</span>
                     {needsAttention ? (
                       <span className="flex items-center">
                         <span
                           aria-hidden
-                          className="size-[7px] rounded-full bg-amber-500 dark:bg-amber-400"
+                          className="size-[7px] rounded-full bg-warning"
                         />
                         <span className="sr-only">{tNav('needsAttention')}</span>
                       </span>
@@ -97,47 +142,47 @@ export function SettingsShell({ groups, children }: SettingsShellProps) {
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-paper dark:bg-background">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-ink bg-bone px-4 md:hidden dark:border-rule-on-dark dark:bg-background">
-        {backLink}
-        <button
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          aria-label={tNav('openMenu')}
-          aria-expanded={mobileOpen}
-          className="ml-auto flex items-center gap-2.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label"
-        >
+    <div className="flex min-h-full gap-10 px-5 pb-[90px] pt-[26px] md:px-8">
+      <aside className="sticky top-[26px] hidden w-[232px] shrink-0 self-start lg:block">
+        <p className="mb-5 px-3 text-[22px] font-semibold leading-tight tracking-title text-ink dark:text-foreground">
           {tNav('settings')}
-          <Menu aria-hidden className="size-4 text-ink dark:text-foreground" />
-        </button>
-      </header>
+        </p>
+        {navTree}
+      </aside>
 
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden min-h-0 w-[280px] shrink-0 flex-col border-r border-ink bg-bone md:flex dark:border-rule-on-dark dark:bg-secondary">
-          <div className="flex flex-col gap-3 px-5 pb-5 pt-5">
-            {backLink}
-            <span className="font-serif text-[34px] font-normal leading-none tracking-tight text-ink dark:text-foreground">
-              {tNav('settings')}
-            </span>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto py-2">{navTree}</div>
-        </aside>
-
-        <div className="min-h-0 min-w-0 flex-1 space-y-10 overflow-y-auto bg-paper px-5 pb-10 pt-8 md:px-8 dark:bg-background">
-          {children}
-        </div>
+      <div className="min-w-0 flex-1 space-y-8">
+        <nav
+          aria-label={tNav('settings')}
+          className="-mx-5 overflow-x-auto px-5 [mask-image:linear-gradient(to_right,transparent,black_20px,black_calc(100%-20px),transparent)] [scrollbar-width:none] md:-mx-8 md:px-8 lg:hidden [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="flex w-max gap-1.5 py-0.5">
+            {visibleGroups.flatMap((group) => group.items).map((item) => {
+              const active = pathname.startsWith(item.href);
+              const Icon = item.icon ? SETTINGS_ICONS[item.icon] : null;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    ref={active ? scrollActiveIntoView : undefined}
+                    className={cn(
+                      'flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[14.5px] transition-colors duration-fast ease-munin',
+                      active
+                        ? 'bg-ink font-medium text-paper dark:bg-foreground dark:text-background'
+                        : 'bg-paper-deep text-ink-soft hover:text-ink dark:bg-white/[0.08] dark:text-foreground/75 dark:hover:text-foreground',
+                    )}
+                  >
+                    {Icon ? <Icon aria-hidden strokeWidth={1.75} className="size-4 shrink-0" /> : null}
+                    {tNav(item.labelKey)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        {children}
       </div>
 
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="max-w-[320px] border-0 p-0">
-          <div className="flex h-full flex-col bg-bone dark:bg-secondary">
-            <SheetTitle className="px-5 pb-2 pt-5 font-serif text-2xl font-normal tracking-tight text-ink dark:text-foreground">
-              {tNav('settings')}
-            </SheetTitle>
-            <div className="min-h-0 flex-1 overflow-y-auto py-2">{navTree}</div>
-          </div>
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }

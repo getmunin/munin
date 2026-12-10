@@ -1,12 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Pill, cn } from '@getmunin/ui';
+import { UserRound } from 'lucide-react';
+import { cn } from '@getmunin/ui';
 import { useRelative } from '../../lib/use-relative';
 import type { QueueItemDto } from './conversation-queue';
 import { initialsOf } from '../../lib/initials';
 import { customerLabel } from './inbox-helpers';
 import { QueueRow, RowTime } from './queue-row';
+import { ChannelIcon } from './channel-icon';
 
 function ClaimFace({
   claim,
@@ -17,23 +19,30 @@ function ClaimFace({
   viewerUserId: string | null;
   showUnclaimed?: boolean;
 }) {
+  const t = useTranslations('dashboard.console.queue');
   if (!claim) {
     if (!showUnclaimed) return null;
+    const label = t('stateUnclaimed');
     return (
       <span
-        aria-hidden
-        className="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-dashed border-ink-mute font-mono text-[10px] text-ink-mute"
+        role="img"
+        aria-label={label}
+        title={label}
+        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-dashed border-ink-mute text-ink-mute"
       >
-        —
+        <UserRound aria-hidden className="size-3.5" strokeWidth={1.75} />
       </span>
     );
   }
   const isYou = claim.holderId === viewerUserId;
+  const label = isYou ? t('claimYou') : t('stateOwnedBy', { name: claim.holderName ?? t('teammate') });
   return (
     <span
-      title={claim.holderName ?? undefined}
+      role="img"
+      aria-label={label}
+      title={label}
       className={cn(
-        'flex size-[22px] shrink-0 items-center justify-center rounded-full font-mono text-[10px]',
+        'flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-medium',
         isYou
           ? 'bg-ink text-paper dark:bg-foreground dark:text-background'
           : 'bg-ink-mute text-paper dark:text-ink',
@@ -48,13 +57,11 @@ export function ConversationRow({
   item,
   active,
   viewerUserId,
-  faded,
   onSelect,
 }: {
   item: QueueItemDto;
   active: boolean;
   viewerUserId: string | null;
-  faded?: boolean;
   onSelect: () => void;
 }) {
   const t = useTranslations('dashboard.console.queue');
@@ -64,21 +71,16 @@ export function ConversationRow({
   return (
     <QueueRow
       active={active}
-      faded={faded}
       onSelect={onSelect}
-      code={
-        <Pill tone="ink" marker="none">
-          {item.channelType}
-        </Pill>
-      }
-      emphasizeTitle={showsAttention}
+      codeWidth="icon"
+      code={<ChannelIcon channelType={item.channelType} />}
       title={`${customerLabel(
         { name: item.customerName, email: item.customerEmail, phone: item.customerPhone },
         t('anonymous'),
       )}${(item.translatedSubject ?? item.subject) ? ` — ${item.translatedSubject ?? item.subject}` : ''}`}
       meta={
         item.lastInboundPreview || (
-          <span className="italic text-ink-mute/80 dark:text-foreground/40">{t('noMessage')}</span>
+          <span className="text-ink-mute/80 dark:text-foreground/40">{t('noMessage')}</span>
         )
       }
       trailing={

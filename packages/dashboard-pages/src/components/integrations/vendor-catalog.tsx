@@ -118,13 +118,13 @@ export function VendorIcon({
   const Mark = VENDOR_PRESENTATION[vendor]?.Mark;
   return (
     <div
-      className="flex flex-none items-center justify-center border-[1px] border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary"
+      className="flex flex-none items-center justify-center rounded-md bg-paper-deep dark:bg-secondary"
       style={{ width: size, height: size }}
     >
       {Mark ? (
         <Mark style={{ width: markSize, height: markSize }} />
       ) : (
-        <span className="font-serif text-ink dark:text-foreground" style={{ fontSize: markSize * 0.8 }}>
+        <span className="text-ink dark:text-foreground font-semibold tracking-tight" style={{ fontSize: markSize * 0.8 }}>
           {label.charAt(0).toUpperCase()}
         </span>
       )}

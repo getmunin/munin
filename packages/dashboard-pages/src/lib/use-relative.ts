@@ -18,6 +18,16 @@ export function useRelative(): (iso: string) => string {
   );
 }
 
+export function useRelativeAgo(): (iso: string) => string {
+  const t = useTranslations('dashboard.overview.relative');
+  const relative = useRelative();
+  return useCallback(
+    (iso: string): string =>
+      Date.now() - new Date(iso).getTime() < 60_000 ? t('justNow') : t('ago', { when: relative(iso) }),
+    [t, relative],
+  );
+}
+
 export function useCountdown(): (iso: string) => string {
   const t = useTranslations('dashboard.overview.relative');
   return useCallback(

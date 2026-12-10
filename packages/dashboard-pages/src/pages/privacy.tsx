@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { Hero } from '@getmunin/ui';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
@@ -11,12 +10,12 @@ import { Skeleton } from '../components/skeleton';
 import {
   CheckboxRow,
   RadioRow,
-  RowGroup,
-  RowGroupItem,
   SaveButton,
   SettingsColumn,
   SettingsFieldNote,
   SettingsLabel,
+  SettingsPageHeader,
+  SettingsRows,
   SettingsSection,
   SETTINGS_MEASURE_FIELD,
 } from '../components/settings/scaffold';
@@ -112,35 +111,36 @@ export function PrivacyPage() {
     );
   }
 
+  const detectorsSectionProps = {
+    title: t('sectionTitle'),
+    meta: loaded
+      ? t('sectionMeta', { count: detectors.length, total: loaded.availableDetectors.length })
+      : undefined,
+    description: t('detectorsHint'),
+  };
+
   return (
     <SettingsColumn>
-      <Hero
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <SettingsSection
-        title={t('sectionTitle')}
-        meta={
-          loaded
-            ? t('sectionMeta', { count: detectors.length, total: loaded.availableDetectors.length })
-            : undefined
-        }
-        help={t('detectorsHint')}
-      >
-        {loaded === null ? (
-          <div role="status" aria-busy="true" className="space-y-4">
+      {loaded === null ? (
+        <SettingsSection {...detectorsSectionProps}>
+          <div role="status" aria-busy="true" className="space-y-2 py-[22px]">
             <span className="sr-only">{tCommon('loading')}</span>
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-24" />
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
           </div>
-        ) : (
-          <form className="space-y-5" onSubmit={(e) => void submit(e)}>
-            <RowGroup>
+        </SettingsSection>
+      ) : (
+        <form className="[&>*+*]:mt-14" onSubmit={(e) => void submit(e)}>
+          <SettingsSection {...detectorsSectionProps}>
+            <SettingsRows>
               {loaded.availableDetectors.map((detector) => (
-                <RowGroupItem key={detector}>
+                <div key={detector} className="py-[22px]">
                   <CheckboxRow
                     checked={detectors.includes(detector)}
                     onChange={() => toggle(detector)}
@@ -148,16 +148,18 @@ export function PrivacyPage() {
                     title={t(`detectors.${detector}.name`)}
                     description={t(`detectors.${detector}.hint`)}
                   />
-                </RowGroupItem>
+                </div>
               ))}
-            </RowGroup>
+            </SettingsRows>
+          </SettingsSection>
 
-            <fieldset className="space-y-2">
-              <legend className="text-[12.5px] font-semibold text-ink dark:text-foreground">
-                {t('policyLabel')}
-              </legend>
-              {loaded.configured ? null : <SettingsFieldNote>{t('policyPickHint')}</SettingsFieldNote>}
-              <div>
+          <SettingsSection
+            title={t('policyLabel')}
+            description={loaded.configured ? undefined : t('policyPickHint')}
+          >
+            <fieldset>
+              <legend className="sr-only">{t('policyLabel')}</legend>
+              <div className="border-y border-rule-soft dark:border-rule-on-dark [&>label]:py-4">
                 {POLICIES.map((option) => (
                   <RadioRow
                     key={option}
@@ -173,7 +175,7 @@ export function PrivacyPage() {
             </fieldset>
 
             {confidenceApplies ? (
-              <div className="space-y-2">
+              <div className="mt-6 space-y-2">
                 <SettingsLabel htmlFor="redaction-confidence">
                   {t('confidenceLabel')}
                 </SettingsLabel>
@@ -190,50 +192,50 @@ export function PrivacyPage() {
                     </option>
                   ))}
                 </NativeSelect>
-                <SettingsFieldNote>
-                  {t(`confidenceHint.${minConfidence}`)} {t('scopeNote')}
-                </SettingsFieldNote>
+                <SettingsFieldNote>{t(`confidenceHint.${minConfidence}`)}</SettingsFieldNote>
               </div>
-            ) : (
-              <SettingsFieldNote>{t('scopeNote')}</SettingsFieldNote>
-            )}
-
-            {loaded.configured ? null : (
-              <p className="flex max-w-[520px] items-start gap-2.5 text-[12.5px] leading-[1.45] text-ink dark:text-foreground">
-                <span
-                  aria-hidden
-                  className="mt-[5px] size-[7px] shrink-0 rounded-full bg-amber-500 dark:bg-amber-400"
-                />
-                {t('unconfiguredNote')}
-              </p>
-            )}
-
-            {error ? (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
             ) : null}
 
-            <div className="flex items-center gap-3">
-              <SaveButton
-                type="submit"
-                dirty={dirty}
-                saving={saving}
-                label={tCommon('save')}
-                savingLabel={tCommon('saving')}
-              />
-              {policy === null ? (
-                <span className="text-sm text-ink-mute">{t('choosePolicyFirst')}</span>
+            <div className="mt-6 space-y-4">
+              <SettingsFieldNote>{t('scopeNote')}</SettingsFieldNote>
+
+              {loaded.configured ? null : (
+                <p className="flex max-w-[560px] items-start gap-2.5 text-[14.5px] leading-[1.5] text-ink dark:text-foreground">
+                  <span
+                    aria-hidden
+                    className="mt-[7px] size-[7px] shrink-0 rounded-full bg-warning"
+                  />
+                  {t('unconfiguredNote')}
+                </p>
+              )}
+
+              {error ? (
+                <p className="text-[14.5px] text-destructive" role="alert">
+                  {error}
+                </p>
               ) : null}
-              {savedAt && !dirty && !error ? (
-                <span key={savedAt} className="text-sm text-ink-mute">
-                  {tCommon('saved')}
-                </span>
-              ) : null}
+
+              <div className="flex items-center gap-3">
+                <SaveButton
+                  type="submit"
+                  dirty={dirty}
+                  saving={saving}
+                  label={tCommon('save')}
+                  savingLabel={tCommon('saving')}
+                />
+                {policy === null ? (
+                  <span className="text-[13px] text-ink-mute">{t('choosePolicyFirst')}</span>
+                ) : null}
+                {savedAt && !dirty && !error ? (
+                  <span key={savedAt} className="text-[13px] text-ink-mute">
+                    {tCommon('saved')}
+                  </span>
+                ) : null}
+              </div>
             </div>
-          </form>
-        )}
-      </SettingsSection>
+          </SettingsSection>
+        </form>
+      )}
     </SettingsColumn>
   );
 }

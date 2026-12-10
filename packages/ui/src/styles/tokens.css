@@ -1,85 +1,102 @@
+/* Munin on the Threll 2.0 system: true-neutral greys, white page, grey
+   planes for depth, pill controls, Geist + JetBrains Mono. Munin cobalt
+   takes the brand role Threll gives Orchid (links, focus, selected states,
+   badges); primary buttons stay a near-black ink pill. Token names are kept
+   from the editorial system so existing utilities keep resolving. */
 :root {
   /* Raw RGB triples — used by Tailwind utilities that need alpha modifiers
      (e.g. bg-ink/40). Wrap with rgb() in CSS to use as a color. */
-  --munin-bone: 232 228 220;        /* #E8E4DC — page bg, warm bone paper */
-  --munin-paper: 251 250 247;       /* #FBFAF7 — primary surface */
-  --munin-paper-deep: 240 238 232;  /* #F0EEE8 — alt surface */
-  --munin-ink: 15 20 25;            /* #0F1419 — dark surface + body text */
+  --munin-bone: 245 245 245;        /* #F5F5F5 — sunken plane behind auth and standalone pages */
+  --munin-paper: 255 255 255;       /* #FFFFFF — the page, white top to bottom */
+  --munin-paper-deep: 245 245 245;  /* #F5F5F5 — surface-sunken: cards, panels, fields, tab tracks */
+  --munin-paper-deeper: 240 240 240; /* #F0F0F0 — surface-sunken-strong: hover fill of a flat card */
+  --munin-ink: 13 13 13;            /* #0D0D0D — ink: headings, the primary pill, inverse overlays */
 
-  --munin-fg-1: 15 20 25;           /* #0F1419 — primary text */
-  --munin-fg-2: 61 66 74;           /* #3D424A — secondary text */
-  --munin-fg-3: 94 100 108;         /* #5E646C — metadata, mute */
+  --munin-fg-1: 13 13 13;           /* #0D0D0D — text-display */
+  --munin-fg-2: 61 61 61;           /* #3D3D3D — body and secondary text */
+  --munin-fg-3: 107 107 107;        /* #6B6B6B — muted; one step darker than Threll bone-600 so it clears AA on the grey plane too */
 
-  /* Labels are the smallest type in the console — mono, uppercase, tracked
-     out, 10px. At that size the mute ramp above measures AA but reads as
-     grey noise, so the label tier gets its own colour and its own dark
-     value rather than borrowing fg-2 plus a per-site dark: override. */
-  --munin-fg-label: 61 66 74;       /* #3D424A — mono uppercase labels */
-  --munin-fg-on-dark-1: 251 250 247;
-  --munin-fg-on-dark-2: 244 239 230; /* used at 0.75 alpha in legacy */
+  /* Labels are the smallest type in the console. They read in the body
+     tier rather than the mute tier so short field names never go grey. */
+  --munin-fg-label: 61 61 61;       /* #3D3D3D */
+  --munin-fg-on-dark-1: 255 255 255;
+  --munin-fg-on-dark-2: 229 229 229;
 
-  --munin-accent: 0 89 222;         /* #0059DE — italic emphasis, links */
-  --munin-accent-soft: 127 177 255; /* #7FB1FF — italic on dark */
+  --munin-accent: 0 89 222;         /* #0059DE — Munin blue: links, focus, selected, brand marks */
+  --munin-accent-soft: 127 177 255; /* #7FB1FF — Munin blue on dark */
   --munin-accent-deep: 0 72 184;    /* #0048B8 — hover/pressed */
+  --munin-accent-tint: 230 239 252; /* #E6EFFC — small marks only: badges, icon tiles, selected rows */
 
   /* Conversation identity — one colour per role, never per mood.
      Self is ink (--munin-ink); the agent is hueless (--munin-fg-3 on
-     --munin-paper-deep); the counterparty is the only human wearing a hue.
+     --munin-agent-tint); the counterparty is the only human wearing a hue.
      Cobalt above stays an action, not an identity. */
   --munin-verdigris: 27 113 83;      /* #1B7153 — the counterparty */
   --munin-verdigris-soft: 98 195 156; /* #62C39C — counterparty on dark */
   --munin-verdigris-tint: 227 245 236; /* #E3F5EC — counterparty bubble */
 
-  /* The agent has no hue to spend, so its tint spends temperature: every
-     Munin surface is warm, the agent tint is cool. Must read on all four
-     surfaces — paper, paper-deep, bone, ink. Was paper-deep, which vanished
-     into its own background on any paper-deep thread. */
-  --munin-agent-tint: 220 226 232;         /* #DCE2E8 — agent bubble */
+  /* The agent has no hue to spend, so its tint spends temperature: the
+     page is neutral, the agent tint is cool. Must read on white, the grey
+     plane and ink. */
+  --munin-agent-tint: 226 231 237;         /* #E2E7ED — agent bubble */
   --munin-agent-tint-on-dark: 30 37 44;    /* #1E252C — agent bubble on ink */
 
-  --munin-auth-navy: 42 63 88;        /* #2A3F58 — primary CTA on auth pages */
-  --munin-auth-navy-hover: 31 47 68;  /* #1F2F44 */
+  /* Threll status ramps: success is cyan, never green; warning is gold. */
+  --munin-success: 5 106 104;          /* #056A68 — aurora-700, text-safe cyan */
+  --munin-success-tint: 230 252 251;   /* #E6FCFB — aurora-100 */
+  --munin-warning: 110 98 8;           /* #6E6208 — signal-700, text-safe gold */
+  --munin-warning-tint: 251 249 230;   /* #FBF9E6 — signal-100 */
+
+  /* Kept for callers that still name it: the auth CTA is the ink pill now. */
+  --munin-auth-navy: 13 13 13;        /* #0D0D0D */
+  --munin-auth-navy-hover: 28 28 28;  /* #1C1C1C */
 
   /* The alert family is a set: the ink is legible on the bg *and* on the
      page, because callers use it both ways (a tinted callout, and a bare
      eyebrow or inline clause on the surface itself). All three therefore
-     need a dark value — a light-only maroon reaches 1.65:1 on ink. */
-  --munin-alert-bad-bg: 236 211 203;     /* #ECD3CB */
-  --munin-alert-bad-ink: 110 31 18;      /* #6E1F12 */
-  --munin-alert-bad-border: 184 73 58;   /* #B8493A */
+     need a dark value. Ember leans warm so danger never reads as a tint. */
+  --munin-alert-bad-bg: 255 231 227;     /* #FFE7E3 — ember-100 */
+  --munin-alert-bad-ink: 160 0 32;       /* #A00020 — ember-700 */
+  --munin-alert-bad-border: 209 0 42;    /* #D1002A — ember-600 */
 
-  --munin-invite-good-bg: 212 226 182;   /* #D4E2B6 */
-  --munin-invite-good-ink: 74 106 31;    /* #4A6A1F */
-  --munin-invite-bad-bg: 236 211 203;    /* #ECD3CB */
-  --munin-invite-bad-ink: 138 42 26;     /* #8A2A1A */
+  --munin-invite-good-bg: 230 252 251;   /* #E6FCFB */
+  --munin-invite-good-ink: 5 106 104;    /* #056A68 */
+  --munin-invite-bad-bg: 255 231 227;    /* #FFE7E3 */
+  --munin-invite-bad-ink: 160 0 32;      /* #A00020 */
 
-  --munin-rule-soft-alpha: 0.09;    /* hairline rule alpha on light — tuned for 1px rules */
-  --munin-rule-on-dark-alpha: 0.13; /* hairline rule alpha on dark — tuned for 1px rules */
+  --munin-rule-soft-alpha: 0.08;    /* border-hairline on light — surfaces separate by fill first */
+  --munin-rule-on-dark-alpha: 0.11; /* border-hairline on dark */
 
-  /* Field boundaries carry WCAG 1.4.11 (3:1), so they cannot use the
-     decorative hairline above — an input on a same-coloured card has
-     nothing else to identify it by. Cards, dividers and hairlines keep
-     the soft rule; only form controls take this one. */
-  --munin-rule-field: rgb(var(--munin-ink));
+  /* Field boundaries carry WCAG 1.4.11 (3:1) on both white and the grey
+     plane, so they cannot use the decorative hairline above. Cards,
+     dividers and hairlines keep the soft rule; only form controls take
+     this one. */
+  --munin-rule-field: rgb(138 138 138); /* #8A8A8A */
 
   /* Per-participant identity hues carry their lightness in a variable so
-     one hue reads on both schemes: the fixed 0.55 measured 4.36:1 on paper
-     and 3.35:1 on the dark card, and it is text (author names) and a 2px
-     border, not only a fill. */
+     one hue reads on both schemes. */
   --munin-participant-l: 0.5;
 
-  --munin-serif: 'Instrument Serif', 'Times New Roman', serif;
-  --munin-sans: 'Inter', 'Helvetica Neue', system-ui, sans-serif;
+  --munin-sans: 'Geist', 'Helvetica Neue', system-ui, sans-serif;
+  --munin-serif: var(--munin-sans);
   --munin-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --munin-radius-pill: 999px;
-  --munin-radius-bubble: 14px;
-  --munin-radius-input: 0px;
+  --munin-radius-bubble: 18px;
+  --munin-radius-input: 12px;
+  --munin-radius-field-block: 12px;
+  --munin-radius-card: 16px;
+  --munin-radius-panel: 22px;
 
-  --munin-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --munin-dur-fast: 120ms;
-  --munin-dur-base: 200ms;
-  --munin-dur-slow: 360ms;
+  --munin-ease: cubic-bezier(0.2, 0.7, 0.25, 1);
+  --munin-dur-fast: 160ms;
+  --munin-dur-base: 240ms;
+  --munin-dur-slow: 420ms;
+
+  --munin-shadow-sm: 0 1px 2px rgba(13, 13, 13, 0.04);
+  --munin-shadow-md: 0 2px 6px rgba(13, 13, 13, 0.05), 0 8px 18px rgba(13, 13, 13, 0.05);
+  --munin-shadow-lg: 0 6px 14px rgba(13, 13, 13, 0.06), 0 20px 48px rgba(13, 13, 13, 0.1);
+  --munin-shadow-xl: 0 12px 28px rgba(13, 13, 13, 0.08), 0 40px 90px rgba(13, 13, 13, 0.14);
 
   color-scheme: light;
 
@@ -89,9 +106,9 @@
      whole declaration when the variable already holds a finished colour.
      Keep these three-number, and derive the plain alias below from them. */
   --foreground-rgb: var(--munin-fg-1);
-  --card-rgb: var(--munin-paper);
+  --card-rgb: var(--munin-paper-deep);
   --secondary-rgb: var(--munin-paper-deep);
-  --destructive-rgb: 178 59 59;      /* #b23b3b */
+  --destructive-rgb: 209 0 42;       /* #D1002A — ember-600 */
 
   /* shadcn-compatible aliases — wrapped in rgb() so they work as plain colors */
   --background: rgb(var(--munin-paper));
@@ -111,51 +128,62 @@
   --destructive: rgb(var(--destructive-rgb));
   --destructive-foreground: rgb(var(--munin-paper));
   --border: rgb(var(--munin-ink) / var(--munin-rule-soft-alpha));
-  --input: rgb(var(--munin-ink) / var(--munin-rule-soft-alpha));
+  --input: var(--munin-rule-field);
   --ring: rgb(var(--munin-accent));
-  --radius: 0px;
+  --radius: 16px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
 
-    /* Mute lifts on dark instead of dropping — the light value would land
-       at 3.24:1 on ink, and dark's own lightest surface (--secondary) is
-       the binding one at 4.73:1. */
-    --munin-fg-3: 134 141 151;        /* #868D97 */
-    --munin-fg-label: 194 200 208;    /* #C2C8D0 */
+    /* Mute lifts on dark instead of dropping; the lightest dark surface
+       (--secondary) is the binding one. */
+    --munin-paper-deeper: 40 40 40;   /* #282828 */
+    --munin-fg-3: 144 144 144;        /* #909090 */
+    --munin-fg-label: 180 180 180;    /* #B4B4B4 */
     --munin-rule-field: rgb(var(--munin-fg-on-dark-2) / 0.36);
+    --munin-accent-tint: 16 33 58;    /* #10213A */
+
+    --munin-success: 79 226 223;      /* #4FE2DF — aurora-400 */
+    --munin-success-tint: 11 41 40;   /* #0B2928 */
+    --munin-warning: 226 210 86;      /* #E2D256 — signal-400 */
+    --munin-warning-tint: 41 38 16;   /* #292610 */
 
     --munin-participant-l: 0.74;
 
-    --munin-alert-bad-bg: 51 24 18;        /* #331812 */
-    --munin-alert-bad-ink: 240 167 155;    /* #F0A79B */
-    --munin-alert-bad-border: 210 104 90;  /* #D2685A */
+    --munin-alert-bad-bg: 52 11 19;        /* #340B13 */
+    --munin-alert-bad-ink: 255 85 112;     /* #FF5570 — ember-400 */
+    --munin-alert-bad-border: 230 30 64;   /* #E61E40 */
+
+    --munin-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --munin-shadow-md: 0 2px 6px rgba(0, 0, 0, 0.3), 0 8px 18px rgba(0, 0, 0, 0.3);
+    --munin-shadow-lg: 0 6px 14px rgba(0, 0, 0, 0.35), 0 20px 48px rgba(0, 0, 0, 0.45);
+    --munin-shadow-xl: 0 12px 28px rgba(0, 0, 0, 0.4), 0 40px 90px rgba(0, 0, 0, 0.55);
 
     --foreground-rgb: var(--munin-fg-on-dark-1);
-    --card-rgb: 21 27 34;              /* #151B22 */
-    --secondary-rgb: 28 35 43;         /* #1C232B */
-    --destructive-rgb: 217 106 106;    /* #D96A6A */
+    --card-rgb: 25 25 25;              /* #191919 — surface-sunken on bone-900 */
+    --secondary-rgb: 34 34 34;         /* #222222 */
+    --destructive-rgb: 255 85 112;     /* #FF5570 */
 
     --background: rgb(var(--munin-ink));
     --foreground: rgb(var(--foreground-rgb));
     --card: rgb(var(--card-rgb));
     --card-foreground: rgb(var(--munin-fg-on-dark-1));
-    --popover: rgb(var(--card-rgb));
+    --popover: rgb(28 28 28);
     --popover-foreground: rgb(var(--munin-fg-on-dark-1));
     --primary: rgb(var(--munin-paper));
     --primary-foreground: rgb(var(--munin-ink));
     --secondary: rgb(var(--secondary-rgb));
     --secondary-foreground: rgb(var(--munin-fg-on-dark-1));
     --muted: rgb(var(--secondary-rgb));
-    --muted-foreground: rgb(var(--munin-fg-on-dark-2) / 0.75);
+    --muted-foreground: rgb(var(--munin-fg-3));
     --accent: rgb(var(--secondary-rgb));
     --accent-foreground: rgb(var(--munin-fg-on-dark-1));
     --destructive: rgb(var(--destructive-rgb));
     --destructive-foreground: rgb(var(--munin-ink));
     --border: rgb(var(--munin-fg-on-dark-2) / var(--munin-rule-on-dark-alpha));
-    --input: rgb(var(--munin-fg-on-dark-2) / var(--munin-rule-on-dark-alpha));
+    --input: var(--munin-rule-field);
     --ring: rgb(var(--munin-accent-soft));
   }
 }
@@ -163,9 +191,9 @@
 /* Auth, invitation and consent surfaces paint themselves in fixed light
    paper whatever the OS scheme is, so they must pin the light ramp too:
    the dark overrides above would otherwise put a dark-mode grey on light
-   paper (fg-3 lands at 3.21:1 there) and leave inputs with a near-white
-   1px edge on white. Pinning here, rather than per-site dark: overrides,
-   keeps the opt-out in one place as the palette moves.
+   paper and leave inputs with a near-white 1px edge on white. Pinning
+   here, rather than per-site dark: overrides, keeps the opt-out in one
+   place as the palette moves.
 
    This pins variables, not variants: darkMode is 'media', so a dark: class
    inside a locked subtree still fires. These trees carry none today and
@@ -173,14 +201,28 @@
    the lock, not inside it with overrides. */
 .munin-light-locked {
   color-scheme: light;
-  --munin-fg-2: 61 66 74;
-  --munin-fg-3: 94 100 108;
-  --munin-fg-label: 61 66 74;
-  --munin-rule-field: rgb(var(--munin-ink));
+  --munin-paper-deeper: 240 240 240;
+  --munin-fg-2: 61 61 61;
+  --munin-fg-3: 107 107 107;
+  --munin-fg-label: 61 61 61;
+  --munin-rule-field: rgb(138 138 138);
+  --munin-accent-tint: 230 239 252;
+  --munin-success: 5 106 104;
+  --munin-success-tint: 230 252 251;
+  --munin-warning: 110 98 8;
+  --munin-warning-tint: 251 249 230;
   --munin-participant-l: 0.5;
-  --munin-alert-bad-bg: 236 211 203;
-  --munin-alert-bad-ink: 110 31 18;
-  --munin-alert-bad-border: 184 73 58;
+  --munin-alert-bad-bg: 255 231 227;
+  --munin-alert-bad-ink: 160 0 32;
+  --munin-alert-bad-border: 209 0 42;
+}
+
+/* Threll headlines are one colour and one style: emphasis in a heading
+   comes from what it says. Zero specificity, so an em that sets its own
+   classes still wins. */
+:where(h1, h2, h3, h4, [data-slot="card-title"], [data-slot="dialog-title"], [data-slot="sheet-title"]) em {
+  font-style: normal;
+  color: inherit;
 }
 
 @keyframes munin-pulse-dot {

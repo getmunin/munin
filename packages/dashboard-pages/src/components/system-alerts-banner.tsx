@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Link } from '../i18n-navigation';
+import { cn } from '@getmunin/ui';
+import { Link, usePathname } from '../i18n-navigation';
 import { api, ApiError } from '../api';
 import { isOwnerOrAdmin, useActiveRole } from '../auth/use-active-role';
 import { useRealtime } from '../realtime';
@@ -44,6 +45,7 @@ const DISCONNECT_GRACE_MS = 1500;
 export function SystemAlertsBanner() {
   const t = useTranslations('dashboard.runnerStatusBanner');
   const { role } = useActiveRole();
+  const pathname = usePathname();
   const [alerts, setAlerts] = useState<AlertDto[]>([]);
   const [hasBeenConnected, setHasBeenConnected] = useState(false);
   const [showDisconnected, setShowDisconnected] = useState(false);
@@ -94,24 +96,31 @@ export function SystemAlertsBanner() {
 
   const state = pickState({ showDisconnected, alerts, t });
   if (!state) return null;
+  if (state.cta && pathname === state.cta.href) return null;
   const cta = isOwnerOrAdmin(role) ? state.cta : undefined;
+  const messageClass = 'min-w-0 flex-1 text-[13px] leading-[1.4] max-md:line-clamp-2 md:truncate';
 
   return (
     <div
       role="alert"
       aria-live="polite"
-      className="agent-banner sticky top-0 z-50 h-12 overflow-hidden border-b-[1px] border-ink/20 bg-amber-100 text-ink dark:bg-amber-200/90 dark:text-ink"
+      className="sticky top-0 z-50 border-b border-warning/25 bg-warning-tint text-ink dark:text-foreground"
     >
-      <div className="mx-auto flex h-full items-center gap-4 px-4 md:px-10">
-        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap border-r border-ink/25 pr-3.5 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.16em]">
-          <span className="size-[7px] animate-pulse rounded-full bg-ink" aria-hidden />
-          {state.tag}
+      <div className="mx-auto flex min-h-12 items-center gap-3 px-4 py-2 md:gap-4 md:px-10">
+        <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] font-medium leading-none md:border-r md:border-warning/30 md:pr-3.5">
+          <span className="size-[7px] animate-pulse rounded-full bg-warning" aria-hidden />
+          <span className="max-md:sr-only">{state.tag}</span>
         </span>
-        <span className="min-w-0 flex-1 truncate font-sans text-[13px] leading-[1.4]">{state.message}</span>
+        {cta ? (
+          <Link href={cta.href} className={cn(messageClass, 'underline decoration-warning/50 underline-offset-2 md:hidden')}>
+            {state.message}
+          </Link>
+        ) : null}
+        <span className={cn(messageClass, cta && 'max-md:hidden')}>{state.message}</span>
         {cta && (
           <Link
             href={cta.href}
-            className="hidden h-7 shrink-0 items-center whitespace-nowrap border border-ink bg-transparent px-3 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.14em] text-ink transition-colors hover:bg-ink hover:text-amber-100 md:inline-flex"
+            className="hidden h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-ink px-3 text-[13px] font-medium leading-none text-paper transition-colors hover:bg-ink/85 md:inline-flex dark:bg-foreground dark:text-background"
           >
             {cta.label}
           </Link>
@@ -151,7 +160,7 @@ function pickState(args: {
       tag: t('agentOfflineTag'),
       message: t.rich('agentOfflineMessage', {
         reason: describeProviderReason(primary, t),
-        em: (chunks) => <em className="font-serif text-[14px] italic">{chunks}</em>,
+        em: (chunks) => <span className="font-medium">{chunks}</span>,
       }),
       cta,
     };
@@ -166,7 +175,7 @@ function pickState(args: {
     tag: t('alertOpenTag'),
     message: t.rich('alertOpenMessage', {
       reason,
-      em: (chunks) => <em className="font-serif text-[14px] italic">{chunks}</em>,
+      em: (chunks) => <span className="font-medium">{chunks}</span>,
     }),
     cta,
   };

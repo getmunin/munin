@@ -117,7 +117,7 @@ function AcceptInviteInner({ footer }: { footer: AuthFooter }) {
             primary={
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-2.5 border-[1px] border-ink bg-ink px-[22px] py-3.5 text-[15px] font-medium text-paper transition-colors duration-fast ease-munin hover:border-cobalt-deep hover:bg-cobalt-deep"
+                className="inline-flex items-center gap-2.5 bg-ink px-[22px] py-3.5 text-[14.5px] font-medium text-paper transition-colors duration-fast ease-munin hover:bg-ink/85 rounded-full"
               >
                 {t('goToDashboard')}
                 <ArrowRight className="size-4" strokeWidth={2} />
@@ -143,7 +143,7 @@ function AcceptInviteInner({ footer }: { footer: AuthFooter }) {
             primary={
               <Link
                 href={session ? '/dashboard' : '/login'}
-                className="inline-flex items-center gap-2 border-[1px] border-ink bg-transparent px-[18px] py-3 text-[14px] text-ink transition-colors duration-fast ease-munin hover:bg-ink hover:text-paper"
+                className="inline-flex items-center gap-2 border-[1px] border-ink/15 bg-transparent px-[18px] py-3 text-[14.5px] text-ink transition-colors duration-fast ease-munin hover:bg-paper-deep hover:border-ink/30 rounded-full"
               >
                 <ArrowLeft className="size-3.5" strokeWidth={2} />
                 {session ? t('backToDashboard') : t('goToSignIn')}
@@ -153,7 +153,7 @@ function AcceptInviteInner({ footer }: { footer: AuthFooter }) {
               session ? (
                 <button
                   type="button"
-                  className="bg-transparent text-[14px] text-ink-soft hover:text-ink"
+                  className="bg-transparent text-[14.5px] text-ink-soft hover:text-ink"
                   onClick={() => {
                     void (async () => {
                       await authClient.signOut();
@@ -212,7 +212,7 @@ function InvitationLanding({
       primary={
         <Link
           href={href}
-          className="inline-flex items-center gap-2.5 border-[1px] border-ink bg-ink px-[22px] py-3.5 text-[15px] font-medium text-paper transition-colors duration-fast ease-munin hover:border-cobalt-deep hover:bg-cobalt-deep"
+          className="inline-flex items-center gap-2.5 bg-ink px-[22px] py-3.5 text-[14.5px] font-medium text-paper transition-colors duration-fast ease-munin hover:bg-ink/85 rounded-full"
         >
           {invitation.hasAccount ? t('signInCta') : t('createAccountCta')}
           <ArrowRight className="size-4" strokeWidth={2} />

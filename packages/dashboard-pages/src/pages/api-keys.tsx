@@ -1,15 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useRelativeAgo } from '../lib/use-relative';
 import { api } from '../api';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
-import { TableSkeleton } from '../components/skeleton';
-import { EmptyCallout } from '../components/empty-callout';
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import { notify } from '../lib/notify';
+import { useConfirm } from '../components/confirm-dialog';
 import { CopyField } from '../components/copy-field';
 import {
   dialogButtonClass,
@@ -17,7 +17,23 @@ import {
   dialogHintClass,
   dialogLabelClass,
 } from '../lib/dialog-style';
-import { CheckboxRow, RowGroup, RowGroupItem } from '../components/settings/scaffold';
+import {
+  CheckboxRow,
+  RowGroup,
+  RowGroupItem,
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRowAction,
+  SettingsRows,
+  SettingsSection,
+  SettingsTable,
+  SettingsTableActions,
+  SettingsTableCell,
+  SettingsTableRow,
+  SettingsTableSkeleton,
+  type SettingsTableColumn,
+} from '../components/settings/scaffold';
 import { CONSENT_MODULE_ORDER, groupConsentScopes } from '../auth/consent-scopes';
 import { SUPPORTED_SCOPES } from '@getmunin/types';
 import {
@@ -29,14 +45,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Hero,
   Input,
   Label,
-  SectionHead,
   cn,
 } from '@getmunin/ui';
 
 const ALL_SCOPES_VALUE = '*';
+const HIDE_BELOW_LG = 'hidden lg:table-cell';
 
 const MODULE_SCOPE_DEFS = CONSENT_MODULE_ORDER.map((module) => ({
   module,
@@ -66,8 +81,11 @@ interface CreatedApiKey {
 
 export function ApiKeysPage() {
   const t = useTranslations('dashboard.apiKeys');
+  const tCommon = useTranslations('common');
   const translate = useTranslateError();
   const format = useFormatter();
+  const ago = useRelativeAgo();
+  const confirm = useConfirm();
   const [keys, setKeys] = useState<ApiKeySummary[] | null>(null);
   const [mintOpen, setMintOpen] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -85,6 +103,14 @@ export function ApiKeysPage() {
   }, [tryLoad]);
 
   async function revoke(id: string) {
+    const ok = await confirm({
+      title: t('revokeConfirmTitle'),
+      message: t('revokeConfirm'),
+      confirmLabel: t('revoke'),
+      cancelLabel: tCommon('cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
     setRevokingId(id);
     try {
       await api(`/v1/api-keys/${id}`, { method: 'DELETE' });
@@ -105,94 +131,70 @@ export function ApiKeysPage() {
     );
   }
 
+  const dateOf = (iso: string) =>
+    format.dateTime(new Date(iso), { month: 'short', day: 'numeric', year: 'numeric' });
+
+  const columns: SettingsTableColumn[] = [
+    { key: 'name', label: t('tableName') },
+    { key: 'scopes', label: t('tableScopes'), className: HIDE_BELOW_LG },
+    { key: 'created', label: t('tableCreated'), className: HIDE_BELOW_LG },
+    { key: 'lastUsed', label: t('tableLastUsed') },
+    { key: 'actions', align: 'right' },
+  ];
+
   return (
-    <>
-      <Hero
+    <SettingsColumn full>
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <section className="space-y-4">
-        <SectionHead
-          title={keys ? t('activeKeysTitleCount', { count: keys.length }) : t('activeKeysTitle')}
-          actions={
-            <Button size="sm" onClick={() => setMintOpen(true)}>
-              {t('mintNew')}
-            </Button>
-          }
-          divider={false}
-        />
-
+      <SettingsSection
+        title={t('activeKeysTitle')}
+        description={keys && keys.length > 0 ? t('keysCount', { count: keys.length }) : undefined}
+        action={<Button onClick={() => setMintOpen(true)}>{t('mintNew')}</Button>}
+      >
         {keys === null ? (
-          <TableSkeleton
-            columns={[
-              { grow: 4, bar: 'w-2/3' },
-              { grow: 2, bar: 'w-1/2' },
-              { grow: 3, bar: 'w-3/4' },
-              { grow: 2, bar: 'w-3/4' },
-              { grow: 2, bar: 'w-3/4' },
-              { grow: 1, bar: 'w-10', right: true },
-            ]}
-          />
+          <SettingsTableSkeleton columns={columns} />
         ) : keys.length === 0 ? (
-          <EmptyCallout title={t('emptyTitle')} body={t('emptyBody')} />
+          <SettingsRows>
+            <SettingsEmptyRow>
+              {t('emptyTitle')}. {t('emptyBody')}
+            </SettingsEmptyRow>
+          </SettingsRows>
         ) : (
-          <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b-[1px] border-rule-soft dark:border-rule-on-dark text-left">
-                <Th>{t('tableName')}</Th>
-                <Th className="hidden md:table-cell">{t('tablePrefix')}</Th>
-                <Th>{t('tableScopes')}</Th>
-                <Th className="hidden md:table-cell">{t('tableCreated')}</Th>
-                <Th>{t('tableLastUsed')}</Th>
-                <Th className="text-right" />
-              </tr>
-            </thead>
-            <tbody>
-              {keys.map((k) => (
-                <tr key={k.id} className="border-b-[1px] border-rule-soft dark:border-rule-on-dark">
-                  <td className="py-4 pr-4 text-sm font-medium text-ink dark:text-foreground">
-                    {k.name}
-                  </td>
-                  <td className="hidden md:table-cell py-4 pr-4 font-mono text-xs text-ink-mute">{k.prefix}…</td>
-                  <td className="py-4 pr-4 text-xs text-ink-mute">
-                    <ScopeSummary scopes={k.scopes} />
-                  </td>
-                  <td className="hidden md:table-cell py-4 pr-4 font-mono text-xs text-ink-mute">
-                    {format.dateTime(new Date(k.createdAt), {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </td>
-                  <td className="py-4 pr-4 font-mono text-xs text-ink-mute">
-                    {k.lastUsedAt
-                      ? format.dateTime(new Date(k.lastUsedAt), {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })
-                      : '—'}
-                  </td>
-                  <td className="py-4 text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      pending={revokingId === k.id}
+          <SettingsTable columns={columns}>
+            {keys.map((k) => (
+              <SettingsTableRow key={k.id}>
+                <SettingsTableCell tone="primary" className="break-words">
+                  {k.name}
+                </SettingsTableCell>
+                <SettingsTableCell tone="mute" className={HIDE_BELOW_LG}>
+                  <ScopeSummary scopes={k.scopes} />
+                </SettingsTableCell>
+                <SettingsTableCell tone="meta" className={HIDE_BELOW_LG}>
+                  {dateOf(k.createdAt)}
+                </SettingsTableCell>
+                <SettingsTableCell tone="meta">
+                  {k.lastUsedAt ? ago(k.lastUsedAt) : '—'}
+                </SettingsTableCell>
+                <SettingsTableCell align="right">
+                  <SettingsTableActions>
+                    <SettingsRowAction
+                      tone="destructive"
+                      disabled={revokingId === k.id}
                       onClick={() => void revoke(k.id)}
                     >
                       {t('revoke')}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
+                    </SettingsRowAction>
+                  </SettingsTableActions>
+                </SettingsTableCell>
+              </SettingsTableRow>
+            ))}
+          </SettingsTable>
         )}
-      </section>
+      </SettingsSection>
 
       <MintKeyDialog
         open={mintOpen}
@@ -201,7 +203,7 @@ export function ApiKeysPage() {
           void tryLoad();
         }}
       />
-    </>
+    </SettingsColumn>
   );
 }
 
@@ -225,19 +227,6 @@ function ScopeSummary({ scopes }: { scopes: string[] }) {
   );
 }
 
-function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return (
-    <th
-      className={cn(
-        'pb-3 pr-4 font-mono text-[10px] uppercase tracking-eyebrow text-ink-label font-medium',
-        className,
-      )}
-    >
-      {children}
-    </th>
-  );
-}
-
 function MintKeyDialog({
   open,
   onOpenChange,
@@ -254,7 +243,7 @@ function MintKeyDialog({
   const tActions = useTranslations('dashboard.oauthConsent.actions');
   const translate = useTranslateError();
   const [name, setName] = useState('');
-  const [fullAccess, setFullAccess] = useState(true);
+  const [fullAccess, setFullAccess] = useState(false);
   const [moduleScopes, setModuleScopes] = useState<ModuleScopeSelection>({});
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -263,7 +252,7 @@ function MintKeyDialog({
   useEffect(() => {
     if (open) {
       setName('');
-      setFullAccess(true);
+      setFullAccess(false);
       setModuleScopes({});
       setCreated(null);
       setError(null);
@@ -317,7 +306,7 @@ function MintKeyDialog({
               <DialogDescription>{t('revealSub')}</DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-3 mt-2">
-              <p className="text-sm text-ink dark:text-foreground border-l-2 border-amber-400 bg-amber-50 dark:bg-amber-950/30 px-3 py-2">
+              <p className="text-sm text-ink dark:text-foreground rounded-input bg-warning-tint px-3.5 py-2.5">
                 {t('revealWarning')}
               </p>
               <KeyReveal value={created.key} />
@@ -366,7 +355,7 @@ function MintKeyDialog({
               {!fullAccess && (
                 <div className="space-y-2">
                   <Label className={dialogLabelClass}>{t('scopesLabel')}</Label>
-                  <div className="max-h-64 overflow-y-auto border-[1px] border-rule-soft px-3 dark:border-rule-on-dark">
+                  <div className="max-h-64 overflow-y-auto border-[1px] border-rule-soft px-3 dark:border-rule-on-dark rounded-md">
                     <RowGroup>
                       {MODULE_SCOPE_DEFS.map((def) => {
                         const selection = moduleScopes[def.module] ?? { read: false, write: false };
@@ -374,10 +363,10 @@ function MintKeyDialog({
                           <RowGroupItem key={def.module}>
                             <div className="flex items-start justify-between gap-4">
                               <div className="min-w-0">
-                                <div className="text-[13.5px] text-ink dark:text-foreground">
+                                <div className="text-base font-medium text-ink dark:text-foreground">
                                   {tModules(def.module)}
                                 </div>
-                                <div className="mt-0.5 text-[11.5px] leading-[1.4] text-ink-mute">
+                                <div className="mt-0.5 text-[14.5px] leading-[1.45] text-ink-mute">
                                   {tModuleDescriptions(`${def.module}.${def.write ? 'readWrite' : 'read'}`)}
                                 </div>
                               </div>
@@ -457,7 +446,7 @@ function ScopeCheckbox({
 }) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-soft dark:text-foreground/80">
+    <label htmlFor={id} className="flex cursor-pointer items-center gap-1.5 text-[14.5px] text-ink-soft dark:text-foreground/80">
       <Checkbox id={id} checked={checked} onCheckedChange={onChange} />
       {label}
     </label>

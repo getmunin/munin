@@ -5,16 +5,16 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "../cn"
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col bg-paper outline-none transition-transform duration-300 ease-munin dark:bg-card",
+  "fixed z-50 flex flex-col bg-paper outline-none transition-transform duration-300 ease-munin dark:bg-popover",
   {
     variants: {
       side: {
-        top: "inset-x-0 top-0 border-b-[1px] border-ink data-[starting-style]:-translate-y-full data-[ending-style]:-translate-y-full dark:border-rule-on-dark",
+        top: "inset-x-0 top-0 border-b-[1px] border-rule-soft shadow-xl data-[starting-style]:-translate-y-full data-[ending-style]:-translate-y-full dark:border-rule-on-dark",
         bottom:
-          "inset-x-0 bottom-0 border-t-[1px] border-ink data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full dark:border-rule-on-dark",
-        left: "top-0 left-0 h-[100dvh] w-full max-w-[560px] border-r-[1px] border-ink data-[starting-style]:-translate-x-full data-[ending-style]:-translate-x-full dark:border-rule-on-dark",
+          "inset-x-0 bottom-0 border-t-[1px] border-rule-soft shadow-xl data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full dark:border-rule-on-dark",
+        left: "top-0 left-0 h-[100dvh] w-full max-w-[560px] border-r-[1px] border-rule-soft shadow-xl data-[starting-style]:-translate-x-full data-[ending-style]:-translate-x-full dark:border-rule-on-dark",
         right:
-          "top-0 right-0 h-[100dvh] w-full max-w-[560px] border-l-[1px] border-ink data-[starting-style]:translate-x-full data-[ending-style]:translate-x-full dark:border-rule-on-dark",
+          "top-0 right-0 h-[100dvh] w-full max-w-[560px] border-l-[1px] border-rule-soft shadow-xl data-[starting-style]:translate-x-full data-[ending-style]:translate-x-full dark:border-rule-on-dark",
       },
     },
     defaultVariants: { side: "right" },
@@ -37,7 +37,7 @@ function SheetBackdrop({
     <DialogPrimitive.Backdrop
       data-slot="sheet-backdrop"
       className={cn(
-        "fixed inset-0 z-50 bg-ink/40 transition-opacity duration-200 ease-munin opacity-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 dark:bg-ink/70",
+        "fixed inset-0 z-50 bg-ink/30 transition-opacity duration-200 ease-munin opacity-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 dark:bg-ink/70",
         className
       )}
       {...props}
@@ -81,7 +81,7 @@ function SheetTitle({
   return (
     <DialogPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-serif text-xl leading-tight font-normal tracking-tight", className)}
+      className={cn("text-[22px] leading-tight tracking-title font-semibold", className)}
       {...props}
     />
   )
@@ -94,7 +94,7 @@ function SheetDescription({
   return (
     <DialogPrimitive.Description
       data-slot="sheet-description"
-      className={cn("text-sm text-ink-mute", className)}
+      className={cn("text-[14.5px] text-ink-mute", className)}
       {...props}
     />
   )

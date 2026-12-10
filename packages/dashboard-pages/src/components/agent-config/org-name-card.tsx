@@ -96,7 +96,7 @@ export function OrgNameCard({ onSaved, bare }: OrgNameCardProps) {
             disabled={initialName === null}
             autoFocus
           />
-          <p className="text-xs text-muted-foreground">{t('nameHint')}</p>
+          <p className="text-[13px] text-muted-foreground">{t('nameHint')}</p>
         </div>
         <div className="flex items-center gap-3">
           <Button type="button" onClick={() => void submit()} disabled={!canContinue}>

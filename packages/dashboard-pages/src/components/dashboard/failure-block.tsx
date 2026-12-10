@@ -19,7 +19,7 @@ export function FailureBlock({
   return (
     <div
       role="alert"
-      className="relative border-l-2 border-alert-bad-border bg-alert-bad px-3.5 py-2.5 font-mono text-[11px] leading-[1.55] text-alert-bad-ink dark:border-alert-bad-border"
+      className="relative rounded-input bg-alert-bad px-3.5 py-2.5 font-mono text-[13px] leading-[1.55] text-alert-bad-ink"
     >
       <p className="break-all pr-7">
         {summary} ({attempt})

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import {
   Button,
   Dialog,
@@ -12,14 +12,17 @@ import {
   cn,
 } from '@getmunin/ui';
 import { ConsoleHero } from '../components/console-hero';
+import { Figure } from '../components/figure';
 import { ConsoleEmptyText } from '../components/console-empty';
 import { ConsoleHeroSkeleton, ConsoleTableSkeleton } from '../components/console-skeleton';
+import { Skeleton } from '../components/skeleton';
 import { api, ApiError } from '../api';
 import { notify } from '../lib/notify';
 import { useTranslateError } from '../i18n/translate-error';
 import { useRealtime } from '../realtime';
 import { LoadFailed } from '../components/load-failed';
 import { AutomationFirstRun, useFirstRunGate } from '../components/first-run';
+import { SettingsRowAction } from '../components/settings/scaffold';
 import { useInboxLoadFailedProps } from '../lib/use-load-failed-props';
 
 type TopicMode = 'auto' | 'draft_only' | 'off' | null;
@@ -55,6 +58,8 @@ const GRID =
 
 const DESCRIPTION_MAX = 600;
 
+const FEW_REVIEWS = 10;
+
 function uneditedPct(row: TopicAutomationRow): number | null {
   if (row.reviewedCount === 0) return null;
   return Math.round((row.approvedUnedited / row.reviewedCount) * 100);
@@ -72,6 +77,11 @@ function autoIsSending(row: TopicAutomationRow): boolean {
 
 export function AutomationPage() {
   const t = useTranslations('dashboard.console.automation');
+  const format = useFormatter();
+  const percent = useCallback(
+    (n: number) => format.number(n / 100, { style: 'percent', maximumFractionDigits: 0 }),
+    [format],
+  );
   const translateErr = useTranslateError();
   const gate = useFirstRunGate({ firstRun: (s) => s.topicCount === 0 });
   const buildLoadFailedProps = useInboxLoadFailedProps();
@@ -136,7 +146,7 @@ export function AutomationPage() {
       await load();
       notify.success(
         policyChanged
-          ? t(`saved_${draftPolicy}`, { name: editing.name, pct: draftGate })
+          ? t(`saved_${draftPolicy}`, { name: editing.name, pct: percent(draftGate) })
           : t('savedDescription', { name: editing.name }),
       );
     } catch (err) {
@@ -144,7 +154,7 @@ export function AutomationPage() {
     } finally {
       setPending(false);
     }
-  }, [editing, draftPolicy, draftGate, draftDescription, load, t, translateErr]);
+  }, [editing, draftPolicy, draftGate, draftDescription, load, t, translateErr, percent]);
 
   const topics = useMemo(() => {
     const rows = summary?.topics ?? [];
@@ -205,10 +215,14 @@ export function AutomationPage() {
         lede={t('lede')}
         actions={
           <>
-            <div className="font-serif text-6xl leading-none text-ink md:text-7xl dark:text-foreground">
-              {autoRate === null || autoRate === undefined ? '—' : `${Math.round(autoRate * 100)}%`}
-            </div>
-            <div className="mt-2 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            {summary === null ? (
+              <Skeleton aria-hidden className="h-10 w-28 md:h-12" />
+            ) : (
+              <div className="font-mono text-[40px] font-medium leading-none tabular-nums tracking-tight text-ink md:text-[48px] dark:text-foreground">
+                <Figure value={autoRate === null || autoRate === undefined ? '—' : percent(autoRate * 100)} />
+              </div>
+            )}
+            <div className="mt-2 text-[13px] font-medium text-ink-label">
               {t('autoRateCaption')}
             </div>
           </>
@@ -220,7 +234,7 @@ export function AutomationPage() {
           <div
             className={cn(
               GRID,
-              'border-b border-ink py-3.5 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label max-md:hidden dark:border-rule-on-dark',
+              'border-b border-rule-soft py-3.5 text-[13px] font-medium text-ink-label max-md:hidden dark:border-rule-on-dark',
             )}
           >
             <span>{t('colTopic')}</span>
@@ -238,6 +252,7 @@ export function AutomationPage() {
             const pct = uneditedPct(row);
             const policy = policyOf(row);
             const clears = pct !== null && pct >= row.promoteThresholdPct;
+            const tentative = row.reviewedCount > 0 && row.reviewedCount < FEW_REVIEWS;
             const armedButHolding = policy === 'auto' && !clears;
             const sending = autoIsSending(row);
             return (
@@ -249,46 +264,53 @@ export function AutomationPage() {
                 )}
               >
                 <span className="flex min-w-0 flex-col gap-1">
-                  <span className="truncate text-sm font-medium text-ink dark:text-foreground">
+                  <span className="truncate text-base font-medium text-ink dark:text-foreground">
                     {row.name}
                   </span>
                   {row.description ? (
-                    <span className="line-clamp-2 text-[11.5px] leading-snug text-ink-soft dark:text-foreground/70">
+                    <span className="line-clamp-2 text-[14.5px] leading-[1.5] text-ink-mute">
                       {row.description}
                     </span>
                   ) : null}
                 </span>
-                <span className="whitespace-nowrap font-mono text-[11px] text-ink-soft max-md:hidden dark:text-foreground/80">
-                  {t('volumeWindow', { count: row.weeklyVolume, n: row.reviewedCount })}
+                <span className="flex flex-col gap-0.5 max-md:hidden">
+                  <span className="text-[14.5px] text-ink-soft dark:text-foreground/80">
+                    {t('volumePerWeek', { count: row.weeklyVolume })}
+                  </span>
+                  <span className="text-[13px] text-ink-mute">{t('volumeReviewed', { n: row.reviewedCount })}</span>
                 </span>
                 <span className="flex items-center gap-2.5">
                   <span
                     className={cn(
-                      'min-w-[52px] font-serif text-xl italic',
-                      clears ? 'text-cobalt dark:text-cobalt-soft' : 'text-ink-soft dark:text-foreground/80',
+                      'min-w-[52px] font-mono text-base font-medium tabular-nums',
+                      clears && !tentative ? 'text-ink dark:text-foreground' : 'text-ink-mute',
                     )}
                   >
-                    {pct === null ? '—' : `${pct}%`}
+                    <Figure value={pct === null || tentative ? '—' : percent(pct)} />
                   </span>
-                  <span className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-label md:hidden">
-                    {t('colUnedited')}
+                  <span className="text-[13px] font-medium text-ink-label md:hidden">
+                    {tentative ? t('fewReviews') : t('colUnedited')}
                   </span>
-                  <span className="relative h-1 max-w-[120px] flex-1 bg-rule-soft max-md:hidden dark:bg-rule-on-dark">
-                    <span
-                      className={cn(
-                        'absolute inset-y-0 left-0',
-                        clears ? 'bg-cobalt dark:bg-cobalt-soft' : 'bg-ink-soft dark:bg-foreground/60',
-                      )}
-                      style={{ width: `${pct ?? 0}%` }}
-                    />
-                  </span>
+                  {pct === null ? null : tentative ? (
+                    <span className="text-[13px] text-ink-mute max-md:hidden">{t('fewReviews')}</span>
+                  ) : (
+                    <span className="relative h-1 max-w-[120px] flex-1 bg-rule-soft max-md:hidden dark:bg-rule-on-dark">
+                      <span
+                        className={cn(
+                          'absolute inset-y-0 left-0',
+                          clears ? 'bg-ink dark:bg-foreground' : 'bg-ink-mute dark:bg-foreground/50',
+                        )}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center justify-end gap-3.5 max-md:justify-between">
                   <span
                     className={cn(
-                      'font-mono text-[10px] font-medium uppercase tracking-meta md:text-right',
+                      'text-[14.5px] md:text-right',
                       sending
-                        ? 'text-cobalt dark:text-cobalt-soft'
+                        ? 'font-medium text-ink dark:text-foreground'
                         : armedButHolding
                           ? 'text-ink-mute'
                           : 'text-ink dark:text-foreground',
@@ -296,22 +318,17 @@ export function AutomationPage() {
                   >
                     {policy === 'auto'
                       ? sending
-                        ? t('policyAutoSending', { pct: row.promoteThresholdPct })
-                        : t('policyAutoHolding', { pct: row.promoteThresholdPct })
+                        ? t('policyAutoSending', { pct: percent(row.promoteThresholdPct) })
+                        : t('policyAutoHolding', { pct: percent(row.promoteThresholdPct) })
                       : policy === 'off'
                         ? t('modeOff')
                         : policy === 'inherit'
                           ? t('modeInherit')
                           : t('modeDraft')}
                   </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => openEditor(row)}
-                  >
+                  <SettingsRowAction disabled={pending} onClick={() => openEditor(row)}>
                     {t('edit')}
-                  </Button>
+                  </SettingsRowAction>
                 </span>
               </div>
             );
@@ -329,19 +346,19 @@ export function AutomationPage() {
           {editing ? (
             <>
               <DialogHeader>
-                <div className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-cobalt dark:text-cobalt-soft">
+                <div className="text-[13px] font-medium text-ink-mute">
                   {t('policyFor', { name: editing.name })}
                 </div>
-                <DialogTitle className="font-serif text-3xl font-normal leading-[1.05] tracking-tight">
+                <DialogTitle>
                   {t.rich('dialogTitle', {
                     em: (chunks) => (
-                      <em className="italic text-cobalt dark:text-cobalt-soft">{chunks}</em>
+                      <em className="not-italic">{chunks}</em>
                     ),
                   })}
                 </DialogTitle>
-                <div className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+                <div className="text-[13px] font-medium text-ink-mute">
                   {t('dialogStats', {
-                    pct: editingPct ?? 0,
+                    pct: percent(editingPct ?? 0),
                     n: editing.reviewedCount,
                     vol: editing.weeklyVolume,
                   })}
@@ -351,7 +368,7 @@ export function AutomationPage() {
               <div className="mb-5">
                 <label
                   htmlFor="topic-description"
-                  className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label"
+                  className="text-[13px] font-medium text-ink-label"
                 >
                   {t('descriptionLabel')}
                 </label>
@@ -364,12 +381,12 @@ export function AutomationPage() {
                   placeholder={t('descriptionPlaceholder')}
                   className="mt-2 w-full rounded-input border-[1px] border-rule-field bg-paper px-3 py-2 text-base leading-relaxed outline-none focus-visible:border-cobalt focus-visible:ring-1 focus-visible:ring-cobalt md:text-sm dark:border-rule-field dark:bg-card"
                 />
-                <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft dark:text-foreground/70">
+                <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft dark:text-foreground/70">
                   {t('descriptionHelp')}
                 </p>
               </div>
 
-              <div className="flex flex-col border border-rule-soft dark:border-rule-on-dark">
+              <div className="flex flex-col overflow-hidden rounded-card border border-rule-soft dark:border-rule-on-dark">
                 {(
                   [
                     ['inherit', t('modeInherit'), t('modeInheritBody')],
@@ -402,27 +419,27 @@ export function AutomationPage() {
                       <span className="flex min-w-0 flex-col gap-1">
                         <span
                           className={cn(
-                            'font-mono text-[11px] font-medium uppercase tracking-meta',
+                            'text-base font-medium',
                             on ? 'text-cobalt dark:text-cobalt-soft' : 'text-ink dark:text-foreground',
                           )}
                         >
                           {label}
                         </span>
-                        <span className="text-[12.5px] leading-relaxed text-ink-soft dark:text-foreground/80">
+                        <span className="text-[14.5px] leading-[1.5] text-ink-soft dark:text-foreground/80">
                           {body}
                         </span>
                         {choice === 'auto' ? (
                           <span
                             className={cn(
-                              'font-mono text-[10px] font-medium uppercase tracking-meta',
-                              autoSending ? 'text-cobalt dark:text-cobalt-soft' : 'text-ink-mute',
+                              'text-[14.5px] font-medium',
+                              autoSending ? 'text-ink dark:text-foreground' : 'text-ink-mute',
                             )}
                           >
                             {editingPct === null
-                              ? t('autoNoData', { gate: draftGate })
+                              ? t('autoNoData', { gate: percent(draftGate) })
                               : autoSending
-                                ? t('autoSendingNow', { pct: editingPct })
-                                : t('autoDraftingUntil', { pct: editingPct, gate: draftGate })}
+                                ? t('autoSendingNow', { pct: percent(editingPct) })
+                                : t('autoDraftingUntil', { pct: percent(editingPct), gate: percent(draftGate) })}
                           </span>
                         ) : null}
                       </span>
@@ -433,28 +450,28 @@ export function AutomationPage() {
 
               {draftPolicy === 'auto' ? (
                 <div className="mt-4 border-t border-rule-soft pt-4 dark:border-rule-on-dark">
-                  <div className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+                  <div className="text-[13px] font-medium text-ink-label">
                     {t('gateLabel')}
                   </div>
                   <div className="mt-2.5 flex flex-wrap items-center gap-3.5">
-                    <div className="flex border border-rule-soft dark:border-rule-on-dark">
+                    <div className="flex gap-1 rounded-full bg-paper-deep p-1 dark:bg-white/[0.06]">
                       {GATE_CHOICES.map((gate) => (
                         <button
                           key={gate}
                           type="button"
                           onClick={() => setDraftGate(gate)}
                           className={cn(
-                            'whitespace-nowrap px-2.5 py-1.5 font-mono text-[10px] font-medium uppercase tracking-meta transition-colors duration-fast ease-munin',
+                            'whitespace-nowrap rounded-full px-3 py-1 font-mono text-[13px] font-medium tabular-nums transition-colors duration-fast ease-munin',
                             draftGate === gate
-                              ? 'bg-ink text-paper dark:bg-foreground dark:text-background'
-                              : 'text-ink-mute hover:bg-paper-deep dark:hover:bg-secondary',
+                              ? 'bg-paper text-ink shadow-sm dark:bg-secondary dark:text-foreground'
+                              : 'text-ink-mute hover:text-ink dark:text-foreground/70 dark:hover:text-foreground',
                           )}
                         >
-                          {`≥${gate}%`}
+                          {`≥ ${percent(gate)}`}
                         </button>
                       ))}
                     </div>
-                    <span className="max-w-[26ch] text-xs leading-relaxed text-ink-soft dark:text-foreground/80">
+                    <span className="max-w-[26ch] text-[13px] leading-relaxed text-ink-soft dark:text-foreground/80">
                       {t('gateHelp')}
                     </span>
                   </div>

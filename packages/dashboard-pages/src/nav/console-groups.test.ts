@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   consoleGroupsForRole,
+  consoleGroupsForSetup,
   extendConsoleGroups,
   isConsoleItemActive,
   type ConsoleNavGroup,
@@ -33,6 +34,25 @@ describe('consoleGroupsForRole', () => {
     const filtered = consoleGroupsForRole(GROUPS, false);
     expect(filtered.map((g) => g.groupKey)).toEqual(['oversight']);
     expect(filtered[0]!.items.map((i) => i.labelKey)).toEqual(['conversations']);
+  });
+});
+
+describe('consoleGroupsForSetup', () => {
+  const withSetup: ConsoleNavGroup[] = [
+    {
+      groupKey: 'admin',
+      items: [{ href: '/dashboard', labelKey: 'gettingStarted', setupOnly: true }],
+    },
+    ...GROUPS.slice(1),
+  ];
+
+  it('shows the getting-started entry while the workspace is still being set up', () => {
+    expect(consoleGroupsForSetup(withSetup, true)).toEqual(withSetup);
+  });
+
+  it('drops the getting-started entry and its group once setup is done', () => {
+    const filtered = consoleGroupsForSetup(withSetup, false);
+    expect(filtered.map((g) => g.groupKey)).toEqual(['oversight', 'workspace']);
   });
 });
 

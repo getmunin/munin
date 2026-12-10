@@ -29,7 +29,7 @@ export function AuthShell({ leftZone, rightZone, variant = 'form' }: AuthShellPr
           className="block"
           priority
         />
-        <span className="font-serif text-[26px] tracking-[-0.01em]">Munin</span>
+        <span className="text-[26px] tracking-[-0.01em] font-semibold">Munin</span>
       </Link>
 
       <section
@@ -54,14 +54,14 @@ export function AuthShell({ leftZone, rightZone, variant = 'form' }: AuthShellPr
 
 export function AuthHeading({ children }: { children: ReactNode }) {
   return (
-    <h1 className="m-0 mb-[18px] font-serif text-[56px] font-normal leading-none tracking-[-0.02em] text-ink">
+    <h1 className="m-0 mb-[18px] text-[40px] leading-[1.05] tracking-display text-ink font-semibold">
       {children}
     </h1>
   );
 }
 
 export function AuthSubheading({ children }: { children: ReactNode }) {
-  return <p className="m-0 mb-10 text-[15px] text-ink-soft">{children}</p>;
+  return <p className="m-0 mb-10 text-[14.5px] text-ink-soft">{children}</p>;
 }
 
 export function AuthFootnote({ children }: { children: ReactNode }) {

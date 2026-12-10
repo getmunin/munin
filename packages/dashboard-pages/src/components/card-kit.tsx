@@ -7,7 +7,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-  cn,
 } from '@getmunin/ui';
 
 export function CardGrid({ children }: { children: ReactNode }) {
@@ -50,12 +49,12 @@ export function StatusLine({
     tone === 'error'
       ? 'text-destructive'
       : tone === 'pending'
-        ? 'text-amber-600 dark:text-amber-400'
+        ? 'text-warning'
         : tone === 'inactive'
           ? 'text-ink-mute'
-          : 'text-cobalt';
+          : 'text-success';
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] ${color}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] ${color}`}>
       <span className="size-[5px] rounded-full bg-current" />
       {label}
     </span>
@@ -68,7 +67,6 @@ export function SettingsCard({
   name,
   qualifier,
   status,
-  accent,
   children,
   footerAction,
   footerMeta,
@@ -78,27 +76,20 @@ export function SettingsCard({
   name: string;
   qualifier?: string;
   status: ReactNode;
-  accent?: 'pending' | 'error';
   children?: ReactNode;
   footerAction?: ReactNode;
   footerMeta?: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        'flex flex-col border-[1px] border-rule-soft bg-paper p-4 dark:border-rule-on-dark dark:bg-card',
-        accent === 'pending' && 'border-t-[1.5px] border-t-amber-500 dark:border-t-amber-400',
-        accent === 'error' && 'border-t-[1.5px] border-t-destructive',
-      )}
-    >
+    <div className="flex flex-col p-4 rounded-card bg-card">
       <div className="flex items-center gap-2">
-        <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+        <span className="text-[13px] font-medium text-ink-label">
           {kind}
         </span>
         {menu ? <div className="ml-auto flex-none">{menu}</div> : null}
       </div>
       <div className="mt-1 flex flex-col items-start gap-1">
-        <span className="max-w-full truncate text-sm font-medium text-ink dark:text-foreground">
+        <span className="max-w-full truncate text-base font-medium text-ink dark:text-foreground">
           {name}
           {qualifier ? (
             <span className="font-mono text-[13px] tracking-tight text-ink-mute"> · {qualifier}</span>
@@ -111,7 +102,7 @@ export function SettingsCard({
         <div className="mt-3 flex items-center gap-2.5">
           {footerAction}
           {footerMeta ? (
-            <span className="ml-auto font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <span className="ml-auto text-[13px] font-medium text-ink-label">
               {footerMeta}
             </span>
           ) : null}

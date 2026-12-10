@@ -36,7 +36,7 @@ export function AgentDraftLabel({
     <div
       role="status"
       aria-busy={busy || undefined}
-      className="flex min-w-0 shrink-0 items-baseline gap-2.5 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-soft dark:text-foreground/70"
+      className="flex min-w-0 shrink-0 items-baseline gap-2.5 text-[13px] font-medium text-ink-soft dark:text-foreground/70"
     >
       <span className="min-w-0 truncate">{label}</span>
       {aside}

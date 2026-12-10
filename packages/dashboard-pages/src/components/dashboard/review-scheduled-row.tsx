@@ -1,10 +1,9 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { useCountdown } from '../../lib/use-relative';
-import { RowCode } from './queue-panes/shared';
+import { QueueKindIcon } from './queue-kind-icon';
 import { QueueRow, RowTime } from './queue-row';
-import { queueCodeKey, type ScheduledItem } from './queue-panes/types';
+import type { ScheduledItem } from './queue-panes/types';
 
 export function ReviewScheduledRow({
   item,
@@ -15,17 +14,17 @@ export function ReviewScheduledRow({
   active: boolean;
   onSelect: () => void;
 }) {
-  const t = useTranslations('dashboard.console.review');
   const countdown = useCountdown();
 
   return (
     <QueueRow
       active={active}
       onSelect={onSelect}
-      code={<RowCode kind={item.kind}>{t(queueCodeKey(item.kind))}</RowCode>}
+      codeWidth="icon"
+      code={<QueueKindIcon kind={item.kind} />}
       title={item.title}
       meta={item.snippet}
-      trailing={<RowTime tone="cobalt">{countdown(item.at)}</RowTime>}
+      trailing={<RowTime tone="ink">{countdown(item.at)}</RowTime>}
     />
   );
 }

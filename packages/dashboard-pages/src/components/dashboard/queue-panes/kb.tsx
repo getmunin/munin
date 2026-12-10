@@ -114,7 +114,7 @@ export function KbQueuePane({
       {body !== undefined ? (
         <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
           <section className="space-y-2">
-            <p className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <p className="text-[13px] font-medium text-ink-label">
               {isRevision ? t('proposalRevision') : t('proposal')}
             </p>
             {editing ? (
@@ -132,7 +132,7 @@ export function KbQueuePane({
                 unchangedLabel={t('kbRevisionNoChange')}
               />
             ) : (
-              <div className="border-[1px] border-ink bg-paper px-4 py-3 text-sm leading-relaxed dark:bg-card dark:border-rule-on-dark dark:text-foreground">
+              <div className="px-4 py-3 text-sm leading-relaxed dark:text-foreground rounded-card bg-card">
                 <Markdown>{editedBody}</Markdown>
               </div>
             )}
@@ -165,7 +165,7 @@ export function KbQueuePane({
         />
       ) : loadFailed ? null : (
         <>
-          <p className="px-6 pb-2 text-xs leading-relaxed text-ink-mute">
+          <p className="px-6 pb-2 text-[13px] leading-relaxed text-ink-mute">
             {isRevision ? t('kbRevisionPublishNote') : t('kbDismissPermanent')}
           </p>
           <PaneFooter

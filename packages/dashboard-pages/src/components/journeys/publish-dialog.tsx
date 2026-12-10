@@ -82,17 +82,17 @@ export function PublishDialog({
           <DialogDescription>{t('description')}</DialogDescription>
         </DialogHeader>
         {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-        {!review && !error && <p className="mt-4 font-mono text-xs text-ink-mute">{t('preparing')}</p>}
+        {!review && !error && <p className="mt-4 text-[13px] text-ink-mute">{t('preparing')}</p>}
         {review && diff && sim && (
           <div className="mt-4 max-h-[60vh] space-y-5 overflow-y-auto pr-1 text-sm">
             {diff.autoNodes.length > 0 && (
-              <section className="rounded-card border-[1px] border-cobalt/50 bg-cobalt/5 p-3">
-                <h3 className="font-mono text-[10px] uppercase tracking-eyebrow text-cobalt">{t('autoTitle')}</h3>
+              <section className="rounded-card bg-paper-deep p-3 dark:bg-card">
+                <h3 className="text-base font-semibold text-ink dark:text-foreground">{t('autoTitle')}</h3>
                 <p className="mt-1 text-ink dark:text-foreground">
                   {t('autoBody', { nodes: diff.autoNodes.join(', ') })}
                 </p>
                 {(review.autoMessages ?? []).map((m) => (
-                  <div key={m.nodeId} className="mt-2 rounded-card border-[1px] border-rule-soft p-2 text-xs dark:border-rule-on-dark">
+                  <div key={m.nodeId} className="mt-2 rounded-card border-[1px] border-rule-soft p-2 text-[13px] dark:border-rule-on-dark">
                     <p className="font-mono text-ink-mute">
                       {t('autoMessageMeta', { node: m.nodeId, channel: m.channel, kind: m.class, author: m.draftBy === 'agent' ? 'agent' : 'fixed' })}
                     </p>
@@ -103,7 +103,7 @@ export function PublishDialog({
                 {review.reviewStats
                   .filter((s) => diff.autoNodes.includes(s.nodeId))
                   .map((s) => (
-                    <p key={s.nodeId} className="mt-1 font-mono text-xs text-ink-mute">
+                    <p key={s.nodeId} className="mt-1 font-mono text-[13px] text-ink-mute">
                       {t('autoEvidence', {
                         node: s.nodeId,
                         reviewed: s.reviewed,
@@ -114,13 +114,13 @@ export function PublishDialog({
               </section>
             )}
             <section>
-              <h3 className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">{t('changes')}</h3>
+              <h3 className="text-base font-semibold text-ink dark:text-foreground">{t('changes')}</h3>
               <p className="mt-1 text-ink dark:text-foreground">
                 {diff.againstVersion === null
                   ? t('firstVersion')
                   : t('againstVersion', { version: diff.againstVersion })}
               </p>
-              <ul className="mt-1 space-y-0.5 font-mono text-xs text-ink-mute">
+              <ul className="mt-1 space-y-0.5 font-mono text-[13px] text-ink-mute">
                 {diff.addedNodes.length > 0 && <li>{t('added', { nodes: diff.addedNodes.join(', ') })}</li>}
                 {diff.changedNodes.length > 0 && <li>{t('changed', { nodes: diff.changedNodes.join(', ') })}</li>}
                 {diff.removedNodes.length > 0 && <li>{t('removed', { nodes: diff.removedNodes.join(', ') })}</li>}
@@ -129,7 +129,7 @@ export function PublishDialog({
             </section>
             {(review.validation.warnings.length > 0 || (sim.warnings ?? []).length > 0) && (
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">{t('warnings')}</h3>
+                <h3 className="text-base font-semibold text-ink dark:text-foreground">{t('warnings')}</h3>
                 <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-mute">
                   {(sim.warnings ?? []).map((w) => (
                     <li key={`${w.code}-${w.nodeId}`}>
@@ -145,11 +145,11 @@ export function PublishDialog({
               </section>
             )}
             <section>
-              <h3 className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">{t('simulation')}</h3>
+              <h3 className="text-base font-semibold text-ink dark:text-foreground">{t('simulation')}</h3>
               <p className="mt-1 text-ink dark:text-foreground">
                 {t('simulationSummary', { size: sim.sample.size, entered: sim.entered })}
               </p>
-              <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-ink-mute">
+              <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-[13px] text-ink-mute">
                 {Object.entries(sim.excluded).map(([reason, n]) => (
                   <Row key={`x-${reason}`} label={t('excluded', { reason })} value={n} />
                 ))}
@@ -163,7 +163,7 @@ export function PublishDialog({
                 )}
               </dl>
               {sim.agentCost && sim.agentCost.runs > 0 && (
-                <p className="mt-2 text-xs text-ink-mute">
+                <p className="mt-2 text-[13px] text-ink-mute">
                   {t('agentCost', {
                     runs: sim.agentCost.runs,
                     tokens: sim.agentCost.estimatedTokens.toLocaleString(),
@@ -172,7 +172,7 @@ export function PublishDialog({
                 </p>
               )}
               {sim.assumptions.length > 0 && (
-                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-ink-mute">
+                <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[13px] text-ink-mute">
                   {sim.assumptions.map((a) => (
                     <li key={`${a.code}-${a.nodeId}`}>
                       {a.code === 'reviewer_approves'
@@ -199,7 +199,7 @@ export function PublishDialog({
             </section>
             {smsSample?.body && (
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">
+                <h3 className="text-base font-semibold text-ink dark:text-foreground">
                   {t('smsSample', { name: smsSample.contactName ?? '—' })}
                 </h3>
                 <p className="mt-2 whitespace-pre-wrap rounded-card border-[1px] border-rule-soft p-3 text-sm dark:border-rule-on-dark">
@@ -209,7 +209,7 @@ export function PublishDialog({
             )}
             {sample?.html && (
               <section>
-                <h3 className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">
+                <h3 className="text-base font-semibold text-ink dark:text-foreground">
                   {t('sample', { subject: sample.subject ?? '', name: sample.contactName ?? '—' })}
                 </h3>
                 <iframe

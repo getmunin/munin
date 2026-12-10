@@ -40,9 +40,11 @@ const ConfirmContext = createContext<ConfirmFn | null>(null);
 export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ConfirmState | null>(null);
   const resolverRef = useRef<Resolver | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   const confirm = useCallback<ConfirmFn>((opts) => {
     return new Promise<boolean>((resolve) => {
+      returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       resolverRef.current = resolve;
       setState({ ...opts, resolve });
     });
@@ -64,7 +66,13 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
           if (!next) close(false);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent
+          className="sm:max-w-md"
+          finalFocus={() => {
+            const el = returnFocusRef.current;
+            return el?.isConnected ? el : true;
+          }}
+        >
           {state && (
             <>
               <DialogHeader className="border-b-0 pb-0 mb-0">
@@ -79,6 +87,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                   variant="outline"
                   className={dialogButtonClass}
                   onClick={() => close(false)}
+                  autoFocus={Boolean(state.destructive)}
                 >
                   {state.cancelLabel}
                 </Button>
@@ -87,7 +96,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                   variant={state.destructive ? 'destructive' : 'accent'}
                   className={dialogButtonClass}
                   onClick={() => close(true)}
-                  autoFocus
+                  autoFocus={!state.destructive}
                 >
                   {state.confirmLabel}
                 </Button>

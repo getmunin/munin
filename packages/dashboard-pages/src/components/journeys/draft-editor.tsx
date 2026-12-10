@@ -7,7 +7,8 @@ import { NativeSelect } from '../native-select';
 import { useConfirm } from '../confirm-dialog';
 import { useTranslateError, getErrorCode } from '../../i18n/translate-error';
 import { JourneyNodeSchema } from '@getmunin/types';
-import { JourneyGraph, layoutJourney } from './journey-graph';
+import { JourneyGraph, layoutJourney, useJourneyLabels } from './journey-graph';
+import { capitalize } from './journey-labels';
 import {
   NEW_STEP_KINDS,
   edgeFieldsFor,
@@ -28,8 +29,10 @@ import {
 } from './draft-edit';
 import type { JourneyValidation, JourneyVersionDto } from './journey-types';
 
-const textareaClass =
-  'w-full rounded-input border border-rule-soft bg-paper px-3 py-2 font-mono text-xs leading-relaxed outline-none focus-visible:border-cobalt dark:border-rule-on-dark dark:bg-card';
+const textareaBase =
+  'w-full rounded-input border border-rule-soft bg-paper px-3 py-2 leading-relaxed outline-none focus-visible:border-cobalt dark:border-rule-on-dark dark:bg-card';
+const textareaClass = `${textareaBase} font-mono text-[13px]`;
+const proseTextareaClass = `${textareaBase} text-[14.5px]`;
 
 export function DraftEditor({
   version,
@@ -45,6 +48,7 @@ export function DraftEditor({
   const t = useTranslations('dashboard.journeys.editor');
   const translateError = useTranslateError();
   const confirm = useConfirm();
+  const { labels, stepName } = useJourneyLabels();
   const [current, setCurrent] = useState(version);
   const [validation, setValidation] = useState<JourneyValidation | null>(version.validation);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -115,7 +119,7 @@ export function DraftEditor({
   async function remove() {
     if (!selected) return;
     const ok = await confirm({
-      title: t('removeTitle', { id: selected.id }),
+      title: t('removeTitle', { id: nameOf(selected) }),
       message: t('removeBody'),
       confirmLabel: t('remove'),
       cancelLabel: t('cancel'),
@@ -142,14 +146,27 @@ export function DraftEditor({
     void apply({ kind: 'addNode', node: placed.node, after: placed.after }, newId);
   }
 
+  function nameOf(node: JourneyNodeRecord): string {
+    const parsed = JourneyNodeSchema.safeParse(node);
+    return parsed.success ? stepName(parsed.data) : node.id;
+  }
+
+  function kindOf(node: JourneyNodeRecord): string {
+    if (node.type === 'message') {
+      const ch = typeof node.channel === 'string' ? node.channel : 'email';
+      return t.has(`kind.${ch}`) ? t(`kind.${ch}` as never) : capitalize(labels.type('message'));
+    }
+    return t.has(`kind.${node.type}`) ? t(`kind.${node.type}` as never) : capitalize(labels.type(node.type));
+  }
+
   const errorIds = nodesWithErrors(validation);
   const drawable = layoutJourney(current.spec) !== null;
-  const otherIds = nodes.map((n) => n.id).filter((id) => id !== selected?.id);
+  const others = nodes.filter((n) => n.id !== selected?.id);
   const channel = typeof form?.channel === 'string' ? form.channel : 'email';
   const content = (form?.content as { subject?: string; body?: string } | undefined) ?? {};
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
       <div>
         {drawable ? (
           <JourneyGraph
@@ -161,7 +178,7 @@ export function DraftEditor({
           />
         ) : (
           <div className="rounded-card border-[1px] border-rule-soft p-4 dark:border-rule-on-dark">
-            <p className="font-mono text-xs text-ink-mute">{t('graphInvalid')}</p>
+            <p className="text-[13px] text-ink-mute">{t('graphInvalid')}</p>
             <ul className="mt-3 flex flex-wrap gap-2">
               {nodes.map((n) => (
                 <li key={n.id}>
@@ -179,7 +196,7 @@ export function DraftEditor({
           </div>
         )}
         {validation && validation.errors.length > 0 && (
-          <ul className="mt-3 list-disc space-y-0.5 pl-5 text-xs text-destructive">
+          <ul className="mt-3 list-disc space-y-0.5 pl-5 text-[13px] text-destructive">
             {validation.errors.map((e, i) => (
               <li key={`${e.code}-${i}`}>
                 {e.nodeId && <code>{e.nodeId}</code>} {e.message}
@@ -187,24 +204,27 @@ export function DraftEditor({
             ))}
           </ul>
         )}
-        {validation?.valid && <p className="mt-3 text-xs text-ink-mute">{t('valid')}</p>}
+        {validation?.valid && <p className="mt-3 text-[13px] text-ink-mute">{t('valid')}</p>}
       </div>
 
       <aside className="space-y-4 rounded-card border-[1px] border-rule-soft p-4 dark:border-rule-on-dark">
         {error && (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="text-[13px] text-destructive">
             {error}
           </p>
         )}
         {!form ? (
-          <p className="text-xs text-ink-mute">{t('pickStep')}</p>
+          <p className="text-[13px] text-ink-mute">{t('pickStep')}</p>
         ) : (
           <div className="space-y-3">
-            <p className="font-mono text-[10px] uppercase tracking-eyebrow text-ink-label">
-              {form.type === 'message' ? `${form.type} · ${channel}` : form.type} · {form.id}
+            <p className="flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium text-ink-label">
+              <span>{kindOf(form)}</span>
+              <span aria-hidden>·</span>
+              <code className="font-mono font-normal text-ink-mute">{form.id}</code>
             </p>
             <Field label={t('label')}>
               <Input
+                placeholder={nameOf({ ...form, label: undefined })}
                 value={typeof form.label === 'string' ? form.label : ''}
                 onChange={(e) => setForm(setField(form, 'label', e.target.value))}
               />
@@ -219,8 +239,8 @@ export function DraftEditor({
                 <Field label={t(form.draftBy === 'agent' ? 'referenceBody' : 'body')}>
                   <textarea
                     aria-label={t('body')}
-                    rows={6}
-                    className={textareaClass}
+                    rows={8}
+                    className={proseTextareaClass}
                     value={content.body ?? ''}
                     onChange={(e) => setForm(setContent(form, 'body', e.target.value))}
                   />
@@ -229,7 +249,7 @@ export function DraftEditor({
                   <Field label={t('brief')}>
                     <textarea
                       rows={3}
-                      className={textareaClass}
+                      className={proseTextareaClass}
                       value={typeof form.brief === 'string' ? form.brief : ''}
                       onChange={(e) => setForm(setField(form, 'brief', e.target.value))}
                     />
@@ -283,9 +303,9 @@ export function DraftEditor({
                   onChange={(e) => setForm(setField(form, field, e.target.value))}
                 >
                   <option value="">{t('noEdge')}</option>
-                  {otherIds.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
+                  {others.map((node) => (
+                    <option key={node.id} value={node.id}>
+                      {`${nameOf(node)} · ${node.id}`}
                     </option>
                   ))}
                 </NativeSelect>
@@ -300,7 +320,7 @@ export function DraftEditor({
               </Button>
             </div>
             <details>
-              <summary className="cursor-pointer text-xs text-ink-mute">{t('advanced')}</summary>
+              <summary className="cursor-pointer text-[13px] text-ink-mute">{t('advanced')}</summary>
               <textarea
                 aria-label={t('advanced')}
                 rows={12}
@@ -316,7 +336,7 @@ export function DraftEditor({
         )}
 
         <div className="space-y-2 border-t-[1px] border-rule-soft pt-4 dark:border-rule-on-dark">
-          <p className="text-xs font-medium">{selected ? t('addAfter', { id: selected.id }) : t('addLoose')}</p>
+          <p className="text-[13px] font-medium">{selected ? t('addAfter', { id: nameOf(selected) }) : t('addLoose')}</p>
           <NativeSelect aria-label={t('stepKind')} value={newKind} onChange={(e) => setNewKind(e.target.value as NewStepKind)}>
             {NEW_STEP_KINDS.map((kind) => (
               <option key={kind} value={kind}>
@@ -324,7 +344,9 @@ export function DraftEditor({
               </option>
             ))}
           </NativeSelect>
-          <Input aria-label={t('newId')} value={newId} onChange={(e) => setNewId(e.target.value)} />
+          <Field label={t('newId')}>
+            <Input aria-label={t('newId')} className="font-mono" value={newId} onChange={(e) => setNewId(e.target.value)} />
+          </Field>
           <Button size="sm" variant="outline" disabled={busy} onClick={add}>
             {t('add')}
           </Button>
@@ -337,7 +359,7 @@ export function DraftEditor({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-[13px]">{label}</Label>
       {children}
     </div>
   );

@@ -30,7 +30,9 @@
     "unknownError": "Unknown error.",
     "networkError": "Network error — is the API reachable?",
     "or": "or",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "resizeList": "Resize the list",
+    "resizeListHint": "Drag to resize. Double-click to reset."
   },
   "locale": {
     "label": "Language",
@@ -175,7 +177,7 @@
   "nav": {
     "overview": "Dashboard",
     "settings": "Settings",
-    "account": "Account",
+    "account": "Organization",
     "team": "Team",
     "ai": "AI",
     "agents": "Agents",
@@ -197,7 +199,11 @@
     "review": "Review",
     "openMenu": "Open menu",
     "openUserMenu": "Open user menu",
-    "integrations": "Integrations"
+    "primary": "Main navigation",
+    "integrations": "Integrations",
+    "gettingStarted": "Get started",
+    "openMenuWaiting": "Open menu, {count} waiting for you",
+    "skipToContent": "Skip to content"
   },
   "dashboard": {
     "runnerStatusBanner": {
@@ -236,48 +242,12 @@
       "autoRetryHint": "Auto-retrying every 30s"
     },
     "overview": {
-      "title": "Waiting on your <em>word</em>.",
-      "greetingLateNight": "Still up, <em>{name}</em>?",
-      "greetingMorning": "Good morning, <em>{name}</em>.",
-      "greetingAfternoon": "Good afternoon, <em>{name}</em>.",
-      "greetingEvening": "Good evening, <em>{name}</em>.",
-      "lede": "Where your agents' work lands — conversations they're handling, decisions they need from you.",
-      "empty": {
-        "eyebrow": "Inbox · idle",
-        "title": "An <em>empty</em> perch.",
-        "body": "No drafts yet. Connect an agent and Munin will start collecting their work here — drafts to approve, conversations to take over, knowledge to confirm.",
-        "readDocs": "Read the docs"
-      },
-      "stats": {
-        "liveLabel": "Live now · with support",
-        "liveNoteSome": "Handled in the console — ownership, notes, and replies live there.",
-        "liveNoteNone": "No conversation needs a human.",
-        "liveOpen": "Open conversations →"
-      },
-      "sections": {
-        "conversationsRecent": "Recent · open",
-        "conversationsEmpty": "No open conversations. New ones appear here the moment someone writes in.",
-        "reviewLabel": "Waiting on you",
-        "reviewNoteSome": "Nothing ships without your nod.",
-        "reviewNoteNone": "Nothing is waiting for a decision.",
-        "reviewOpen": "Open review →",
-        "waiting": "Waiting",
-        "waitingMore": "{count} in all",
-        "waitingEmpty": "Nothing waiting. Drafts, merges and outbound messages land here for a decision.",
-        "scheduled": "Scheduled · {count}",
-        "scheduledNext": "next {when}"
-      },
       "queue": {
         "kindKb": "KB",
         "kindCrm": "CRM",
         "kindOutreach": "OUTREACH",
         "kindCms": "CMS",
         "kindFeedback": "FEEDBACK",
-        "codeKb": "KB",
-        "codeCrm": "CRM",
-        "codeOutreach": "OUT",
-        "codeCms": "CMS",
-        "codeFeedback": "FBK",
         "kbSnippetProposed": "New article · {space}",
         "crmSnippet": "{confidence, select, high {High confidence} medium {Medium confidence} other {{confidence} confidence}} · proposed merge",
         "outreachDraftFallback": "Outreach draft",
@@ -294,10 +264,8 @@
           "dismiss": "Dismiss failed"
         },
         "kindSocial": "SOCIAL",
-        "codeSocial": "SOC",
         "socialUntitled": "Untitled draft",
         "socialSnippet": "{platform} · {label} · {chars}/{max} characters",
-        "codeBroadcast": "BCST",
         "broadcastSnippet": "Broadcast · {name}",
         "kindBroadcast": "BROADCAST"
       },
@@ -411,7 +379,6 @@
         "outreachKindJourney": "JOURNEY",
         "crmMergeBody": "Merge <strong>{loser}</strong> into <strong>{keeper}</strong>.",
         "crmMergeExplain": "Keeps the primary; rewrites foreign keys; archives the loser. No conversations are lost.",
-        "noteMeta": "{author} · note · {time}",
         "seenAt": "Seen {time}",
         "deliveryFailed": "Not delivered",
         "deliveryRetrying": "Send failed · retrying (attempt {attempt})",
@@ -550,17 +517,30 @@
         "sentEmailFrameTitle": "The email as it was sent",
         "sentEmailLoading": "Loading the email…",
         "sentEmailLoadFailed": "Couldn't load the email.",
-        "sentEmailSafeNote": "Links open in a new tab. The unsubscribe link is turned off here."
+        "sentEmailSafeNote": "Links open in a new tab. The unsubscribe link is turned off here.",
+        "noteKind": "note",
+        "handoverRequested": "The agent asked a person to take over",
+        "systemTopicSet": "Topic set to {topic}.",
+        "systemTopicCleared": "Topic cleared.",
+        "systemMode": {
+          "draft_only": "Replies now need review before sending.",
+          "auto": "Replies now send automatically.",
+          "off": "The agent will not reply in this conversation."
+        },
+        "authorAgent": "Agent",
+        "authorTeammate": "Teammate",
+        "authorSystem": "System"
       },
       "relative": {
         "justNow": "just now",
-        "minutes": "{n}m",
-        "hours": "{n}h",
-        "days": "{n}d",
+        "minutes": "{n} min",
+        "hours": "{n} h",
+        "days": "{n} d",
         "imminent": "any moment",
-        "inMinutes": "in {n}m",
-        "inHours": "in {n}h",
-        "inDays": "in {n}d"
+        "inMinutes": "in {n} min",
+        "inHours": "in {n} h",
+        "inDays": "in {n} d",
+        "ago": "{when} ago"
       }
     },
     "activity": {
@@ -568,12 +548,14 @@
       "title": "From the <em>perch</em>.",
       "subtitle": "Every realtime event firing on this org, as it happens. Streamed from the same channel the dashboards read from.",
       "liveStream": "Live stream",
-      "windowLabel": "{count, plural, =1 {# event} other {# events}} · {minutes}m window",
+      "windowLabel": "{count, plural, =1 {# event} other {# events}} · last {minutes} min",
       "colTime": "Time",
       "colType": "Type",
       "colActor": "Actor",
       "colDetail": "Detail",
-      "empty": "No events yet."
+      "empty": "No events yet.",
+      "repeated": "× {count}",
+      "actorSystem": "System"
     },
     "agents": {
       "eyebrow": "Access · Agents",
@@ -588,7 +570,7 @@
       "tableLastUsed": "Last used",
       "tableExpires": "Expires",
       "emptyTitle": "No connected agents yet",
-      "emptyBody": "Add the MCP URL to Claude Desktop, Cursor, or your runtime, then complete consent — connected agents will appear here.",
+      "emptyBody": "Add this address to Claude, Cursor or any other MCP client and approve access. The agent shows up here once it's connected.",
       "noScopes": "no scopes",
       "connections": "{count, plural, one {# connection} other {# connections}}",
       "status": {
@@ -600,7 +582,10 @@
       "errors": {
         "load": "Could not load connected agents.",
         "revoke": "Could not revoke token."
-      }
+      },
+      "agentsCount": "{count, plural, one {# agent} other {# agents}}",
+      "revokeConfirmTitle": "Disconnect agent?",
+      "revokeConfirm": "The agent loses access right away and has to sign in again to reconnect."
     },
     "channels": {
       "agentReplies": {
@@ -620,7 +605,7 @@
         "required": "Choose how the agent replies — answer straight away, draft for approval, or stay out."
       },
       "eyebrow": "Workspace · Channels",
-      "title": "Where the flock <em>fly</em>.",
+      "title": "Where customers <em>write</em>.",
       "subtitle": "Inbound surfaces where end-users reach you.",
       "addChannel": "Add channel",
       "addWidget": "Chat widget",
@@ -698,11 +683,11 @@
       "rotateIdentityConfirm": "Rotate the identity secret for {name}. Previously-issued user hashes will stop verifying immediately and you'll need to re-render every page that uses data-user-hash.",
       "rotatedIdentityTitle": "Identity secret rotated — copy it now",
       "rotatedIdentityDescription": "New identity verification secret for {name}. Re-deploy your hash-computing code with the new value.",
-      "showEmbed": "Embed snippet",
+      "showEmbed": "Embed code",
       "embed": {
-        "title": "Embed snippet — {name}",
+        "title": "Embed code — {name}",
         "description": "Paste this on every page where you want the widget to appear.",
-        "scriptLabel": "Embed snippet",
+        "scriptLabel": "Embed code",
         "scriptHint": "Replace [your widget key] with the mn_widget_* shown when this channel was created. To identify a known visitor, add data-external-id and data-user-hash (see below). For theming, positioning, and other options, see the widget guide.",
         "guideLinkLabel": "Read the widget guide →",
         "copyScript": "Copy snippet",
@@ -717,7 +702,17 @@
         "activate": "Activate",
         "awaitingCredentials": "Awaiting credentials",
         "active": "Active",
-        "deactivated": "Deactivated"
+        "deactivated": "Deactivated",
+        "outboundFailing": "Sending fails",
+        "inboundFailing": "Fetching fails",
+        "outboundFailingMessage": "Replies are not going out · {count, plural, one {# message} other {# messages}} not delivered",
+        "cause": {
+          "hostNotFound": "Couldn't find the server {host}. Check that the address is spelled correctly.",
+          "refused": "The server refused the connection. Check the port and that the server accepts connections.",
+          "timeout": "The server didn't answer in time.",
+          "auth": "The server didn't accept the username or password.",
+          "tls": "The server's certificate couldn't be verified."
+        }
       },
       "awaitingCredentialsCount": "{count} awaiting credentials",
       "descriptions": {
@@ -1052,11 +1047,11 @@
       "revoke": "Revoke tracker",
       "revokeConfirmTitle": "Revoke tracker?",
       "revokeConfirm": "Revoke the public key for {name}. Pages still embedding this key will silently stop recording views.",
-      "showEmbed": "Embed snippet",
+      "showEmbed": "Embed code",
       "embed": {
-        "title": "Embed snippet — {name}",
+        "title": "Embed code — {name}",
         "description": "Paste this on every page where you want page views recorded.",
-        "scriptLabel": "Embed snippet",
+        "scriptLabel": "Embed code",
         "scriptHint": "Replace [your tracker key] with the mn_track_* shown when this tracker was created. To identify a known visitor, read window.mn.getVisitorId(), sign it with your user id server-side (see below), then call window.mn.identify(externalId, userHash).",
         "copyScript": "Copy snippet",
         "hashLabel": "Optional · verify visitor identity",
@@ -1064,7 +1059,7 @@
         "copyHash": "Copy code"
       },
       "emptyTitle": "No trackers yet",
-      "emptyBody": "Add a tracker to start collecting page-view analytics.",
+      "emptyBody": "Add one line to your site's <tag>head</tag> and your agents can answer:",
       "revoked": "Tracker revoked.",
       "errors": {
         "load": "Could not load trackers.",
@@ -1073,6 +1068,11 @@
         "rotate": "Could not rotate identity secret.",
         "rotateKey": "Could not rotate tracker key.",
         "revoke": "Could not revoke tracker."
+      },
+      "emptyPoints": {
+        "pages": "Which pages and articles people actually read",
+        "searches": "What visitors search for and don't find",
+        "sources": "Where they come from — referrers and countries"
       }
     },
     "apiKeys": {
@@ -1088,7 +1088,6 @@
       "nameHint": "For your reference only — not sent to the API.",
       "mintModalSubmit": "Mint key",
       "tableName": "Name",
-      "tablePrefix": "Prefix",
       "tableScopes": "Access",
       "tableCreated": "Created",
       "tableLastUsed": "Last used",
@@ -1119,7 +1118,10 @@
         "load": "Could not load API keys.",
         "create": "Could not create API key.",
         "revoke": "Could not revoke API key."
-      }
+      },
+      "keysCount": "{count, plural, one {# active key} other {# active keys}}",
+      "revokeConfirmTitle": "Delete API key?",
+      "revokeConfirm": "Anything using this key stops working immediately. This cannot be undone."
     },
     "oauthConsent": {
       "eyebrow": "OAuth 2.1 · authorization request",
@@ -1345,14 +1347,17 @@
         "remove": "Could not remove member.",
         "changeRole": "Could not change role.",
         "rename": "Could not save name."
-      }
+      },
+      "membersCount": "{count, plural, one {# member} other {# members}}",
+      "invitesCount": "{count, plural, one {# invitation waiting to be accepted} other {# invitations waiting to be accepted}}",
+      "soleOwner": "Only owner",
+      "soleOwnerHint": "The organization needs at least one owner. Make someone else owner first."
     },
     "journeys": {
       "eyebrow": "Journeys",
-      "title": "Every customer, <em>one path at a time</em>",
+      "title": "Every customer, <em>one path at a time</em>.",
       "subtitle": "Journeys move each person through waits, branches and emails towards one goal. Agents build them over MCP; publishing always needs you.",
       "detailSubtitle": "A versioned journey built over MCP. Review drafts and publish them here.",
-      "listTitle": "Journeys",
       "emptyTitle": "No journeys yet",
       "emptyBody": "An agent sets up journeys over MCP. Drafts show up here, ready for you to review.",
       "table": {
@@ -1367,7 +1372,6 @@
         "paused": "Paused",
         "archived": "Archived"
       },
-      "liveVersion": "live v{version}",
       "draftVersion": "draft v{version}",
       "back": "All journeys",
       "pause": "Pause",
@@ -1478,7 +1482,18 @@
         "fallbackRate": "Fell back",
         "avgTokens": "Tokens per run",
         "agentOutcome": "Paths or review",
-        "draftOutcome": "edited {edited} · rejected {rejected}"
+        "draftOutcome": "edited {edited} · rejected {rejected}",
+        "noGoal": "No goal set",
+        "msgStatus": {
+          "pending": "waiting",
+          "approved": "approved",
+          "sent": "sent",
+          "dismissed": "dismissed",
+          "withdrawn": "withdrawn",
+          "failed": "failed"
+        },
+        "endedHere": "ended here",
+        "noHoldoutLift": "No control group, so the effect can't be measured"
       },
       "versions": {
         "published": "Published {at}",
@@ -1487,7 +1502,8 @@
         "errors": "{count, plural, one {# error} other {# errors}}",
         "review": "Review and publish",
         "proposed": "Proposed by the optimiser",
-        "moveHere": "Move older runs here"
+        "moveHere": "Move older runs here",
+        "created": "Created"
       },
       "publish": {
         "title": "Publish version {version}",
@@ -1654,11 +1670,58 @@
         "sms": "SMS",
         "chat": "Chat",
         "call": "Call",
-        "decide": "decide: {edges}",
+        "decide": "Chooses between {count} paths",
         "enrich": "enrich: {fields}",
         "approve": "approve: {title}",
         "run": "run {journey}",
-        "enter": "enter {journey}"
+        "enter": "enter {journey}",
+        "ariaLabel": "Journey graph with {count, plural, one {# step} other {# steps}}",
+        "unit": {
+          "weeks": "{count, plural, one {# week} other {# weeks}}",
+          "days": "{count, plural, one {# day} other {# days}}",
+          "hours": "{count, plural, one {# hour} other {# hours}}",
+          "minutes": "{count, plural, one {# minute} other {# minutes}}"
+        },
+        "wait": "Wait {duration}",
+        "waitUntil": "Wait until {date}",
+        "action": {
+          "crm_update_contact": "Update the CRM contact",
+          "crm_add_tag": "Add a tag",
+          "crm_remove_tag": "Remove a tag",
+          "crm_log_activity": "Log activity in CRM",
+          "webhook_post": "Send a webhook"
+        },
+        "actionTag": {
+          "crm_add_tag": "Add tag “{tag}”",
+          "crm_remove_tag": "Remove tag “{tag}”"
+        },
+        "edge": {
+          "on_reply": "on reply",
+          "on_unseen": "not seen",
+          "on_timeout": "timed out",
+          "on_reject": "rejected",
+          "on_goal": "goal reached",
+          "default": "otherwise",
+          "rule": "rule {n}",
+          "next": "then",
+          "jump": "jump"
+        },
+        "count": "{count, plural, one {# person reached this step} other {# people reached this step}}",
+        "countShort": "{count, plural, one {# person} other {# people}}",
+        "outcome": {
+          "happy": "happy",
+          "neutral": "neutral",
+          "unhappy": "unhappy",
+          "positive": "positive",
+          "negative": "negative",
+          "yes": "yes",
+          "no": "no",
+          "interested": "interested",
+          "not_interested": "not interested",
+          "qualified": "qualified",
+          "unqualified": "unqualified",
+          "other": "other"
+        }
       }
     },
     "endUsers": {
@@ -1674,19 +1737,22 @@
       "endUsersTitle": "End-users",
       "tablePerson": "Person",
       "tableLastContact": "Last contact",
-      "searchPlaceholder": "search by email or name",
-      "revokeActive": "Revoke active tokens",
+      "searchPlaceholder": "Search by email or name",
+      "revokeActive": "Revoke access",
       "revokedCount": "{count, plural, =1 {Revoked 1 token.} other {Revoked # tokens.}}",
       "noTokensRevoked": "No active tokens to revoke for this end-user.",
       "errors": {
         "load": "Could not load end-users.",
         "revoke": "Could not revoke tokens."
-      }
+      },
+      "endUsersCount": "{count, plural, one {# end-user} other {# end-users}}",
+      "revokeConfirmTitle": "Revoke access?",
+      "revokeConfirm": "Every active token for {name} stops working at once. They need a new token before they can continue in the widget or app."
     },
     "usage": {
       "eyebrow": "Monitoring · Usage",
-      "title": "The flock by the <em>numbers</em>.",
-      "subtitle": "MCP call, API call, and conversation rollups across all agents in this org. Sparklines show the last 14 days.",
+      "title": "The work by the <em>numbers</em>.",
+      "subtitle": "MCP call, API call, and conversation rollups across all agents in this org. Each curve shows one point per day for the same period as its figure.",
       "summary": "{used} of {limit} tool calls — resets {resetIn}.",
       "errors": {
         "load": "Could not load usage."
@@ -1699,14 +1765,13 @@
         "aiTokens": "AI tokens",
         "conversations": "Conversations",
         "avgLatency": "Avg latency",
-        "avgLatency7d": "Avg latency · 7d",
+        "avgLatency7d": "Average latency · last 7 days",
         "thisMonth": "This month",
-        "sevenDay": "7d",
-        "deltaUp": "↑ {value} vs last",
-        "deltaDown": "↓ {value} vs last",
-        "deltaPctUp": "↑ {pct}% vs last",
-        "deltaPctDown": "↓ {pct}% vs last",
-        "deltaFlat": "flat vs last"
+        "sevenDay": "Last 7 days",
+        "deltaFlat": "Unchanged vs. previous period",
+        "sectionTitle": "Key figures",
+        "deltaNew": "New this period",
+        "vsPrevious": "vs. previous period"
       },
       "byAgent": {
         "title": "By agent",
@@ -1715,7 +1780,16 @@
         "colAgent": "Agent",
         "colMcpCalls": "MCP calls",
         "colLatency": "Avg latency",
-        "empty": "No agent activity in this window."
+        "empty": "No agent activity in this window.",
+        "description": "MCP calls and average latency per agent over the last {days} days.",
+        "actorType": {
+          "user": "Person",
+          "admin_agent": "Admin agent",
+          "widget_agent": "Chat widget",
+          "end_user_agent": "End-user agent",
+          "partner": "Partner",
+          "system": "System"
+        }
       }
     },
     "auditLog": {
@@ -1723,7 +1797,6 @@
       "title": "Munin's <em>record</em>.",
       "subtitle": "Append-only trail of every administrative action. You cannot edit or delete entries; export them with the workspace export tool.",
       "trailTitleCount": "Trail · {count}",
-      "appendOnly": "append-only",
       "filterTool": "Tool",
       "filterActorType": "Actor type",
       "filterCorrelationId": "Correlation id",
@@ -1739,13 +1812,31 @@
       "tableCorrelation": "Correlation",
       "errors": {
         "load": "Could not load audit log."
+      },
+      "trailTitle": "Trail",
+      "trailCount": "{count, plural, =0 {No entries shown} =1 {# entry shown} other {# entries shown}}",
+      "actorType": {
+        "user": "Person",
+        "admin_agent": "Admin agent",
+        "end_user_agent": "End-user agent",
+        "partner": "Partner",
+        "system": "System"
+      },
+      "client": {
+        "mcp": "MCP",
+        "dashboard": "Dashboard",
+        "browser": "Browser",
+        "widget": "Widget",
+        "sdk": "SDK",
+        "cli": "CLI",
+        "unknown": "Unknown"
       }
     },
     "console": {
       "review": {
         "eyebrow": "Review",
         "title": "Nothing ships without <em>your nod.</em>",
-        "lede": "Drafts, merges and outbound messages queue up here for a decision. Knowledge proposals sit below them — worth doing, never urgent.",
+        "lede": "Drafts, merges, outgoing messages and knowledge-base suggestions land here when an agent needs your decision — oldest first, knowledge proposals last.",
         "tabWaiting": "Waiting",
         "tabScheduled": "Scheduled",
         "tabDecided": "Decided",
@@ -1756,22 +1847,10 @@
         "noticeLanguages": "{count} languages",
         "groupLanguages": "{waiting} of {total} languages waiting",
         "noticeView": "View",
-        "sectionBlocking": "Blocking · {count}",
-        "sectionBlockingNote": "Oldest first",
-        "sectionImprovements": "Improvements · {count}",
-        "sectionImprovementsNote": "No clock",
-        "emptyBlockingBody": "Content drafts, merge proposals and outbound messages land here when an agent needs your decision before anything leaves the building.",
-        "emptyImprovementsBody": "The knowledge base is current. Candidates appear here when a conversation turns up something the KB doesn't answer.",
         "emptyScheduledTitle": "Nothing scheduled.",
         "emptyScheduledBody": "Approve an outbound message or a CMS draft for a later time and it waits here. You can still call it off right up to the moment it goes.",
         "emptyDecidedTitle": "Nothing decided yet.",
         "emptyDecidedBody": "Everything the queue decides stays here for {days} days, with who decided it and the reason they gave.",
-        "codeKb": "KB",
-        "codeCrm": "CRM",
-        "codeOutreach": "OUT",
-        "codeCms": "CMS",
-        "codeFeedback": "FBK",
-        "codeSocial": "SOC",
         "kindNew": "New article",
         "kindRevisionOf": "Revision — {title}",
         "sourceConversation": "source conversation",
@@ -1780,9 +1859,6 @@
         "publish": "Publish",
         "dismiss": "Dismiss",
         "selectEmpty": "Select from the list.",
-        "paneEmptyEyebrow": "Nothing to open",
-        "paneEmpty": "Nothing on this tab needs you.",
-        "paneEmptyBody": "Waiting holds anything blocked on your decision. Scheduled holds what you've approved for later. Decided is the record of the last {days} days.",
         "backToList": "Back",
         "outcomeDismissed": {
           "kb": "Dismissed",
@@ -1837,7 +1913,6 @@
           "diffHide": "Hide",
           "originalDraftUnchanged": "Unchanged since the agent drafted it.",
           "whyThis": "Why this, why now",
-          "kbChip": "kb · {id}",
           "whenItGoes": "When it goes",
           "sendProposed": "At the agent's proposed time — {when}",
           "sendNow": "Send now · {when}",
@@ -1854,7 +1929,31 @@
           "readAt": "Read {when}",
           "revisionCount": "{count, plural, =1 {# revision} other {# revisions}}",
           "shortcutApprove": "⌘↵ approve · sending is final",
-          "shortcutSave": "⌘↵ save · esc cancel"
+          "shortcutSave": "⌘↵ save · esc cancel",
+          "evidenceArticle": "Article: {title}",
+          "evidenceArticleUntitled": "Knowledge-base article",
+          "evidenceFact": "{field} is {value}",
+          "evidenceContact": "Contact: {fact}",
+          "evidenceCompany": "Company: {fact}",
+          "evidenceLabelled": "{label}: {value}",
+          "evidenceField": {
+            "title": "job title",
+            "role": "role",
+            "tag": "tag",
+            "company": "company",
+            "industry": "industry",
+            "city": "city",
+            "country": "country",
+            "source": "source",
+            "score": "score",
+            "seniority": "seniority",
+            "department": "department",
+            "size": "size",
+            "employees": "employees",
+            "segment": "segment",
+            "stage": "stage",
+            "language": "language"
+          }
         },
         "crm": {
           "eyebrow": "CRM",
@@ -1984,7 +2083,6 @@
           "broadcastProgressLabel": "{sent} of {total} sent",
           "broadcastRateOfSent": "{rate} of sent"
         },
-        "codeBroadcast": "BCST",
         "broadcast": {
           "eyebrow": "Broadcast",
           "loadFailed": "Couldn't load the broadcast",
@@ -2025,7 +2123,20 @@
           "previewViewLabel": "Preview as",
           "calledOffHeading": "Called off before it went out",
           "calledOffDetail": "Reason given: {reason}"
-        }
+        },
+        "tabsLabel": "Review status",
+        "kindLabel": {
+          "kb": "Knowledge base proposal",
+          "crm": "Contact merge",
+          "outreach": "Outgoing email",
+          "broadcast": "Broadcast",
+          "cms": "Content draft",
+          "feedback": "Feedback",
+          "social": "Social post"
+        },
+        "decidedGroupCount": "{count, plural, one {# item} other {# items}}",
+        "sortOldestFirst": "Oldest first",
+        "decidedGroupMessages": "{count, plural, one {# message} other {# messages}}"
       },
       "automation": {
         "eyebrow": "Automation",
@@ -2033,22 +2144,21 @@
         "lede": "Every topic follows its channel until you give it a rule. Where a channel drafts, flip a topic to auto once the numbers hold — and the queue gets quieter. That is the point.",
         "autoRateCaption": "of replies auto-sent · 7 days",
         "colTopic": "Topic",
-        "colVolume": "Volume / window",
+        "colVolume": "Volume",
         "colUnedited": "Approved unedited",
         "colPolicy": "Policy",
         "empty": "No topics yet — topics appear as conversations get classified.",
-        "volumeWindow": "~{count}/wk · last {n}",
         "modeOff": "Always human",
         "modeOffBody": "Agents never draft. Every reply is written by a person.",
         "modeDraft": "Drafts only",
         "modeDraftBody": "The agent drafts; nothing leaves until you approve it.",
         "modeAuto": "Auto-send",
         "modeAutoBody": "Replies go out unread, above the percentage you set.",
-        "autoNoData": "drafting until there are {gate}% worth of reviews",
+        "autoNoData": "drafting until there are {gate} worth of reviews",
         "edit": "Edit",
         "policyFor": "Topic — {name}",
         "dialogTitle": "What happens to <em>these replies?</em>",
-        "dialogStats": "{pct}% approved unedited · last {n} · ~{vol}/wk",
+        "dialogStats": "{pct} approved unedited of {n} reviewed · about {vol} a week",
         "gateLabel": "Send unread only above",
         "gateHelp": "Below it, Munin drafts and waits for you instead.",
         "cancel": "Cancel",
@@ -2059,14 +2169,17 @@
         "savedDescription": "{name} → definition saved",
         "saved_off": "{name} → always human",
         "saved_draft_only": "{name} → drafts only",
-        "saved_auto": "{name} → auto-send above {pct}%",
+        "saved_auto": "{name} → auto-send above {pct}",
         "modeInherit": "Channel default",
         "modeInheritBody": "Follow whatever this topic's channel is set to. No topic-level rule.",
-        "autoSendingNow": "sending unread now · {pct}%",
-        "autoDraftingUntil": "drafting until {gate}% · now {pct}%",
+        "autoSendingNow": "sending unread now · {pct}",
+        "autoDraftingUntil": "drafting until {gate} · now {pct}",
         "saved_inherit": "{name} → channel default",
-        "policyAutoSending": "Auto-send · ≥{pct}%",
-        "policyAutoHolding": "Drafting until {pct}%"
+        "policyAutoSending": "Auto-send · ≥ {pct}",
+        "policyAutoHolding": "Drafting until {pct}",
+        "volumePerWeek": "about {count} a week",
+        "volumeReviewed": "{n} reviewed",
+        "fewReviews": "too few reviewed to tell yet"
       },
       "queue": {
         "eyebrow": "Conversations",
@@ -2086,10 +2199,10 @@
         "backToQueue": "Queue",
         "replyTab": "Reply",
         "noteTab": "Internal note",
-        "stateClosed": "closed — read-only",
+        "stateClosed": "Closed, read-only",
         "reopen": "Reopen",
-        "stateUnclaimed": "unclaimed",
-        "stateOwnedBy": "{name} owns it",
+        "stateUnclaimed": "Nobody has taken this yet",
+        "stateOwnedBy": "{name} has it",
         "claimYours": "yours",
         "teammate": "a teammate",
         "actionFailed": {
@@ -2197,7 +2310,18 @@
         "discardDraftEdits": "Discard",
         "showDraftNote": "Show",
         "hideDraftNote": "Hide",
-        "replyPlaceholderOrNote": "Write the reply to {name} — or a rough note, and ask for a draft…"
+        "replyPlaceholderOrNote": "Write the reply to {name} — or a rough note, and ask for a draft…",
+        "tabsLabel": "Conversation status",
+        "tabNeedsYou": "Needs you",
+        "tabInProgress": "In progress",
+        "tabFinished": "Done",
+        "tabEmptyNeedsYou": "Nothing needs you right now.",
+        "tabEmptyInProgress": "No conversations in progress.",
+        "tabEmptyFinished": "No finished conversations yet.",
+        "claimYou": "You have it",
+        "translationStalled": "Couldn't translate this conversation",
+        "retryTranslation": "Try again",
+        "searchLabel": "Search conversations"
       }
     },
     "firstRun": {
@@ -2288,7 +2412,6 @@
       "offline": "offline"
     },
     "settings": {
-      "backToOverview": "Back to dashboard",
       "groups": {
         "workspace": "Workspace",
         "access": "Access",
@@ -2296,10 +2419,10 @@
       }
     },
     "account": {
-      "eyebrow": "Workspace · Account",
+      "eyebrow": "Workspace · Organization",
       "title": "Your <em>perch</em>.",
       "subtitle": "Settings that apply to the whole organization.",
-      "orgSectionTitle": "Organization",
+      "orgSectionTitle": "Profile",
       "orgNameLabel": "Organization name",
       "orgNameHint": "Shown in the topbar and on shared pages. Up to 128 characters.",
       "orgNamePlaceholder": "Acme Corp",
@@ -2307,9 +2430,7 @@
       "errors": {
         "save": "Could not save organization."
       },
-      "orgSectionMeta": "Visible to everyone",
       "logoSectionTitle": "Logo",
-      "logoSectionMeta": "Visible to everyone",
       "logoLabel": "Organization logo",
       "logoHint": "PNG, JPEG, WebP or SVG, up to 2 MB. A square image works best.",
       "logoEmpty": "No logo uploaded yet.",
@@ -2326,7 +2447,7 @@
     },
     "privacy": {
       "eyebrow": "Workspace · Privacy",
-      "title": "What Munin <em>keeps</em>",
+      "title": "What Munin <em>keeps</em>.",
       "subtitle": "Control what Munin keeps when customers send you more than you asked for.",
       "sectionTitle": "National identity numbers",
       "detectorsHint": "Pick the ones your customers actually send. Munin detects all of them either way — this chooses which get redacted.",
@@ -2371,11 +2492,11 @@
       "errors": {
         "save": "Could not save the privacy settings."
       },
-      "sectionMeta": "Redaction · {count} of {total} types"
+      "sectionMeta": "{count} of {total} types redacted"
     },
     "sendRules": {
       "eyebrow": "Workspace · Sending",
-      "title": "When marketing <em>goes out</em>",
+      "title": "When marketing <em>goes out</em>.",
       "subtitle": "House rules for every marketing message Munin sends — campaigns, broadcasts and journeys alike.",
       "unconfiguredNote": "No send rules yet, so marketing goes out as soon as it is approved or due, at any hour and as often as it comes up.",
       "useRecommended": "Fill in the recommended rules",
@@ -2480,7 +2601,9 @@
       },
       "inUse": "In use",
       "configure": "Configure",
-      "ownKeyBlurb": "You hold the key and the data-processing relationship."
+      "ownKeyBlurb": "You hold the key and the data-processing relationship.",
+      "keyStored": "key stored",
+      "keyMissing": "no key yet"
     },
     "apiKey": {
       "title": "API key",
@@ -2698,7 +2821,8 @@
         "forbidden": "Only an owner or admin of the organization the link was made for can connect Slack, and the person who starts the install must also finish it.",
         "expired": "That Slack install link has expired. Connect Slack again to get a fresh one.",
         "error": "Slack could not be connected. Connect Slack again to start a fresh install."
-      }
+      },
+      "notConfiguredHint": "The Slack app isn't set up on this server. Whoever runs Munin needs to add the Slack app's client ID and secrets first."
     },
     "catalog": {
       "category": {
@@ -2743,6 +2867,9 @@
         "socialPublish": "Publish posts",
         "socialAuthor": "Post as a person",
         "socialPage": "Post as a Page"
+      },
+      "name": {
+        "customMcp": "Self-service MCP server"
       }
     },
     "field": {
@@ -2882,17 +3009,14 @@
     "list": {
       "persona": {
         "title": "Persona",
-        "blurb": "Used wherever the AI speaks or writes to your customers — chat replies, outreach drafts, outreach replies.",
-        "meta": "Customer-facing"
+        "blurb": "Used wherever the AI speaks or writes to your customers — chat replies, outreach drafts, outreach replies."
       },
       "models": {
         "title": "Models",
-        "blurb": "Munin runs two models. Pick a fast, cheap one for chat replies and quick cleanup; a stronger one for work that needs judgment.",
-        "meta": "Two roles"
+        "blurb": "Munin runs two models. Pick a fast, cheap one for chat replies and quick cleanup; a stronger one for work that needs judgment."
       },
       "provider": {
         "title": "Provider",
-        "meta": "Endpoint & credentials",
         "blurb": "Any OpenAI-compatible endpoint. Bring your own key, or use a hosted model."
       }
     },
@@ -2904,7 +3028,8 @@
       "nameHelp": "Leave blank to omit a name. The AI will still talk in your brand voice; it just won't introduce itself by name.",
       "errors": {
         "save": "Couldn't save the AI name."
-      }
+      },
+      "nameUnset": "Not set — the AI doesn't introduce itself by name"
     }
   },
   "acceptInvite": {

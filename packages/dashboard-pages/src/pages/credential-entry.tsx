@@ -95,7 +95,7 @@ export function CredentialEntryPage() {
           <CardContent className="space-y-2">
             <p className="text-sm text-destructive">{loadError.message}</p>
             {loadError.fields.length > 0 && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {t('missingFields', { fields: loadError.fields.join(', ') })}
               </p>
             )}
@@ -105,10 +105,10 @@ export function CredentialEntryPage() {
             <p className={`text-sm ${done.ok ? 'text-foreground' : 'text-destructive'}`}>
               {done.ok ? t('successBody') : done.saved ? t('savedButFailed') : t('failure')}
             </p>
-            {done.detail && <p className="text-xs text-muted-foreground">{done.detail}</p>}
+            {done.detail && <p className="text-[13px] text-muted-foreground">{done.detail}</p>}
             {!done.ok && done.saved && (
               <>
-                <p className="text-xs text-muted-foreground">{t('activationDelay')}</p>
+                <p className="text-[13px] text-muted-foreground">{t('activationDelay')}</p>
                 <Button
                   type="button"
                   className="w-full"
@@ -162,7 +162,7 @@ export function CredentialEntryPage() {
               >
                 {t('submit')}
               </Button>
-              <p className="text-xs text-muted-foreground">{t('reassurance')}</p>
+              <p className="text-[13px] text-muted-foreground">{t('reassurance')}</p>
             </CardContent>
           </>
         )}

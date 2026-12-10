@@ -20,7 +20,7 @@ export interface VerifyEmailPageProps {
 type VerifyState = 'success' | 'expired' | 'invalid' | 'pending';
 
 const CTA_CLASS =
-  'mt-2 inline-flex w-full items-center justify-center gap-2 border-[1px] border-ink bg-ink px-[18px] py-4 text-[15px] font-medium text-paper transition-colors duration-fast ease-munin hover:border-cobalt-deep hover:bg-cobalt-deep active:translate-y-px';
+  'mt-2 inline-flex w-full items-center justify-center gap-2 bg-ink px-[18px] py-4 text-[14.5px] font-medium text-paper transition-colors duration-fast ease-munin hover:bg-ink/85 active:translate-y-px rounded-full';
 
 function readState(params: URLSearchParams | null): VerifyState {
   if (params?.get('state') === 'pending') return 'pending';

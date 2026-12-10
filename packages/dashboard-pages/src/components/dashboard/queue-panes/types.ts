@@ -212,6 +212,7 @@ export interface OutreachEvidence {
 const EVIDENCE_PROSE_KEYS = new Set(['reasoning', 'rationale', 'why', 'signal', 'summary']);
 const EVIDENCE_KB_KEYS = new Set(['kbdocids', 'kbdocs', 'source', 'sources']);
 const EVIDENCE_CHIP_MAX = 52;
+const EVIDENCE_REFERENCE_KEYS = new Set(['nodeid', 'version', 'journeyid', 'campaignid']);
 
 export function readOutreachEvidence(
   evidence: Record<string, unknown> | undefined,
@@ -223,6 +224,7 @@ export function readOutreachEvidence(
 
   for (const [key, raw] of Object.entries(evidence)) {
     const lower = key.toLowerCase();
+    if (EVIDENCE_REFERENCE_KEYS.has(lower)) continue;
     for (const value of flattenScalars(raw)) {
       if (value.startsWith('kb://') || value.startsWith('kdoc_') || EVIDENCE_KB_KEYS.has(lower)) {
         kbRefs.push(value);
@@ -444,25 +446,6 @@ export type ScheduledItem =
       at: string;
       raw: CmsScheduledSummaryDto;
     };
-
-export type QueueCodeKey =
-  | 'codeKb'
-  | 'codeCrm'
-  | 'codeOutreach'
-  | 'codeBroadcast'
-  | 'codeFeedback'
-  | 'codeCms'
-  | 'codeSocial';
-
-export function queueCodeKey(kind: QueueItem['kind']): QueueCodeKey {
-  if (kind === 'outreach') return 'codeOutreach';
-  if (kind === 'broadcast') return 'codeBroadcast';
-  if (kind === 'kb') return 'codeKb';
-  if (kind === 'feedback') return 'codeFeedback';
-  if (kind === 'cms') return 'codeCms';
-  if (kind === 'social') return 'codeSocial';
-  return 'codeCrm';
-}
 
 export function readAssetField(
   data: Record<string, unknown> | undefined,

@@ -59,16 +59,16 @@ function ProductCard({ item, viewLabel }: { item: ProductListItem; viewLabel: st
           )}
         />
       )}
-      <span className="line-clamp-2 text-xs leading-tight" title={item.title}>
+      <span className="line-clamp-2 text-[13px] leading-tight" title={item.title}>
         {item.title}
       </span>
-      {price !== null && <span className="font-mono text-[11px] text-ink-mute">{price}</span>}
+      {price !== null && <span className="font-mono text-[13px] text-ink-mute">{price}</span>}
       {item.url !== null && (
         <a
           href={item.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 self-start font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label underline underline-offset-2 hover:text-ink"
+          className="inline-flex items-center gap-1 self-start text-[13px] font-medium text-ink-label underline underline-offset-2 hover:text-ink"
         >
           {viewLabel}
               <MetaArrow glyph="↗" />

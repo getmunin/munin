@@ -61,7 +61,7 @@ export function ForgotPasswordPage({ footer }: ForgotPasswordPageProps) {
           <>
             <AuthHeading>
               {t('sentTitleRichPre')}
-              <em className="text-auth-navy not-italic font-serif italic">
+              <em className="text-auth-navy not-italic font-semibold tracking-tight">
                 {t('sentTitleRichEm')}
               </em>
               {t('sentTitleRichPost')}

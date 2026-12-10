@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button, Hero, Input } from '@getmunin/ui';
+import { ImageIcon } from 'lucide-react';
+import { Button, DialogFooter, Input } from '@getmunin/ui';
 import { api } from '../api';
 import { invalidateActiveMembershipCache } from '../auth/use-active-role';
 import { useTranslateError } from '../i18n/translate-error';
@@ -18,10 +19,12 @@ import { Skeleton } from '../components/skeleton';
 import {
   SaveButton,
   SettingsColumn,
-  SettingsFieldNote,
-  SettingsLabel,
+  SettingsEditRow,
+  SettingsPageHeader,
+  SettingsRow,
+  SettingsRowAction,
+  SettingsRows,
   SettingsSection,
-  SETTINGS_MEASURE_FIELD,
 } from '../components/settings/scaffold';
 import { prepareImageForUpload } from '../lib/upload-image';
 import { useLoadGate } from '../lib/use-load-gate';
@@ -52,7 +55,7 @@ export function AccountPage({ extraSections }: AccountPageProps) {
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     const data = await api<OrgDto>('/v1/orgs/me');
@@ -83,7 +86,7 @@ export function AccountPage({ extraSections }: AccountPageProps) {
       invalidateActiveMembershipCache();
       setOrg(updated);
       setName(updated.name);
-      setSavedAt(Date.now());
+      setEditing(false);
     } catch (err) {
       setError(translate(err) || t('errors.save'));
     } finally {
@@ -99,73 +102,84 @@ export function AccountPage({ extraSections }: AccountPageProps) {
     );
   }
 
+  const openEditor = (next: boolean) => {
+    if (next && org) {
+      setName(org.name);
+      setError(null);
+    }
+    setEditing(next);
+  };
+
   return (
     <SettingsColumn>
-      <Hero
+      <SettingsPageHeader
         eyebrow={t('eyebrow')}
         title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
+        description={t('subtitle')}
       />
 
-      <SettingsSection title={t('orgSectionTitle')} meta={t('orgSectionMeta')}>
+      <SettingsSection title={t('orgSectionTitle')}>
         {org === null ? (
-          <div role="status" aria-busy="true" className="space-y-4">
+          <div role="status" aria-busy="true" className="space-y-2 py-[22px]">
             <span className="sr-only">{tCommon('loading')}</span>
-            <div className="space-y-2">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-            <Skeleton className="h-9 w-24" />
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
           </div>
         ) : (
-          <form className="space-y-5" onSubmit={(e) => void submit(e)}>
-            <div className="space-y-2">
-              <SettingsLabel htmlFor="org-name">{t('orgNameLabel')}</SettingsLabel>
-              <Input
-                id="org-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t('orgNamePlaceholder')}
-                maxLength={128}
-                disabled={saving}
-                aria-invalid={error ? true : undefined}
-                className={SETTINGS_MEASURE_FIELD}
-              />
-              {error ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
-              ) : (
-                <SettingsFieldNote>{t('orgNameHint')}</SettingsFieldNote>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3">
-              <SaveButton
-                type="submit"
-                dirty={dirty}
-                saving={saving}
-                label={tCommon('save')}
-                savingLabel={tCommon('saving')}
-              />
-              {savedAt && !dirty && !error ? (
-                <span key={savedAt} className="text-sm text-ink-mute">
-                  {tCommon('saved')}
-                </span>
-              ) : null}
-            </div>
-          </form>
+          <SettingsRows>
+            <SettingsEditRow
+              title={t('orgNameLabel')}
+              value={org.name}
+              editLabel={tCommon('edit')}
+              dialogTitle={t('orgNameLabel')}
+              dialogDescription={t('orgNameHint')}
+              open={editing}
+              onOpenChange={openEditor}
+            >
+              <form className="space-y-2" onSubmit={(e) => void submit(e)}>
+                <label htmlFor="org-name" className="sr-only">
+                  {t('orgNameLabel')}
+                </label>
+                <Input
+                  id="org-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t('orgNamePlaceholder')}
+                  maxLength={128}
+                  disabled={saving}
+                  aria-invalid={error ? true : undefined}
+                  autoFocus
+                />
+                {error ? (
+                  <p className="text-[14.5px] text-destructive" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => openEditor(false)}>
+                    {tCommon('cancel')}
+                  </Button>
+                  <SaveButton
+                    type="submit"
+                    dirty={dirty}
+                    saving={saving}
+                    label={tCommon('save')}
+                    savingLabel={tCommon('saving')}
+                  />
+                </DialogFooter>
+              </form>
+            </SettingsEditRow>
+            <OrgLogoRow org={org} onChange={setOrg} />
+          </SettingsRows>
         )}
       </SettingsSection>
-
-      {org ? <OrgLogoSection org={org} onChange={setOrg} /> : null}
 
       {extraSections}
     </SettingsColumn>
   );
 }
 
-function OrgLogoSection({ org, onChange }: { org: OrgDto; onChange: (next: OrgDto) => void }) {
+function OrgLogoRow({ org, onChange }: { org: OrgDto; onChange: (next: OrgDto) => void }) {
   const t = useTranslations('dashboard.account');
   const translate = useTranslateError();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -209,62 +223,63 @@ function OrgLogoSection({ org, onChange }: { org: OrgDto; onChange: (next: OrgDt
   }
 
   return (
-    <SettingsSection title={t('logoSectionTitle')} meta={t('logoSectionMeta')}>
-      <div className="space-y-4">
-        <SettingsLabel htmlFor="org-logo">{t('logoLabel')}</SettingsLabel>
-        <div className="flex items-center gap-4">
-          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden border-[1px] border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary">
-            {org.logoUrl ? (
-              <img src={org.logoUrl} alt={t('logoAlt')} className="size-full object-contain" />
+    <>
+        <SettingsRow
+          leading={
+            <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-paper-deep dark:bg-secondary">
+              {org.logoUrl ? (
+                <img src={org.logoUrl} alt={t('logoAlt')} className="size-full object-contain" />
+              ) : (
+                <ImageIcon aria-hidden className="size-5 text-ink-mute" strokeWidth={1.75} />
+              )}
+            </span>
+          }
+          title={t('logoLabel')}
+          description={
+            error ? (
+              <span className="text-destructive" role="alert">
+                {error}
+              </span>
+            ) : org.logoUrl ? (
+              t('logoHint')
             ) : (
-              <span className="px-2 text-center text-xs text-ink-mute">{t('logoEmpty')}</span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => inputRef.current?.click()}
-              disabled={busy !== null}
-            >
-              {busy === 'upload'
-                ? t('logoUploading')
-                : org.logoUrl
-                  ? t('logoReplace')
-                  : t('logoUpload')}
-            </Button>
-            {org.logoUrl ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => void remove()}
-                disabled={busy !== null}
-              >
-                {busy === 'remove' ? t('logoRemoving') : t('logoRemove')}
-              </Button>
-            ) : null}
-          </div>
-        </div>
-        <input
-          ref={inputRef}
-          id="org-logo"
-          type="file"
-          accept={LOGO_ACCEPT}
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = '';
-            if (file) void upload(file);
-          }}
+              `${t('logoEmpty')} ${t('logoHint')}`
+            )
+          }
+          action={
+            <>
+              {org.logoUrl ? (
+                <SettingsRowAction
+                  tone="destructive"
+                  onClick={() => void remove()}
+                  disabled={busy !== null}
+                >
+                  {busy === 'remove' ? t('logoRemoving') : t('logoRemove')}
+                </SettingsRowAction>
+              ) : null}
+              <SettingsRowAction onClick={() => inputRef.current?.click()} disabled={busy !== null}>
+                {busy === 'upload'
+                  ? t('logoUploading')
+                  : org.logoUrl
+                    ? t('logoReplace')
+                    : t('logoUpload')}
+              </SettingsRowAction>
+            </>
+          }
         />
-        {error ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        ) : (
-          <SettingsFieldNote>{t('logoHint')}</SettingsFieldNote>
-        )}
-      </div>
-    </SettingsSection>
+      <input
+        ref={inputRef}
+        id="org-logo"
+        type="file"
+        accept={LOGO_ACCEPT}
+        aria-label={t('logoLabel')}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void upload(file);
+        }}
+      />
+    </>
   );
 }

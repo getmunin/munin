@@ -1,15 +1,44 @@
 'use client';
 
 import { journeyNodeEdges, JourneySpecSchema, type JourneyNode } from '@getmunin/types';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
+import { useLayoutEffect, useRef } from 'react';
+import {
+  CircleStop,
+  Clock,
+  CornerDownLeft,
+  GitBranch,
+  Hourglass,
+  Mail,
+  MessageSquare,
+  Phone,
+  Route,
+  Sparkles,
+  Split,
+  Target,
+  UserCheck,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from '@getmunin/ui';
+import {
+  capitalize,
+  classifyEdgeLabel,
+  DURATION_UNITS,
+  fieldName,
+  humanize,
+  parseIsoDuration,
+} from './journey-labels';
 
-const NODE_W = 168;
-const NODE_H = 52;
-const GAP_X = 56;
-const GAP_Y = 44;
-const PAD = 16;
-const BACK_MARGIN = 96;
+const NODE_W = 256;
+const NODE_H = 64;
+const GAP_X = 48;
+const GAP_Y = 52;
+const PAD = 32;
+const BACK_MARGIN = 112;
+const ICON_BOX = 36;
+const TEXT_X = 60;
+const TITLE_CHARS = 26;
 
 export interface LaidOutNode {
   node: JourneyNode;
@@ -99,6 +128,66 @@ export function layoutJourney(spec: unknown): JourneyLayout | null {
   return { nodes: laidOut, edges, width, height };
 }
 
+export function useJourneyLabels() {
+  const t = useTranslations('dashboard.journeys.graph');
+  const tJourneys = useTranslations('dashboard.journeys');
+  const format = useFormatter();
+  const duration = (iso: string): string => {
+    const parts = parseIsoDuration(iso);
+    if (!parts) return iso;
+    const words = DURATION_UNITS.filter((unit) => parts[unit] > 0).map((unit) =>
+      t(`unit.${unit}`, { count: parts[unit] }),
+    );
+    return words.length > 0 ? format.list(words, { type: 'conjunction' }) : iso;
+  };
+  const labels: GraphLabels = {
+    type: (type) => (t.has(`type.${type}`) ? t(`type.${type}` as never) : humanize(type)),
+    sms: t('sms'),
+    chat: t('chat'),
+    call: t('call'),
+    decide: (count) => t('decide', { count }),
+    enrich: (fields) => t('enrich', { fields }),
+    approve: (title) => t('approve', { title }),
+    run: (journey) => t('run', { journey }),
+    enter: (journey) => t('enter', { journey }),
+    wait: (iso) => t('wait', { duration: duration(iso) }),
+    waitUntil: (iso) => {
+      const date = new Date(iso);
+      return t('waitUntil', {
+        date: Number.isNaN(date.getTime())
+          ? iso
+          : format.dateTime(date, { dateStyle: 'medium', timeStyle: 'short' }),
+      });
+    },
+    waitUntilField: (field) => t('waitUntil', { date: fieldName(field) }),
+    action: (action, params) => {
+      const key = action.replace('.', '_');
+      const tag = typeof params.tag === 'string' ? params.tag : null;
+      if (tag && (key === 'crm_add_tag' || key === 'crm_remove_tag')) {
+        return t(`actionTag.${key}`, { tag });
+      }
+      return t.has(`action.${key}`) ? t(`action.${key}` as never) : humanize(action);
+    },
+    exit: (reason) =>
+      capitalize(
+        tJourneys.has(`exitReason.${reason}`) ? tJourneys(`exitReason.${reason}` as never) : humanize(reason),
+      ),
+    event: (event) => capitalize(humanize(event)),
+  };
+  const edgeText = (label: string): string | null => {
+    const kind = classifyEdgeLabel(label);
+    if (kind.kind === 'hidden') return null;
+    if (kind.kind === 'known') return t(`edge.${kind.key}`);
+    if (kind.kind === 'rule') return t('edge.rule', { n: kind.n });
+    const outcome = kind.text.replace(/\s+/g, '_').toLowerCase();
+    return t.has(`outcome.${outcome}`) ? t(`outcome.${outcome}` as never) : kind.text;
+  };
+  const edgeName = (label: string): string =>
+    edgeText(label) ?? (label === 'jump' ? t('edge.jump') : t('edge.next'));
+  const stepName = (node: JourneyNode): string => node.label ?? nodeTitle(node, labels);
+  return { labels, edgeText, edgeName, stepName };
+}
+
 export function JourneyGraph({
   spec,
   counts,
@@ -115,30 +204,30 @@ export function JourneyGraph({
   errorIds?: ReadonlySet<string>;
 }) {
   const t = useTranslations('dashboard.journeys.graph');
-  const labels: GraphLabels = {
-    type: (type) => (t.has(`type.${type}`) ? t(`type.${type}` as never) : type.replace('_', ' ')),
-    sms: t('sms'),
-    chat: t('chat'),
-    call: t('call'),
-    decide: (edges) => t('decide', { edges }),
-    enrich: (fields) => t('enrich', { fields }),
-    approve: (title) => t('approve', { title }),
-    run: (journey) => t('run', { journey }),
-    enter: (journey) => t('enter', { journey }),
-  };
+  const { labels, edgeText } = useJourneyLabels();
   const layout = layoutJourney(spec);
+  const scroller = useRef<HTMLDivElement>(null);
+  const entry = layout?.nodes.reduce((top, n) => (n.y < top.y ? n : top), layout.nodes[0]!);
+  const entryCenter = entry ? entry.x + NODE_W / 2 : null;
+  const layoutWidth = layout?.width ?? 0;
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || entryCenter === null || el.scrollWidth <= el.clientWidth) return;
+    const svgLeft = Math.max(0, (el.scrollWidth - layoutWidth) / 2);
+    el.scrollLeft = svgLeft + entryCenter - el.clientWidth / 2;
+  }, [entryCenter, layoutWidth]);
   if (!layout) {
-    return <p className="font-mono text-xs text-ink-mute">{emptyLabel}</p>;
+    return <p className="text-[13px] text-ink-mute">{emptyLabel}</p>;
   }
   const at = new Map(layout.nodes.map((n) => [n.node.id, n]));
   return (
-    <div className="overflow-x-auto rounded-card border-[1px] border-rule-soft bg-paper-deep/40 dark:border-rule-on-dark dark:bg-secondary/40">
+    <div ref={scroller} className="overflow-x-auto rounded-panel bg-paper-deep dark:bg-secondary">
       <svg
         width={layout.width}
         height={layout.height}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
-        role="img"
-        aria-label="journey graph"
+        role={onSelect ? 'group' : 'img'}
+        aria-label={t('ariaLabel', { count: layout.nodes.length })}
         className="mx-auto block"
       >
         <defs>
@@ -154,8 +243,9 @@ export function JourneyGraph({
           const x2 = to.x + NODE_W / 2;
           const y2 = edge.back ? to.y + NODE_H : to.y;
           const path = edge.back
-            ? `M${from.x + NODE_W},${from.y + NODE_H / 2} C${from.x + NODE_W + 60},${from.y + NODE_H / 2} ${to.x + NODE_W + 60},${to.y + NODE_H / 2} ${to.x + NODE_W},${to.y + NODE_H / 2}`
+            ? `M${from.x + NODE_W},${from.y + NODE_H / 2} C${from.x + NODE_W + 72},${from.y + NODE_H / 2} ${to.x + NODE_W + 72},${to.y + NODE_H / 2} ${to.x + NODE_W},${to.y + NODE_H / 2}`
             : `M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}`;
+          const text = edgeText(edge.label);
           return (
             <g key={`${edge.from}-${edge.label}-${i}`}>
               <path
@@ -166,21 +256,23 @@ export function JourneyGraph({
                 markerEnd="url(#journey-arrow)"
                 className="stroke-ink-mute"
               />
-              {edge.label !== 'next' && (() => {
-                const lx = edge.back ? from.x + NODE_W + 8 : (x1 + x2) / 2 - labelWidth(edge.label) / 2;
-                const ly = edge.back ? from.y + NODE_H / 2 - 6 : (y1 + y2) / 2 + 3;
+              {text !== null && (() => {
+                const width = labelWidth(text);
+                const lx = edge.back ? from.x + NODE_W + 10 : (x1 + x2) / 2 - width / 2;
+                const midY = Math.abs(x1 - x2) < 1 ? Math.min((y1 + y2) / 2, y1 + GAP_Y / 2) : (y1 + y2) / 2;
+                const ly = edge.back ? from.y + NODE_H / 2 - 8 : midY + 4;
                 return (
                   <>
                     <rect
-                      x={lx - 3}
-                      y={ly - 9}
-                      width={labelWidth(edge.label) + 6}
-                      height={12}
-                      rx={2}
-                      className="fill-paper dark:fill-card"
+                      x={lx - 6}
+                      y={ly - 13}
+                      width={width + 12}
+                      height={18}
+                      rx={9}
+                      className="fill-paper-deep dark:fill-secondary"
                     />
-                    <text x={lx} y={ly} className="fill-ink-mute font-mono text-[10px]">
-                      {edge.label}
+                    <text x={lx} y={ly} className="fill-ink-mute text-[13px]">
+                      {text}
                     </text>
                   </>
                 );
@@ -191,12 +283,14 @@ export function JourneyGraph({
         {layout.nodes.map(({ node, x, y }) => {
           const count = counts?.[node.id];
           const failing = errorIds?.has(node.id) ?? false;
+          const Icon = nodeIcon(node);
+          const iconY = (NODE_H - ICON_BOX) / 2;
           return (
             <g
               key={node.id}
               transform={`translate(${x},${y})`}
               data-node-id={node.id}
-              className={onSelect ? 'cursor-pointer' : undefined}
+              className={onSelect ? 'group cursor-pointer' : undefined}
               role={onSelect ? 'button' : undefined}
               tabIndex={onSelect ? 0 : undefined}
               aria-label={onSelect ? node.id : undefined}
@@ -215,26 +309,57 @@ export function JourneyGraph({
               <rect
                 width={NODE_W}
                 height={NODE_H}
-                rx={6}
+                rx={14}
                 strokeWidth={highlight === node.id || failing ? 2 : 1}
                 className={cn(
-                  'fill-paper dark:fill-card',
+                  'fill-paper transition-colors duration-fast ease-munin dark:fill-card',
                   highlight === node.id
-                    ? 'stroke-cobalt'
+                    ? 'stroke-cobalt dark:stroke-cobalt-soft'
                     : failing
                       ? 'stroke-destructive'
-                      : 'stroke-rule-soft dark:stroke-rule-on-dark',
+                      : cn(
+                          'stroke-rule-soft dark:stroke-rule-on-dark',
+                          onSelect && 'group-hover:stroke-ink-mute',
+                        ),
                 )}
               />
-              <text x={10} y={18} className="fill-ink-label font-mono text-[10px] uppercase tracking-eyebrow">
-                {labels.type(node.type)}
+              <rect
+                x={12}
+                y={iconY}
+                width={ICON_BOX}
+                height={ICON_BOX}
+                rx={10}
+                className={failing ? 'fill-destructive/10' : 'fill-paper-deep dark:fill-secondary'}
+              />
+              <Icon
+                x={12 + (ICON_BOX - 18) / 2}
+                y={iconY + (ICON_BOX - 18) / 2}
+                width={18}
+                height={18}
+                strokeWidth={1.75}
+                aria-hidden
+                className={failing ? 'text-destructive' : 'text-ink dark:text-foreground'}
+              />
+              <text x={TEXT_X} y={27} className="fill-ink-mute text-[13px]">
+                {capitalize(labels.type(node.type))}
               </text>
-              <text x={10} y={36} className="fill-ink font-mono text-[11px] dark:fill-foreground">
-                {truncate(node.label ?? nodeTitle(node, labels), 22)}
+              <text x={TEXT_X} y={47} className="fill-ink text-[14.5px] font-medium dark:fill-foreground">
+                <title>{node.label ?? nodeTitle(node, labels)}</title>
+                {truncate(node.label ?? nodeTitle(node, labels), TITLE_CHARS)}
               </text>
               {count !== undefined && (
-                <text x={NODE_W - 10} y={18} textAnchor="end" className="fill-cobalt font-mono text-[10px]">
-                  {count}
+                <text
+                  x={NODE_W - 14}
+                  y={27}
+                  textAnchor="end"
+                  aria-label={t('count', { count })}
+                  className={cn(
+                    'text-[13px] tabular-nums',
+                    count === 0 ? 'fill-ink-mute' : 'fill-ink-soft font-medium dark:fill-foreground/80',
+                  )}
+                >
+                  <title>{t('count', { count })}</title>
+                  {t('countShort', { count })}
                 </text>
               )}
             </g>
@@ -250,11 +375,40 @@ interface GraphLabels {
   sms: string;
   chat: string;
   call: string;
-  decide: (edges: string) => string;
+  decide: (count: number) => string;
   enrich: (fields: string) => string;
   approve: (title: string) => string;
   run: (journey: string) => string;
   enter: (journey: string) => string;
+  wait: (iso: string) => string;
+  waitUntil: (iso: string) => string;
+  waitUntilField: (field: string) => string;
+  action: (action: string, params: Record<string, unknown>) => string;
+  exit: (reason: string) => string;
+  event: (event: string) => string;
+}
+
+const TYPE_ICONS: Record<string, LucideIcon> = {
+  wait: Clock,
+  wait_for: Hourglass,
+  branch: GitBranch,
+  split: Split,
+  goal: Target,
+  jump: CornerDownLeft,
+  exit: CircleStop,
+  action: Zap,
+  agent: Sparkles,
+  approval: UserCheck,
+  sub_journey: Route,
+};
+
+function nodeIcon(node: JourneyNode): LucideIcon {
+  if (node.type === 'message') {
+    if (node.channel === 'voice') return Phone;
+    if (node.channel === 'sms' || node.channel === 'chat') return MessageSquare;
+    return Mail;
+  }
+  return TYPE_ICONS[node.type] ?? Zap;
 }
 
 function nodeTitle(node: JourneyNode, labels: GraphLabels): string {
@@ -269,25 +423,28 @@ function nodeTitle(node: JourneyNode, labels: GraphLabels): string {
       return node.draftBy === 'agent' ? `✎ ${subject}` : subject;
     }
     case 'action':
-      return node.action;
+      return labels.action(node.action, node.params);
     case 'wait':
-      return node.duration ?? node.until ?? node.untilField?.field ?? node.id;
+      if (node.duration) return labels.wait(node.duration);
+      if (node.until) return labels.waitUntil(node.until);
+      if (node.untilField) return labels.waitUntilField(node.untilField.field);
+      return node.id;
     case 'wait_for':
-      return node.event;
+      return labels.event(node.event);
     case 'exit':
-      return node.reason;
+      return labels.exit(node.reason);
     case 'goal':
       return node.name;
     case 'agent':
       return node.mode === 'decide'
-        ? labels.decide(Object.keys(node.edges ?? {}).join(' / '))
+        ? labels.decide(Object.keys(node.edges ?? {}).length)
         : labels.enrich((node.fields ?? []).map((f) => f.key).join(', '));
     case 'approval':
       return labels.approve(node.title);
     case 'sub_journey':
       return node.await ? labels.run(node.journeyId) : labels.enter(node.journeyId);
     default:
-      return node.id;
+      return humanize(node.id);
   }
 }
 
@@ -296,6 +453,5 @@ function truncate(value: string, max: number): string {
 }
 
 function labelWidth(label: string): number {
-  return label.length * 6;
+  return label.length * 6.8;
 }
-

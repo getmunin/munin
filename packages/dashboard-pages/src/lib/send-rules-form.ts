@@ -50,6 +50,10 @@ export function formFromRules(rules: SendRules, recommended: Omit<SendRules, 'ti
   };
 }
 
+export function initialForm(dto: SendRulesDto, browserTimeZone: string): SendRulesForm {
+  return formFromRules({ ...dto, timezone: dto.configured ? dto.timezone : browserTimeZone }, dto.recommended);
+}
+
 export function recommendedForm(dto: SendRulesDto, timezone: string): SendRulesForm {
   return formFromRules({ ...dto.recommended, timezone }, dto.recommended);
 }

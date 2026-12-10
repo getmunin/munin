@@ -120,6 +120,7 @@ export function stubController(overrides: Partial<QueueController> = {}): QueueC
     draftRequested: {},
     translating: {},
     translationStalled: {},
+    retryTranslation: () => {},
     takeOver: () => Promise.resolve(true),
     release: () => Promise.resolve(true),
     closeConv: () => Promise.resolve(true),

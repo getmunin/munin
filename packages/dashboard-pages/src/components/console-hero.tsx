@@ -20,22 +20,22 @@ export function ConsoleHero({
     <header
       data-slot="console-hero"
       className={cn(
-        'flex flex-col justify-between gap-6 px-5 pb-5 pt-8 md:flex-row md:items-end md:px-8',
+        'flex flex-col justify-between gap-4 px-5 pb-5 pt-[26px] md:flex-row md:items-end md:px-8',
         className,
       )}
       {...props}
     >
-      <div className="min-w-0 space-y-2.5">
+      <div className="min-w-0 space-y-1.5">
         {eyebrow ? (
-          <div className="font-mono text-[11px] font-medium uppercase tracking-eyebrow text-cobalt dark:text-cobalt-soft">
+          <div className="text-[13px] font-medium text-ink-mute">
             {eyebrow}
           </div>
         ) : null}
-        <h1 className="font-serif text-4xl font-normal leading-[1.05] tracking-tight text-ink dark:text-foreground [&_em]:italic [&_em]:text-cobalt dark:[&_em]:text-cobalt-soft">
+        <h1 className="text-[26px] leading-[1.14] font-semibold tracking-title text-ink sm:text-[30px] dark:text-foreground">
           {title}
         </h1>
         {lede ? (
-          <p className="max-w-[52ch] text-sm leading-relaxed text-ink-soft dark:text-foreground/80">
+          <p className="max-w-[72ch] text-[14.5px] leading-relaxed text-ink-mute">
             {lede}
           </p>
         ) : null}

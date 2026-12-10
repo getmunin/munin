@@ -33,7 +33,7 @@ export function CopyField({
         'flex w-full items-stretch',
         isField
           ? 'rounded-input border-[1px] border-rule-soft bg-paper dark:border-rule-on-dark dark:bg-card'
-          : 'border border-ink bg-paper-deep dark:border-rule-on-dark dark:bg-secondary',
+          : 'border border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary rounded-sm',
         empty && 'border-dashed',
         className,
       )}
@@ -52,10 +52,10 @@ export function CopyField({
           type="button"
           onClick={() => copy(value)}
           className={cn(
-            'shrink-0 border-l font-mono text-[10px] font-medium uppercase tracking-eyebrow transition-colors duration-fast ease-munin dark:border-rule-on-dark',
-            isField ? 'border-rule-soft px-3' : 'border-ink px-3.5',
+            'shrink-0 border-l text-[13px] font-medium transition-colors duration-fast ease-munin dark:border-rule-on-dark',
+            isField ? 'border-rule-soft px-3' : 'border-rule-soft px-3.5',
             copied
-              ? 'text-cobalt dark:text-cobalt-soft'
+              ? 'text-success'
               : 'text-ink-soft hover:text-ink dark:text-foreground/70 dark:hover:text-foreground',
           )}
         >

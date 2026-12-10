@@ -17,10 +17,10 @@ export default function HomePage() {
             className="block"
             priority
           />
-          <h1 className="font-serif text-5xl md:text-7xl leading-[0.95] font-normal tracking-tight text-ink dark:text-foreground">
+          <h1 className="text-5xl md:text-7xl leading-[0.95] tracking-tight text-ink dark:text-foreground font-semibold">
             {t.rich('title', {
               accent: (chunks) => (
-                <em className="font-serif italic text-cobalt dark:text-cobalt-soft">{chunks}</em>
+                <em className="not-italic">{chunks}</em>
               ),
             })}
           </h1>

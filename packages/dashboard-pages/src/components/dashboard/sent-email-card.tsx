@@ -48,16 +48,16 @@ export function SentEmailCard({ message, card }: { message: MessageDto; card: Se
           <Mail aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.4} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <span className="truncate font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+          <span className="truncate text-[13px] font-medium text-ink-mute">
             {card.journey ? t('sentEmailJourneyEyebrow', { journey: journeyText(card.journey) }) : t('sentEmailEyebrow')}
           </span>
           <span className="truncate text-[14.5px] font-semibold leading-snug">{subject}</span>
           {card.snippet ? (
-            <span className="line-clamp-2 text-[13px] leading-[1.4] text-ink-soft dark:text-foreground/75">
+            <span className="line-clamp-2 text-[14.5px] leading-[1.45] text-ink-soft dark:text-foreground/75">
               {card.snippet}
             </span>
           ) : null}
-          <span className="mt-1 flex items-center justify-between gap-3 font-mono text-[10px] font-medium uppercase tracking-meta">
+          <span className="mt-1 flex items-center justify-between gap-3 text-[13px] font-medium">
             <span className="truncate text-ink-mute">{status}</span>
             <span className="flex flex-none items-center gap-1 text-cobalt dark:text-cobalt-soft">
               {t('sentEmailView')}
@@ -111,13 +111,13 @@ function SentEmailDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] max-w-[820px] flex-col">
         <DialogHeader>
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-eyebrow text-ink-label">
+          <span className="text-[13px] font-medium text-ink-mute">
             {t('sentEmailDialogEyebrow')}
           </span>
-          <DialogTitle className="font-serif text-[26px] font-normal leading-tight">{subject}</DialogTitle>
+          <DialogTitle className="[overflow-wrap:anywhere]">{subject}</DialogTitle>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 text-[13px]">
             <dt className={META_LABEL}>{t('sentEmailDialogSent')}</dt>
-            <dd className="font-mono text-[12px]">
+            <dd className="font-mono text-[13px]">
               {format.dateTime(new Date(message.createdAt), { dateStyle: 'medium', timeStyle: 'short' })}
             </dd>
             {card.journey ? (
@@ -148,12 +148,12 @@ function SentEmailDialog({
           options={VIEWS.map((v) => ({ value: v, label: t(`sentEmailViewOption.${v}`) }))}
           value={view}
           onChange={setView}
-          className="mb-3 self-start [&>button]:flex-none [&>button]:px-3 [&>button]:py-1 [&>button]:text-[12px]"
+          className="mb-3 self-start [&>button]:flex-none [&>button]:px-3 [&>button]:py-1 [&>button]:text-[13px]"
         />
 
-        <div className="flex min-h-0 flex-1 justify-center overflow-hidden border-[1px] border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary">
+        <div className="flex min-h-0 flex-1 justify-center overflow-hidden border-[1px] border-rule-soft bg-paper-deep dark:border-rule-on-dark dark:bg-secondary rounded-sm">
           {view === 'text' ? (
-            <pre className="h-[min(560px,60dvh)] w-full overflow-auto whitespace-pre-wrap break-words bg-paper px-5 py-4 font-sans text-[13.5px] leading-relaxed text-ink dark:bg-card dark:text-foreground">
+            <pre className="h-[min(560px,60dvh)] w-full overflow-auto whitespace-pre-wrap break-words bg-paper px-5 py-4 font-sans text-[14.5px] leading-relaxed text-ink dark:bg-card dark:text-foreground">
               {message.body}
             </pre>
           ) : error ? (
@@ -179,7 +179,7 @@ function SentEmailDialog({
         </div>
 
         <DialogFooter className="mt-4 items-center justify-between gap-3 sm:justify-between">
-          <span className="flex items-center gap-1.5 text-[12.5px] text-ink-mute">
+          <span className="flex items-center gap-1.5 text-[13px] text-ink-mute">
             <Lock aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />
             {t('sentEmailSafeNote')}
           </span>
@@ -192,7 +192,7 @@ function SentEmailDialog({
   );
 }
 
-const META_LABEL = 'font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute';
+const META_LABEL = 'text-[13px] font-medium text-ink-mute';
 
 function journeyText(journey: SentEmailJourney): string {
   return journey.step ? `${journey.name} · ${journey.step}` : journey.name;

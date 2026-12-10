@@ -2,14 +2,21 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Badge, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DropdownMenuItem, SectionHead } from '@getmunin/ui';
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@getmunin/ui';
 import { api } from '../../api';
 import { notify } from '../../lib/notify';
 import { useTranslateError } from '../../i18n/translate-error';
 import { useConfirm } from '../confirm-dialog';
-import { CardGridSkeleton } from '../skeleton';
-import { CardGrid, CardMenu, StatusLine } from '../card-kit';
-import { IntegrationCard } from './integration-card';
+import { SettingsCards, SettingsRowAction, SettingsSection } from '../settings/scaffold';
+import {
+  IntegrationLoadError,
+  IntegrationMoreActions,
+  IntegrationCard,
+  IntegrationCardsSkeleton,
+  IntegrationStatusPill,
+  type IntegrationMoreAction,
+  type IntegrationTone,
+} from './integration-card';
 import {
   ConnectConnectorDialog,
   type ConnectorAudience,
@@ -40,21 +47,6 @@ function supportsToolPicker(conn: Pick<Connection, 'domain' | 'credentialState'>
   return conn.domain === 'mcp' && conn.credentialState === 'active';
 }
 
-function AudienceBadge({
-  audience,
-  label,
-}: {
-  audience: ConnectorAudience | undefined;
-  label: (key: string) => string;
-}) {
-  if (!audience) return null;
-  return (
-    <Badge variant="secondary" className="before:hidden">
-      {label(`audience.${audience}`)}
-    </Badge>
-  );
-}
-
 function shortDetail(detail: string | undefined): string {
   const trimmed = (detail ?? '').trim();
   if (trimmed.length <= 120) return trimmed;
@@ -83,19 +75,27 @@ export function DataConnectionsSection() {
   const [inSetupFlow, setInSetupFlow] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const vendorName = useCallback(
+    (v: Vendor) => {
+      const key = `name.${vendorPresentation(v.vendor, v.domain).descriptionKey}`;
+      return tc.has(key) ? tc(key) : v.displayName;
+    },
+    [tc],
+  );
+
   const refresh = useCallback(async () => {
     try {
       const [{ vendors: v }, { connections: c }] = await Promise.all([
         api<{ vendors: Vendor[] }>('/v1/connectors/vendors'),
         api<{ connections: Connection[] }>('/v1/connectors'),
       ]);
-      setVendors(v);
+      setVendors(v.map((vendor) => ({ ...vendor, displayName: vendorName(vendor) })));
       setConnections(c);
       setLoadError(null);
     } catch (err) {
       setLoadError(translate(err));
     }
-  }, [translate]);
+  }, [translate, vendorName]);
 
   useEffect(() => {
     void refresh();
@@ -157,18 +157,18 @@ export function DataConnectionsSection() {
 
   if (loadError) {
     return (
-      <section className="space-y-4">
-        <SectionHead title={td('title')} subtitle={td('subtitle')} />
-        <p className="text-sm text-destructive">{loadError}</p>
-      </section>
+      <SettingsSection title={td('title')} description={td('subtitle')}>
+        <IntegrationLoadError message={loadError} />
+      </SettingsSection>
     );
   }
   if (!connections) {
     return (
-      <section className="space-y-4">
-        <SectionHead title={td('title')} subtitle={td('subtitle')} />
-        <CardGridSkeleton count={3} />
-      </section>
+      <SettingsSection title={td('title')} description={td('subtitle')}>
+        <SettingsCards>
+          <IntegrationCardsSkeleton count={3} />
+        </SettingsCards>
+      </SettingsSection>
     );
   }
 
@@ -176,82 +176,120 @@ export function DataConnectionsSection() {
   const availableVendors = vendors.filter((v) => !connectedVendorIds.has(v.vendor));
   const activeCount = connections.filter((c) => c.active && c.credentialState === 'active').length;
 
-  function statusOf(conn: Connection): { tone: 'active' | 'pending' | 'error' | 'inactive'; label: string } {
+  function statusOf(conn: Connection): { tone: IntegrationTone | 'active'; label: string } {
     if (conn.credentialState === 'expired') return { tone: 'error', label: t('statusExpired') };
-    if (conn.credentialState === 'revoked') return { tone: 'inactive', label: t('statusRevoked') };
-    if (conn.credentialState === 'pending') return { tone: 'pending', label: t('statusPending') };
+    if (conn.credentialState === 'revoked') return { tone: 'neutral', label: t('statusRevoked') };
+    if (conn.credentialState === 'pending') return { tone: 'warning', label: t('statusPending') };
     if (conn.lastTestError) return { tone: 'error', label: t('statusError') };
-    if (!conn.active) return { tone: 'inactive', label: t('statusInactive') };
-    if (exposesNoTools(conn)) return { tone: 'pending', label: t('statusNoTools') };
+    if (!conn.active) return { tone: 'neutral', label: t('statusInactive') };
+    if (exposesNoTools(conn)) return { tone: 'warning', label: t('statusNoTools') };
     return { tone: 'active', label: t('statusActive') };
   }
 
+  function primaryAction(conn: Connection) {
+    const busy = busyId === conn.id;
+    if (conn.needsAuthorization) {
+      return (
+        <SettingsRowAction onClick={() => void authorize(conn)} disabled={busy}>
+          {conn.credentialState === 'expired' ? t('reconnect') : t('authorize')}
+        </SettingsRowAction>
+      );
+    }
+    if (conn.credentialState === 'pending') {
+      return (
+        <SettingsRowAction onClick={() => setEnterFor(conn)} disabled={busy}>
+          {t('enterCredentials')}
+        </SettingsRowAction>
+      );
+    }
+    if (exposesNoTools(conn)) {
+      return (
+        <SettingsRowAction onClick={() => setChooseToolsFor(conn)} disabled={busy}>
+          {t('chooseTools')}
+        </SettingsRowAction>
+      );
+    }
+    return (
+      <SettingsRowAction onClick={() => void test(conn)} disabled={busy}>
+        {t('test')}
+      </SettingsRowAction>
+    );
+  }
+
+  function extraActions(conn: Connection): IntegrationMoreAction[] {
+    const busy = busyId === conn.id;
+    const extras: IntegrationMoreAction[] = [];
+    if (supportsToolPicker(conn) && !exposesNoTools(conn)) {
+      extras.push({
+        key: 'tools',
+        label: t('chooseTools'),
+        disabled: busy,
+        onSelect: () => setChooseToolsFor(conn),
+      });
+    }
+    if (conn.needsAuthorization && secretFields(conn.vendor).length > 0) {
+      extras.push({
+        key: 'credentials',
+        label: t('enterCredentials'),
+        disabled: busy,
+        onSelect: () => setEnterFor(conn),
+      });
+    }
+    return extras;
+  }
+
   return (
-    <section className="space-y-4">
-      <SectionHead
-        title={td('title')}
-        subtitle={td('subtitle')}
-        actions={t('connectedCount', { count: activeCount })}
-      />
-      <CardGrid>
+    <SettingsSection
+      title={td('title')}
+      description={td('subtitle')}
+      meta={activeCount > 0 ? t('connectedCount', { count: activeCount }) : undefined}
+    >
+      <SettingsCards>
         {connections.map((conn) => {
           const present = vendorPresentation(conn.vendor, conn.domain);
           const s = statusOf(conn);
           const displayName = vendors.find((v) => v.vendor === conn.vendor)?.displayName ?? conn.vendor;
+          const busy = busyId === conn.id;
+          const extras = extraActions(conn);
           return (
             <IntegrationCard
               key={conn.id}
               vendor={conn.vendor}
               name={displayName}
               instance={conn.name}
-              meta={<StatusLine tone={s.tone} label={s.label} />}
-              badge={<AudienceBadge audience={conn.audience} label={t} />}
               description={tc(`description.${present.descriptionKey}`)}
-              menu={
-                <CardMenu label={t('moreMenu')} disabled={busyId === conn.id}>
-                  {supportsToolPicker(conn) && (
-                    <DropdownMenuItem
-                      disabled={busyId === conn.id}
-                      onClick={() => setChooseToolsFor(conn)}
-                    >
-                      {t('chooseTools')}
-                    </DropdownMenuItem>
-                  )}
-                  {conn.needsAuthorization && secretFields(conn.vendor).length > 0 && (
-                    <DropdownMenuItem
-                      disabled={busyId === conn.id}
-                      onClick={() => setEnterFor(conn)}
-                    >
-                      {t('enterCredentials')}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={busyId === conn.id}
-                    onClick={() => void remove(conn)}
-                  >
-                    {t('delete')}
-                  </DropdownMenuItem>
-                </CardMenu>
+              facts={[
+                s.tone === 'active' && s.label,
+                conn.audience && t(`audience.${conn.audience}`),
+              ]}
+              badge={
+                s.tone === 'active' ? undefined : <IntegrationStatusPill tone={s.tone} label={s.label} />
               }
-              footer={
-                conn.needsAuthorization ? (
-                  <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => void authorize(conn)} disabled={busyId === conn.id}>
-                    {conn.credentialState === 'expired' ? t('reconnect') : t('authorize')}
-                  </Button>
-                ) : conn.credentialState === 'pending' ? (
-                  <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setEnterFor(conn)} disabled={busyId === conn.id}>
-                    {t('enterCredentials')}
-                  </Button>
-                ) : exposesNoTools(conn) ? (
-                  <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setChooseToolsFor(conn)} disabled={busyId === conn.id}>
-                    {t('chooseTools')}
-                  </Button>
-                ) : (
-                  <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => void test(conn)} disabled={busyId === conn.id}>
-                    {t('test')}
-                  </Button>
-                )
+              action={
+                <>
+                  {primaryAction(conn)}
+                  {extras.length > 0 ? (
+                    <IntegrationMoreActions
+                      title={conn.name && conn.name !== displayName ? `${displayName} · ${conn.name}` : displayName}
+                      description={tc(`description.${present.descriptionKey}`)}
+                      disabled={busy}
+                      actions={[
+                        ...extras,
+                        {
+                          key: 'delete',
+                          label: t('delete'),
+                          destructive: true,
+                          disabled: busy,
+                          onSelect: () => void remove(conn),
+                        },
+                      ]}
+                    />
+                  ) : (
+                    <SettingsRowAction tone="destructive" onClick={() => void remove(conn)} disabled={busy}>
+                      {t('delete')}
+                    </SettingsRowAction>
+                  )}
+                </>
               }
             />
           );
@@ -263,17 +301,15 @@ export function DataConnectionsSection() {
               key={v.vendor}
               vendor={v.vendor}
               name={v.displayName}
-              badge={<AudienceBadge audience={v.audience} label={t} />}
               description={tc(`description.${present.descriptionKey}`)}
-              footer={
-                <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" onClick={() => setConnectVendor(v)}>
-                  {t('connect')}
-                </Button>
+              facts={[v.audience && t(`audience.${v.audience}`)]}
+              action={
+                <SettingsRowAction onClick={() => setConnectVendor(v)}>{t('connect')}</SettingsRowAction>
               }
             />
           );
         })}
-      </CardGrid>
+      </SettingsCards>
 
       {connectVendor && (
         <ConnectConnectorDialog
@@ -355,7 +391,7 @@ export function DataConnectionsSection() {
           }}
         />
       )}
-    </section>
+    </SettingsSection>
   );
 }
 

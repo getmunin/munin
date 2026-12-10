@@ -52,7 +52,7 @@ export function CardSkeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'space-y-3 border-[1px] border-rule-soft p-4 dark:border-rule-on-dark',
+        'space-y-3 border-[1px] border-rule-soft p-4 dark:border-rule-on-dark rounded-card',
         className,
       )}
     >
@@ -75,7 +75,7 @@ export function CardListSkeleton({ rows = 3, className }: { rows?: number; class
 
 function SettingsCardSkeleton() {
   return (
-    <div className="flex flex-col gap-2.5 border-[1px] border-rule-soft p-4 dark:border-rule-on-dark">
+    <div className="flex flex-col gap-2.5 border-[1px] border-rule-soft p-4 dark:border-rule-on-dark rounded-card">
       <div className="flex items-center gap-2">
         <Skeleton className="h-2 w-14" />
       </div>

@@ -17,6 +17,7 @@ import type {
   SocialDraftDto,
 } from './queue-panes/types';
 import { MetaArrow } from './meta-arrow';
+import { Link } from '../../i18n-navigation';
 import { BroadcastDecidedContent } from './review-decided-broadcast';
 import type {
   PublishedDocument,
@@ -27,20 +28,29 @@ import type {
 export function DecidedSection({
   label,
   note,
+  noteHref,
   children,
 }: {
   label: string;
   note?: string;
+  noteHref?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+        <span className="text-[13px] font-medium text-ink-label">
           {label}
         </span>
-        {note ? (
-          <span className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+        {note && noteHref ? (
+          <Link
+            href={noteHref}
+            className="text-[13px] font-medium text-cobalt underline-offset-[3px] hover:underline dark:text-cobalt-soft"
+          >
+            {note}
+          </Link>
+        ) : note ? (
+          <span className="text-[13px] font-medium text-ink-mute">
             {note}
           </span>
         ) : null}
@@ -59,7 +69,7 @@ function Unavailable({ children }: { children: string }) {
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="border border-ink dark:border-rule-on-dark">{children}</div>;
+  return <div className="overflow-hidden rounded-card border border-rule-soft dark:border-rule-on-dark">{children}</div>;
 }
 
 function FrameBody({ children }: { children: React.ReactNode }) {
@@ -72,7 +82,7 @@ function FrameBody({ children }: { children: React.ReactNode }) {
 
 function EnvelopeLabel({ children }: { children: string }) {
   return (
-    <span className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+    <span className="text-[13px] font-medium text-ink-mute">
       {children}
     </span>
   );
@@ -155,7 +165,7 @@ function KbContent({
 
   return (
     <DecidedSection label={t('publishedBodyLabel')}>
-      <div className="max-w-[62ch] text-[15px] leading-[1.65] text-ink dark:text-foreground">
+      <div className="max-w-[62ch] text-[14.5px] leading-[1.65] text-ink dark:text-foreground">
         <Markdown>{doc.body}</Markdown>
       </div>
     </DecidedSection>
@@ -204,7 +214,7 @@ function CmsContent({
       <div className="flex flex-col gap-4">
         {shown.map((field) => (
           <div key={field.name} className="flex flex-col gap-2">
-            <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-mute">
+            <span className="text-[13px] font-medium text-ink-mute">
               {humanizeFieldName(field.name)}
             </span>
             <FieldViewer
@@ -250,7 +260,7 @@ function SocialContent({ draft }: { draft: SocialDraftDto }) {
                   />
                 )}
                 {draft.mediaAltText ? (
-                  <figcaption className="text-[12.5px] text-ink-mute">
+                  <figcaption className="text-[13px] text-ink-mute">
                     {draft.mediaAltText}
                   </figcaption>
                 ) : null}
@@ -267,7 +277,7 @@ function SocialContent({ draft }: { draft: SocialDraftDto }) {
             value={shareUrl}
             aria-label={t('socialLinkLabel')}
             onFocus={(e) => e.currentTarget.select()}
-            className="h-auto border-ink bg-bone px-4 py-3 font-mono text-xs dark:border-rule-on-dark dark:bg-secondary"
+            className="h-auto border-rule-soft bg-bone px-4 py-3 font-mono text-[13px] dark:border-rule-on-dark dark:bg-secondary"
           />
           {linkInComment ? (
             <p className="text-[13px] text-ink-mute">{t('socialLinkInComment')}</p>
@@ -290,7 +300,7 @@ function SocialContent({ draft }: { draft: SocialDraftDto }) {
           href={draft.permalink}
           target="_blank"
           rel="noreferrer noopener"
-          className="inline-flex items-center gap-1 font-mono text-[10px] font-medium uppercase tracking-eyebrow text-cobalt underline underline-offset-[3px] dark:text-cobalt-soft"
+          className="inline-flex items-center gap-1 text-[13px] font-medium text-cobalt underline underline-offset-[3px] dark:text-cobalt-soft"
         >
           {t('socialPermalink', { platform: draft.platform })}
               <MetaArrow />
@@ -311,11 +321,14 @@ function OutreachContent({ proposal }: { proposal: OutreachProposalDto }) {
     [proposal.contact?.name, proposal.delivery?.destination ?? proposal.contact?.email]
       .filter(Boolean)
       .join(' · ') || tOutreach('contactUnknown');
+  const subject = proposal.preview?.subject ?? proposal.draftSubject;
+  const body = proposal.preview?.body ?? proposal.draftBody;
 
   return (
     <DecidedSection
       label={t('outreachLabel')}
       note={(proposal.journey?.name ?? proposal.campaign?.name) ?? tOutreach('campaignUnknown')}
+      noteHref={proposal.journey ? `/dashboard/journeys/${proposal.journey.id}` : undefined}
     >
       <Frame>
         <div className="grid grid-cols-[54px_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-rule-soft bg-paper-deep px-4 py-3 dark:border-rule-on-dark dark:bg-secondary">
@@ -326,20 +339,20 @@ function OutreachContent({ proposal }: { proposal: OutreachProposalDto }) {
                 ? tOutreach('textsFrom')
                 : tOutreach('from')}
           </EnvelopeLabel>
-          <span className="text-[12.5px] text-ink dark:text-foreground">{sender}</span>
+          <span className="text-[13px] text-ink dark:text-foreground">{sender}</span>
           <EnvelopeLabel>{tOutreach('to')}</EnvelopeLabel>
-          <span className="text-[12.5px] text-ink dark:text-foreground">{recipient}</span>
-          {proposal.draftSubject ? (
+          <span className="text-[13px] text-ink dark:text-foreground">{recipient}</span>
+          {subject ? (
             <>
               <EnvelopeLabel>{tOutreach('subject')}</EnvelopeLabel>
-              <span className="text-[12.5px] font-medium text-ink dark:text-foreground">
-                {proposal.draftSubject}
+              <span className="text-[13px] font-medium text-ink dark:text-foreground">
+                {subject}
               </span>
             </>
           ) : null}
         </div>
         <FrameBody>
-          <Markdown>{proposal.draftBody}</Markdown>
+          <Markdown>{body}</Markdown>
         </FrameBody>
       </Frame>
     </DecidedSection>
@@ -394,15 +407,15 @@ function ContactCard({ label, contact }: { label: string; contact: CrmContactSum
   );
 
   return (
-    <div className="flex flex-col gap-1.5 border border-rule-soft px-4 py-3 dark:border-rule-on-dark">
-      <span className="font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+    <div className="flex flex-col gap-1.5 border border-rule-soft px-4 py-3 dark:border-rule-on-dark rounded-card">
+      <span className="text-[13px] font-medium text-ink-mute">
         {label}
       </span>
-      <span className="text-[14px] font-medium text-ink dark:text-foreground">
+      <span className="text-[14.5px] font-medium text-ink dark:text-foreground">
         {contactLabel(contact)}
       </span>
       {lines.map((line) => (
-        <span key={line} className="break-all text-[12.5px] text-ink-soft dark:text-foreground/70">
+        <span key={line} className="break-all text-[13px] text-ink-soft dark:text-foreground/70">
           {line}
         </span>
       ))}

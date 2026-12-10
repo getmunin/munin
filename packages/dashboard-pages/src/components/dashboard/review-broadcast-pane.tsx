@@ -112,15 +112,15 @@ export function ReviewBroadcastPane({
         <header className="flex flex-col gap-2.5 max-md:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <ModulePill kind="broadcast">{t('eyebrow')}</ModulePill>
-            <span className="ml-auto font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute">
+            <span className="ml-auto text-[13px] font-medium text-ink-mute">
               {item.raw.name} · {age(item.createdAt)}
             </span>
           </div>
-          <h2 className="font-serif text-[26px] font-normal leading-[1.1] tracking-tight text-ink md:text-[29px] dark:text-foreground">
+          <h2 className="text-[24px] leading-[1.14] tracking-title text-ink md:text-[28px] dark:text-foreground font-semibold">
             {item.raw.subject}
           </h2>
           {detail?.preheader ? (
-            <span className="text-[13.5px] text-ink-soft dark:text-foreground/70">
+            <span className="text-[13px] text-ink-soft dark:text-foreground/70">
               {detail.preheader}
             </span>
           ) : null}
@@ -165,15 +165,15 @@ export function ReviewBroadcastPane({
             ) : null}
 
             <div className="flex flex-col gap-2.5">
-              <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+              <span className="text-[13px] font-medium text-ink-label">
                 {t('audienceHeading')}
               </span>
-              <p className="text-[15px] leading-snug text-ink dark:text-foreground">
+              <p className="text-[14.5px] leading-snug text-ink dark:text-foreground">
                 {eligible > 0 ? t('audienceEligible', { count: eligible }) : t('audienceNone')}
                 {leftOut > 0 ? ` · ${t('audienceLeftOut', { count: leftOut })}` : null}
               </p>
               {detail.audience.sample.length > 0 ? (
-                <span className="text-[12.5px] text-ink-mute">
+                <span className="text-[13px] text-ink-mute">
                   {t('sample', {
                     names: detail.audience.sample
                       .map((s) => s.name ?? s.address)
@@ -195,11 +195,11 @@ export function ReviewBroadcastPane({
               recipientName={detail.preview.recipient.name ?? detail.preview.recipient.address}
             />
 
-            <div className="flex flex-col gap-2.5 border-t border-ink pt-4 dark:border-rule-on-dark">
-              <span className="font-mono text-[10px] font-medium uppercase tracking-eyebrow text-ink-label">
+            <div className="flex flex-col gap-2.5 border-t border-rule-soft pt-4 dark:border-rule-on-dark">
+              <span className="text-[13px] font-medium text-ink-label">
                 {t('whenItGoes')}
               </span>
-              <div className="flex flex-col border border-rule-soft dark:border-rule-on-dark">
+              <div className="flex flex-col overflow-hidden rounded-card border border-rule-soft dark:border-rule-on-dark">
                 {scheduledAt ? (
                   <SendOption
                     selected={choice === 'scheduled'}
@@ -230,7 +230,7 @@ export function ReviewBroadcastPane({
                   ) : null}
                 </SendOption>
               </div>
-              <p className="text-[12.5px] leading-snug text-ink-mute">{t('irreversible')}</p>
+              <p className="text-[13px] leading-snug text-ink-mute">{t('irreversible')}</p>
             </div>
 
             {testState.sentTo ? (
@@ -241,7 +241,7 @@ export function ReviewBroadcastPane({
           </>
         )}
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule-soft pt-3 font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute dark:border-rule-on-dark">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule-soft pt-3 text-[13px] font-medium text-ink-mute dark:border-rule-on-dark">
           <span>
             {detail?.proposedByActorType === 'user' ? t('draftedByUser') : t('draftedByAgent')} ·{' '}
             {age(item.createdAt)}
@@ -291,7 +291,7 @@ export function ReviewBroadcastPane({
           <Button variant="ghost" disabled={pending} onClick={onDismiss} className="max-md:hidden">
             {t('dismiss')}
           </Button>
-          <span className="hidden font-mono text-[10px] font-medium uppercase tracking-meta text-ink-mute md:ml-auto md:inline">
+          <span className="hidden text-[13px] font-medium text-ink-mute md:ml-auto md:inline">
             {t('shortcutApprove')}
           </span>
         </div>
@@ -326,7 +326,7 @@ function SendOption({
       />
       <span
         className={cn(
-          'min-w-0 flex-1 text-[13.5px] leading-snug text-ink dark:text-foreground',
+          'min-w-0 flex-1 text-[13px] leading-snug text-ink dark:text-foreground',
           !selected && 'text-ink-soft dark:text-foreground/70',
         )}
       >

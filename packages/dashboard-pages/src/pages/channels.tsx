@@ -18,8 +18,6 @@ import { api, ApiError } from '../api';
 import { authClient } from '../auth-client';
 import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
-import { CardGridSkeleton } from '../components/skeleton';
-import { EmptyCallout } from '../components/empty-callout';
 import { FormError, toFormError, type FormErrorDetail } from '../components/form-error';
 import { useConfirm } from '../components/confirm-dialog';
 import { FormField } from '../components/form-field';
@@ -56,13 +54,24 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Hero,
   Input,
   Label,
-  SectionHead,
+  Pill,
   cn,
 } from '@getmunin/ui';
-import { CardGrid, CardMenu, SettingsCard, StatusLine } from '../components/card-kit';
+import { CardMenu } from '../components/card-kit';
+import { ChannelIcon } from '../components/dashboard/channel-icon';
+import {
+  SettingsCard,
+  SettingsCards,
+  SettingsCardsSkeleton,
+  SettingsColumn,
+  SettingsEmptyRow,
+  SettingsPageHeader,
+  SettingsRowAction,
+  SettingsRows,
+  SettingsSection,
+} from '../components/settings/scaffold';
 import { CopyField } from '../components/copy-field';
 import { CopyableSecret } from '../components/copyable-secret';
 import {
@@ -74,6 +83,7 @@ import {
   type ChannelSources,
 } from '../components/channel-knowledge';
 import { formatPhoneNumber } from '../lib/format-phone';
+import { describeChannelError } from '../lib/channel-error';
 import { MessageBirdLogo, ThrellLogo, TwilioLogo, VapiLogo } from './channel-vendor-logos';
 
 interface ChannelDto {
@@ -251,6 +261,7 @@ interface ChannelAlertDto {
     failureKind?: 'transient' | 'permanent';
     deactivatedAt?: string;
     channelName?: string;
+    undeliveredCount?: number;
   };
   resolvedAt: string | null;
   openedAt: string;
@@ -286,13 +297,16 @@ export function ChannelsPage() {
   const [sendSmsTestFor, setSendSmsTestFor] = useState<TwilioSmsChannelDto | null>(null);
   const [sendMessageBirdTestFor, setSendMessageBirdTestFor] =
     useState<MessageBirdSmsChannelDto | null>(null);
-  const [alerts, setAlerts] = useState<Record<string, ChannelAlertDto>>({});
+  const [alerts, setAlerts] = useState<Record<string, ChannelAlertDto[]>>({});
   const [sources, setSources] = useState<Record<string, ChannelSources>>({});
 
   const load = useCallback(async () => {
-    const [list, alertsRes, vendorsRes, sourcesRes] = await Promise.all([
+    const [list, inboundAlerts, outboundAlerts, vendorsRes, sourcesRes] = await Promise.all([
       api<{ items: ChannelDto[] }>('/v1/conversations/channels'),
       api<{ items: ChannelAlertDto[] }>('/v1/system/alerts?source=channel_inbound').catch(() => ({
+        items: [],
+      })),
+      api<{ items: ChannelAlertDto[] }>('/v1/system/alerts?source=channel_outbound').catch(() => ({
         items: [],
       })),
       api<ChannelVendorDto[]>('/v1/conversations/channels/vendors').catch(() => []),
@@ -303,9 +317,10 @@ export function ChannelsPage() {
     setChannels(list.items);
     setVendors(vendorsRes);
     setSources(Object.fromEntries(sourcesRes.items.map((item) => [item.channelId, item])));
-    const byChannel: Record<string, ChannelAlertDto> = {};
-    for (const alert of alertsRes.items) {
-      if (alert.subjectId && !alert.resolvedAt) byChannel[alert.subjectId] = alert;
+    const byChannel: Record<string, ChannelAlertDto[]> = {};
+    for (const alert of [...outboundAlerts.items, ...inboundAlerts.items]) {
+      if (!alert.subjectId || alert.resolvedAt) continue;
+      byChannel[alert.subjectId] = [...(byChannel[alert.subjectId] ?? []), alert];
     }
     setAlerts(byChannel);
   }, []);
@@ -403,11 +418,122 @@ export function ChannelsPage() {
 
   return (
     <>
-      <Hero
-        eyebrow={t('eyebrow')}
-        title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
-        lede={t('subtitle')}
-      />
+      <SettingsColumn full>
+        <SettingsPageHeader
+          eyebrow={t('eyebrow')}
+          title={t.rich('title', { em: (chunks) => <em>{chunks}</em> })}
+          description={t('subtitle')}
+        />
+
+        <SettingsSection
+          title={t('channelsTitle')}
+          description={
+            awaitingCredentialsCount > 0
+              ? t('awaitingCredentialsCount', { count: awaitingCredentialsCount })
+              : undefined
+          }
+          action={
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button className="gap-2" />}>
+                {t('addChannel')}
+                <ChevronDown className="size-3.5" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setWidgetOpen(true)}>
+                  <MessageSquare className="size-4" />
+                  {t('addWidget')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setEmailOpen(true)}>
+                  <Mail className="size-4" />
+                  {t('addEmail')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setAddSmsOpen(true)}>
+                  <MessageCircle className="size-4" />
+                  {t('addSms')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setAddVoiceOpen(true)}>
+                  <Phone className="size-4" />
+                  {t('addVoice')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          }
+        >
+          {channels === null ? (
+            <SettingsCardsSkeleton leading="circle" />
+          ) : channels.length === 0 ? (
+            <SettingsRows>
+              <SettingsEmptyRow>
+                <span className="block font-medium text-ink dark:text-foreground">
+                  {t('emptyTitle')}
+                </span>
+                {t('emptyBody')}
+              </SettingsEmptyRow>
+            </SettingsRows>
+          ) : (
+            <SettingsCards>
+              {channels.map((c) => (
+                  <ChannelRow
+                    key={c.id}
+                    channel={c}
+                    voiceChannels={voiceChannels}
+                    sources={sources[c.id]}
+                    alerts={alerts[c.id] ?? []}
+                    onActivate={() => {
+                      void activateChannel(c);
+                    }}
+                    onRotate={() => {
+                      void rotateKey(c);
+                    }}
+                    onRotateIdentity={() => {
+                      void rotateIdentity(c);
+                    }}
+                    onDelete={() => {
+                      void deleteChannel(c);
+                    }}
+                    onShowEmbed={() => setEmbedFor(c)}
+                    vendorLabel={vendors.find((v) => v.vendor === c.vendor)?.displayName}
+                    canEnterCredentials={
+                      c.type === 'email' || secretFieldsFor(c.vendor).length > 0
+                    }
+                    onEnterCredentials={() => {
+                      if (c.type === 'email') setEnterCredsFor(c as EmailChannelDto);
+                      else setEnterVendorCredsFor(c);
+                    }}
+                    onEdit={() => {
+                      if (c.type === 'chat') {
+                        setEditWidget(c as WidgetChannelDto);
+                      } else if (c.type === 'sms' && c.vendor === 'twilio') {
+                        setEditTwilioSms(c as TwilioSmsChannelDto);
+                      } else if (c.type === 'sms' && c.vendor === 'messagebird') {
+                        setEditMessageBirdSms(c as MessageBirdSmsChannelDto);
+                      } else if (c.type === 'voice' && c.vendor === 'vapi') {
+                        setEditVapi(c as VapiChannelDto);
+                      } else if (c.type === 'voice' && c.vendor === 'threll') {
+                        setEditThrell(c as ThrellChannelDto);
+                      } else if (c.type === 'email') {
+                        setEditEmail(c as EmailChannelDto);
+                      }
+                    }}
+                    onSendTest={() => {
+                      if (c.type === 'sms' && c.vendor === 'twilio') {
+                        setSendSmsTestFor(c as TwilioSmsChannelDto);
+                      } else if (c.type === 'sms' && c.vendor === 'messagebird') {
+                        setSendMessageBirdTestFor(c as MessageBirdSmsChannelDto);
+                      } else if (c.type === 'voice' && c.vendor === 'vapi') {
+                        setPlaceVapiCallFor(c as VapiChannelDto);
+                      } else if (c.type === 'voice' && c.vendor === 'threll') {
+                        setPlaceThrellCallFor(c as ThrellChannelDto);
+                      } else if (c.type === 'email') {
+                        setSendTestFor(c as EmailChannelDto);
+                      }
+                    }}
+                  />
+                ))}
+            </SettingsCards>
+          )}
+        </SettingsSection>
+      </SettingsColumn>
 
       <CreateWidgetDialog
         open={widgetOpen}
@@ -607,129 +733,21 @@ export function ChannelsPage() {
           onClose={() => setPlaceThrellCallFor(null)}
         />
       )}
-
-      <section className="space-y-4">
-        <SectionHead
-          title={
-            channels
-              ? t('channelsTitleCount', { count: channels.length })
-              : t('channelsTitle')
-          }
-          meta={
-            awaitingCredentialsCount > 0
-              ? t('awaitingCredentialsCount', { count: awaitingCredentialsCount })
-              : undefined
-          }
-          actions={
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button size="sm" className="gap-2" />}>
-                {t('addChannel')}
-                <ChevronDown className="size-3.5" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setWidgetOpen(true)}>
-                  <MessageSquare className="size-4" />
-                  {t('addWidget')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setEmailOpen(true)}>
-                  <Mail className="size-4" />
-                  {t('addEmail')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setAddSmsOpen(true)}>
-                  <MessageCircle className="size-4" />
-                  {t('addSms')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setAddVoiceOpen(true)}>
-                  <Phone className="size-4" />
-                  {t('addVoice')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          }
-          divider={false}
-        />
-
-        {channels === null ? (
-          <CardGridSkeleton count={3} />
-        ) : channels.length === 0 ? (
-          <EmptyCallout title={t('emptyTitle')} body={t('emptyBody')} />
-        ) : (
-          <CardGrid>
-            {channels.map((c) => (
-              <ChannelRow
-                key={c.id}
-                channel={c}
-                voiceChannels={voiceChannels}
-                sources={sources[c.id]}
-                alert={alerts[c.id] ?? null}
-                onActivate={() => {
-                  void activateChannel(c);
-                }}
-                onRotate={() => {
-                  void rotateKey(c);
-                }}
-                onRotateIdentity={() => {
-                  void rotateIdentity(c);
-                }}
-                onDelete={() => {
-                  void deleteChannel(c);
-                }}
-                onShowEmbed={() => setEmbedFor(c)}
-                canEnterCredentials={
-                  c.type === 'email' || secretFieldsFor(c.vendor).length > 0
-                }
-                onEnterCredentials={() => {
-                  if (c.type === 'email') setEnterCredsFor(c as EmailChannelDto);
-                  else setEnterVendorCredsFor(c);
-                }}
-                onEdit={() => {
-                  if (c.type === 'chat') {
-                    setEditWidget(c as WidgetChannelDto);
-                  } else if (c.type === 'sms' && c.vendor === 'twilio') {
-                    setEditTwilioSms(c as TwilioSmsChannelDto);
-                  } else if (c.type === 'sms' && c.vendor === 'messagebird') {
-                    setEditMessageBirdSms(c as MessageBirdSmsChannelDto);
-                  } else if (c.type === 'voice' && c.vendor === 'vapi') {
-                    setEditVapi(c as VapiChannelDto);
-                  } else if (c.type === 'voice' && c.vendor === 'threll') {
-                    setEditThrell(c as ThrellChannelDto);
-                  } else if (c.type === 'email') {
-                    setEditEmail(c as EmailChannelDto);
-                  }
-                }}
-                onSendTest={() => {
-                  if (c.type === 'sms' && c.vendor === 'twilio') {
-                    setSendSmsTestFor(c as TwilioSmsChannelDto);
-                  } else if (c.type === 'sms' && c.vendor === 'messagebird') {
-                    setSendMessageBirdTestFor(c as MessageBirdSmsChannelDto);
-                  } else if (c.type === 'voice' && c.vendor === 'vapi') {
-                    setPlaceVapiCallFor(c as VapiChannelDto);
-                  } else if (c.type === 'voice' && c.vendor === 'threll') {
-                    setPlaceThrellCallFor(c as ThrellChannelDto);
-                  } else if (c.type === 'email') {
-                    setSendTestFor(c as EmailChannelDto);
-                  }
-                }}
-              />
-            ))}
-          </CardGrid>
-        )}
-      </section>
     </>
   );
 }
-
 
 function ChannelRow({
   channel,
   voiceChannels,
   sources,
-  alert,
+  alerts,
   onActivate,
   onRotate,
   onRotateIdentity,
   onDelete,
   onShowEmbed,
+  vendorLabel,
   canEnterCredentials,
   onEnterCredentials,
   onEdit,
@@ -738,12 +756,13 @@ function ChannelRow({
   channel: ChannelDto;
   voiceChannels: readonly VoiceChannelOption[];
   sources: ChannelSources | undefined;
-  alert: ChannelAlertDto | null;
+  alerts: readonly ChannelAlertDto[];
   onActivate: () => void;
   onRotate: () => void;
   onRotateIdentity: () => void;
   onDelete: () => void;
   onShowEmbed: () => void;
+  vendorLabel: string | undefined;
   canEnterCredentials: boolean;
   onEnterCredentials: () => void;
   onEdit: () => void;
@@ -752,12 +771,13 @@ function ChannelRow({
   const t = useTranslations('dashboard.channels');
   const tCommon = useTranslations('common');
   const isChat = channel.type === 'chat';
+  const isEmail = channel.type === 'email';
   const isTwilioSms = channel.type === 'sms' && channel.vendor === 'twilio';
   const isMessageBirdSms = channel.type === 'sms' && channel.vendor === 'messagebird';
   const isVapiVoice = channel.type === 'voice' && channel.vendor === 'vapi';
   const isThrellVoice = channel.type === 'voice' && channel.vendor === 'threll';
   const widgetConfig = isChat ? (channel.config as WidgetChannelDto['config'] | null) : null;
-  const emailConfig = channel.type === 'email' ? (channel.config as EmailChannelDto['config']) : null;
+  const emailConfig = isEmail ? (channel.config as EmailChannelDto['config']) : null;
   const smsConfig = isTwilioSms ? (channel.config as TwilioSmsChannelDto['config']) : null;
   const mbSmsConfig = isMessageBirdSms
     ? (channel.config as MessageBirdSmsChannelDto['config'])
@@ -766,192 +786,78 @@ function ChannelRow({
 
   const isDeactivated = !channel.active;
   const awaitingCredentials = channel.needsCredentials === true;
+  const needsActivation = isDeactivated && !awaitingCredentials;
   const canEdit =
     !awaitingCredentials &&
-    (channel.type === 'email' || isTwilioSms || isMessageBirdSms || isVapiVoice || isThrellVoice);
+    (isEmail || isTwilioSms || isMessageBirdSms || isVapiVoice || isThrellVoice);
 
   const kind = isChat
     ? t('typeChat')
-    : channel.type === 'email'
+    : isEmail
       ? t('typeEmail')
       : channel.type === 'sms'
         ? t('kindSms')
         : t('kindVoice');
 
-  const qualifier = isChat
-    ? origins.length === 0
-      ? t('anyOrigin')
-      : undefined
-    : isTwilioSms
-      ? (smsConfig?.fromNumber ? formatPhoneNumber(smsConfig.fromNumber) : undefined)
-      : isMessageBirdSms
-        ? (mbSmsConfig?.originator ? formatPhoneNumber(mbSmsConfig.originator) : undefined)
-        : undefined;
+  const identifier = isChat
+    ? origins.length > 0
+      ? origins.join(', ')
+      : t('anyOrigin')
+    : isEmail
+      ? (emailConfig?.addressing?.fromAddress ?? null)
+      : isTwilioSms && smsConfig?.fromNumber
+        ? formatPhoneNumber(smsConfig.fromNumber)
+        : isMessageBirdSms && mbSmsConfig?.originator
+          ? formatPhoneNumber(mbSmsConfig.originator)
+          : null;
+
+  const vendorName =
+    isChat || isEmail
+      ? null
+      : (vendorLabel ?? channel.vendor.charAt(0).toUpperCase() + channel.vendor.slice(1));
+
+  const description = [kind, identifier, vendorName].filter(Boolean).join('\u00a0· ');
 
   const relayAddress =
     emailConfig?.inbound?.provider === 'relay' ? emailConfig.inbound.address : null;
-
   const voiceNote = isChat ? widgetVoiceNote(widgetConfig?.voiceChannelId, voiceChannels, t) : null;
   const sourcesNote = channelSourcesSummary(sources);
+  const pendingNote = awaitingCredentials && !isChat && !isEmail;
+  const anyOriginNote = isChat && origins.length === 0;
 
-  const emailIdentity = emailConfig?.addressing?.fromAddress
-    ? emailConfig.addressing.fromName
-      ? `${emailConfig.addressing.fromName} <${emailConfig.addressing.fromAddress}>`
-      : emailConfig.addressing.fromAddress
-    : null;
-
-  const description = isChat
-    ? origins.length > 0
-      ? t('descriptions.chat', { origins: origins.join(', ') })
-      : t('descriptions.chatAnyOrigin')
-    : channel.type === 'email'
-      ? emailIdentity
-        ? t('descriptions.email', { identity: emailIdentity })
-        : t('descriptions.emailGeneric')
-      : awaitingCredentials
-        ? t('descriptions.pendingCredentials')
-        : channel.type === 'sms'
-          ? t('descriptions.sms')
-          : t('descriptions.voice');
-
-  const knownVendor: ChannelVendor | null = isTwilioSms
-    ? 'twilio'
-    : isMessageBirdSms
-      ? 'messagebird'
-      : isVapiVoice
-        ? 'vapi'
-        : isThrellVoice
-          ? 'threll'
-          : null;
-
-  const vendorLabel = isChat
-    ? undefined
-    : channel.type === 'email'
-      ? (emailConfig?.outbound?.provider ?? undefined)
-      : (
-          <span className="inline-flex items-center gap-1.5">
-            {knownVendor ? <VendorLogo vendor={knownVendor} className="size-3" /> : null}
-            {channel.vendor}
-          </span>
-        );
-
-  const status = awaitingCredentials ? (
-    <StatusLine tone="pending" label={t('status.awaitingCredentials')} />
+  const badge = awaitingCredentials ? (
+    <Pill tone="review">{t('status.awaitingCredentials')}</Pill>
   ) : isDeactivated ? (
-    <StatusLine tone="error" label={t('status.deactivated')} />
-  ) : (
-    <StatusLine tone="active" label={t('status.active')} />
-  );
+    <Pill tone="danger">
+      {t('status.deactivated')}
+    </Pill>
+  ) : alerts.some((a) => a.source === 'channel_outbound') ? (
+    <Pill tone="danger">{t('status.outboundFailing')}</Pill>
+  ) : alerts.length > 0 ? (
+    <Pill tone="danger">{t('status.inboundFailing')}</Pill>
+  ) : undefined;
 
-  const needsActivation = isDeactivated && !awaitingCredentials;
-  const sideVariant = needsActivation ? 'ghost' : 'outline';
+  const hasBelow =
+    alerts.length > 0 ||
+    pendingNote ||
+    anyOriginNote ||
+    voiceNote !== null ||
+    Boolean(sourcesNote.spaces) ||
+    Boolean(sourcesNote.connections) ||
+    relayAddress !== null;
 
-  const primaryAction = isChat ? (
-    <>
-      <Button variant={sideVariant} size="sm" onClick={onEdit}>
-        {tCommon('edit')}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={onShowEmbed}>
-        {t('showEmbed')}
-      </Button>
-    </>
-  ) : awaitingCredentials && canEnterCredentials ? (
-    <Button variant="outline" size="sm" onClick={onEnterCredentials}>
-      {t('enterCredentials.button')}
-    </Button>
-  ) : canEdit ? (
-    <Button variant={sideVariant} size="sm" onClick={onEdit}>
-      {tCommon('edit')}
-    </Button>
-  ) : null;
-
-  const footerAction = needsActivation ? (
-    <>
-      <Button variant="outline" size="sm" onClick={onActivate}>
-        {t('status.activate')}
-      </Button>
-      {primaryAction}
-    </>
-  ) : (
-    primaryAction
-  );
-
-  return (
-    <SettingsCard
-      kind={kind}
-      name={channel.name}
-      qualifier={qualifier}
-      status={status}
-      accent={
-        awaitingCredentials
-          ? 'pending'
-          : isDeactivated
-            ? 'error'
-            : alert || voiceNote?.warn
-              ? 'pending'
-              : undefined
-      }
-      footerAction={footerAction}
-      footerMeta={vendorLabel}
-      menu={
-        <CardMenu label={t('moreActions')}>
-          {isChat && (
-            <>
-              <DropdownMenuItem onClick={onRotate}>{t('rotateKey')}</DropdownMenuItem>
-              <DropdownMenuItem onClick={onRotateIdentity}>
-                {t('rotateIdentity')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {!awaitingCredentials && channel.type === 'email' && (
-            <>
-              <DropdownMenuItem onClick={onSendTest}>{t('sendTestEmail')}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {!awaitingCredentials && isTwilioSms && (
-            <>
-              <DropdownMenuItem onClick={onSendTest}>
-                {t('twilioSms.sendTest')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {!awaitingCredentials && isMessageBirdSms && (
-            <>
-              <DropdownMenuItem onClick={onSendTest}>
-                {t('messageBirdSms.sendTest')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {!awaitingCredentials && isVapiVoice && (
-            <>
-              <DropdownMenuItem onClick={onSendTest}>{t('vapi.placeCall')}</DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          {!awaitingCredentials && isThrellVoice && (
-            <>
-              <DropdownMenuItem onClick={onSendTest}>
-                {t('threll.placeCall')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem className="text-destructive" onClick={onDelete}>
-            {t('deleteChannel')}
-          </DropdownMenuItem>
-        </CardMenu>
-      }
-    >
-      <p className="text-[12.5px] leading-snug text-ink-mute">{description}</p>
+  const below = hasBelow ? (
+    <div className="space-y-1 text-[13px] leading-[1.45] text-ink-mute">
+      {alerts.map((a) => (
+        <ChannelAlertNote key={a.id} alert={a} channel={channel} t={t} />
+      ))}
+      {pendingNote && <p>{t('descriptions.pendingCredentials')}</p>}
+      {anyOriginNote && <p>{t('descriptions.chatAnyOrigin')}</p>}
       {voiceNote && (
         <p
           className={cn(
-            'mt-1 flex items-center gap-1.5 text-[12.5px] leading-snug',
-            voiceNote.warn ? 'text-ink dark:text-foreground' : 'text-ink-mute',
+            'flex items-center gap-1.5',
+            voiceNote.warn && 'text-ink dark:text-foreground',
           )}
         >
           <Phone aria-hidden className="size-3 shrink-0" />
@@ -959,7 +865,7 @@ function ChannelRow({
         </p>
       )}
       {sourcesNote.spaces && (
-        <p className="mt-1 flex items-center gap-1.5 text-[12.5px] leading-snug text-ink-mute">
+        <p className="flex items-center gap-1.5">
           <BookOpen aria-hidden className="size-3 shrink-0" />
           <span className="truncate" title={sourcesNote.spaces}>
             {t('knowledge.cardSpaces', { names: sourcesNote.spaces })}
@@ -967,7 +873,7 @@ function ChannelRow({
         </p>
       )}
       {sourcesNote.connections && (
-        <p className="mt-1 flex items-center gap-1.5 text-[12.5px] leading-snug text-ink-mute">
+        <p className="flex items-center gap-1.5">
           <Plug aria-hidden className="size-3 shrink-0" />
           <span className="truncate" title={sourcesNote.connections}>
             {t('knowledge.cardConnections', { names: sourcesNote.connections })}
@@ -975,16 +881,96 @@ function ChannelRow({
         </p>
       )}
       {relayAddress && (
-        <div className="mt-1 text-[12.5px] leading-snug text-ink-mute">
+        <div>
           <p>{t('email.relayCardPrefix')}</p>
           <p className="mt-0.5 flex items-start gap-1.5">
-            <span className="break-all font-mono font-semibold">{relayAddress}</span>
+            <span className="break-all font-mono font-medium text-ink dark:text-foreground">
+              {relayAddress}
+            </span>
             <InlineCopyButton value={relayAddress} label={t('email.relayAddressLabel')} />
           </p>
         </div>
       )}
-      {alert && <AlertFooter alert={alert} channel={channel} t={t} />}
-    </SettingsCard>
+    </div>
+  ) : undefined;
+
+  const editAction = isChat ? (
+    <SettingsRowAction onClick={onEdit}>{tCommon('edit')}</SettingsRowAction>
+  ) : awaitingCredentials && canEnterCredentials ? (
+    <SettingsRowAction onClick={onEnterCredentials}>
+      {t('enterCredentials.button')}
+    </SettingsRowAction>
+  ) : canEdit ? (
+    <SettingsRowAction onClick={onEdit}>{tCommon('edit')}</SettingsRowAction>
+  ) : null;
+
+  return (
+    <SettingsCard
+      leading={<ChannelIcon channelType={channel.type} />}
+      title={channel.name}
+      badge={badge}
+      description={description}
+      below={below}
+      action={
+        <>
+          {needsActivation && (
+            <SettingsRowAction onClick={onActivate}>{t('status.activate')}</SettingsRowAction>
+          )}
+          {editAction}
+          <CardMenu label={t('moreActions')}>
+            {isChat && (
+              <>
+                <DropdownMenuItem onClick={onShowEmbed}>{t('showEmbed')}</DropdownMenuItem>
+                <DropdownMenuItem onClick={onRotate}>{t('rotateKey')}</DropdownMenuItem>
+                <DropdownMenuItem onClick={onRotateIdentity}>
+                  {t('rotateIdentity')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {!awaitingCredentials && isEmail && (
+              <>
+                <DropdownMenuItem onClick={onSendTest}>{t('sendTestEmail')}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {!awaitingCredentials && isTwilioSms && (
+              <>
+                <DropdownMenuItem onClick={onSendTest}>
+                  {t('twilioSms.sendTest')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {!awaitingCredentials && isMessageBirdSms && (
+              <>
+                <DropdownMenuItem onClick={onSendTest}>
+                  {t('messageBirdSms.sendTest')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {!awaitingCredentials && isVapiVoice && (
+              <>
+                <DropdownMenuItem onClick={onSendTest}>{t('vapi.placeCall')}</DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            {!awaitingCredentials && isThrellVoice && (
+              <>
+                <DropdownMenuItem onClick={onSendTest}>
+                  {t('threll.placeCall')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
+            <DropdownMenuItem className="text-destructive" onClick={onDelete}>
+              {t('deleteChannel')}
+            </DropdownMenuItem>
+          </CardMenu>
+        </>
+      }
+    />
   );
 }
 
@@ -1006,7 +992,7 @@ function widgetVoiceNote(
   return { text: t('widgetVoice.cardLinked', { name: active[0]!.name }), warn: false };
 }
 
-function AlertFooter({
+function ChannelAlertNote({
   alert,
   channel,
   t,
@@ -1018,16 +1004,29 @@ function AlertFooter({
   const isDeactivated = !channel.active;
   const attempt = alert.metadata.attemptCount ?? 1;
   const threshold = alert.metadata.threshold ?? 5;
-  const message = isDeactivated
-    ? t('status.deactivatedMessage', { threshold })
-    : alert.metadata.failureKind === 'transient'
-      ? t('status.retryingMessage', { attempt })
-      : t('status.failingMessage', { attempt, threshold });
+  const message =
+    alert.source === 'channel_outbound'
+      ? t('status.outboundFailingMessage', { count: alert.metadata.undeliveredCount ?? 1 })
+      : isDeactivated
+        ? t('status.deactivatedMessage', { threshold })
+        : alert.metadata.failureKind === 'transient'
+          ? t('status.retryingMessage', { attempt })
+          : t('status.failingMessage', { attempt, threshold });
+  const cause = describeChannelError(alert.detail);
   return (
-    <div className="mt-3 border-t-[1px] border-rule-soft pt-3 dark:border-rule-on-dark">
-      <p className="truncate text-[13px] text-ink dark:text-foreground">{message}</p>
+    <div className="min-w-0">
+      <p className="truncate text-ink dark:text-foreground">{message}</p>
+      {cause ? (
+        <p className="mt-0.5 text-ink-soft dark:text-foreground/80">
+          {cause.kind === 'hostNotFound'
+            ? t('status.cause.hostNotFound', { host: cause.host })
+            : t(`status.cause.${cause.kind}`)}
+        </p>
+      ) : null}
       {alert.detail && (
-        <p className="mt-1 truncate font-mono text-[11px] text-ink-mute">{alert.detail}</p>
+        <p title={alert.detail} className="mt-0.5 truncate font-mono">
+          {alert.detail}
+        </p>
       )}
     </div>
   );
@@ -1072,7 +1071,7 @@ function VendorPicker<V extends ChannelVendor>({
   onChange: (next: V) => void;
 }) {
   return (
-    <div className="flex border-[1px] border-ink dark:border-foreground">
+    <div className="flex rounded-full bg-paper-deep p-1 gap-1 dark:bg-white/[0.06]">
       {options.map((opt) => {
         const selected = value === opt.id;
         return (
@@ -1082,9 +1081,9 @@ function VendorPicker<V extends ChannelVendor>({
             onClick={() => onChange(opt.id)}
             aria-pressed={selected}
             className={cn(
-              'flex flex-1 items-center justify-center gap-2 border-r-[1px] border-rule-soft px-3 py-2 text-sm transition-colors last:border-r-0',
+              'flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-[14.5px] transition-colors',
               selected
-                ? 'bg-cobalt/5 text-ink dark:text-foreground'
+                ? 'bg-paper text-ink shadow-sm dark:bg-secondary dark:text-foreground'
                 : 'text-muted-foreground hover:text-ink dark:hover:text-foreground',
             )}
           >
@@ -1327,7 +1326,7 @@ function CreateWidgetDialog({
                     aria-invalid={originsError ? true : undefined}
                   />
                   {originsError && (
-                    <p className="text-sm text-destructive" role="alert">
+                    <p className="text-[14.5px] text-destructive" role="alert">
                       {originsError}
                     </p>
                   )}
@@ -1489,7 +1488,7 @@ function EditWidgetDialog({
                   aria-invalid={originsError ? true : undefined}
                 />
                 {originsError && (
-                  <p className="text-sm text-destructive" role="alert">
+                  <p className="text-[14.5px] text-destructive" role="alert">
                     {originsError}
                   </p>
                 )}
@@ -1641,7 +1640,7 @@ function DialogSection({
       )}
     >
       {label ? (
-        <span className="font-mono text-[11px] uppercase tracking-eyebrow text-ink-soft dark:text-foreground/70">
+        <span className="text-[13px] text-ink-soft dark:text-foreground/70 font-medium">
           {label}
         </span>
       ) : null}
@@ -1674,7 +1673,7 @@ function CheckField({
   hint?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink dark:text-foreground">
+    <label className="flex cursor-pointer items-start gap-2.5 text-[14.5px] text-ink dark:text-foreground">
       <input
         type="checkbox"
         className="mt-0.5 size-4 shrink-0 accent-ink dark:accent-foreground"
@@ -1695,7 +1694,7 @@ function RelayAddressBar({ address }: { address: string }) {
   const tCommon = useTranslations('common');
   const { copied, copy } = useCopy();
   return (
-    <div className="flex items-center justify-between gap-3 bg-paper-deep px-3.5 py-2.5 dark:bg-secondary">
+    <div className="flex items-center justify-between gap-3 rounded-card bg-paper-deep px-3.5 py-2.5 dark:bg-secondary">
       <span className="min-w-0 break-all font-mono text-[13px] font-medium text-ink dark:text-foreground">
         {address}
       </span>
@@ -2114,13 +2113,13 @@ function EmailChannelDialog({
             onClick={() => setDeliveryOpen((v) => !v)}
             className="flex items-baseline gap-3 text-left"
           >
-            <span className="text-sm font-semibold text-ink dark:text-foreground">
+            <span className="text-[14.5px] font-medium text-ink dark:text-foreground">
               {t('email.delivery.label')}
             </span>
             <span className="min-w-0 flex-1 truncate text-[13px] text-ink-mute">
               {deliverySummary}
             </span>
-            <span aria-hidden className="font-mono text-sm text-ink dark:text-foreground">
+            <span aria-hidden className="font-mono text-[14.5px] text-ink dark:text-foreground">
               {deliveryOpen ? '−' : '+'}
             </span>
           </button>
@@ -2279,7 +2278,7 @@ function EmailChannelDialog({
             className="[&>button]:py-2"
           />
           {fieldErrors.defaultAgentMode ? (
-            <p className="text-sm text-destructive" role="alert">
+            <p className="text-[14.5px] text-destructive" role="alert">
               {fieldErrors.defaultAgentMode}
             </p>
           ) : null}
@@ -2709,7 +2708,7 @@ function InlineCopyButton({ value, label }: { value: string; label: string }) {
       aria-label={`${tCommon('copy')} — ${label}`}
       className={cn(
         'inline-flex shrink-0 items-center gap-1 transition-colors',
-        copied ? 'text-cobalt' : 'text-ink-mute hover:text-ink dark:hover:text-foreground',
+        copied ? 'text-success' : 'text-ink-mute hover:text-ink dark:hover:text-foreground',
       )}
     >
       {copied ? (
@@ -2717,7 +2716,7 @@ function InlineCopyButton({ value, label }: { value: string; label: string }) {
       ) : (
         <Copy className="size-3.5" aria-hidden />
       )}
-      {copied && <span className="font-mono text-[10px] font-medium uppercase">{tCommon('copied')}</span>}
+      {copied && <span className="text-[13px] font-medium">{tCommon('copied')}</span>}
       <span aria-live="polite" className="sr-only">
         {copied ? tCommon('copied') : ''}
       </span>
@@ -2840,7 +2839,7 @@ function EmbedSnippetDialog({
         <div className="space-y-8 py-2">
           <div className="space-y-3">
             <Label className={dialogLabelClass}>{t('embed.scriptLabel')}</Label>
-            <pre className="overflow-x-auto border border-ink bg-paper-deep px-3.5 py-2.5 font-mono text-xs text-ink dark:border-rule-on-dark dark:bg-secondary dark:text-foreground">
+            <pre className="overflow-x-auto rounded-card bg-paper-deep px-3.5 py-2.5 font-mono text-[13px] text-ink dark:bg-secondary dark:text-foreground">
               {scriptSnippet}
             </pre>
             <Button variant="outline" size="sm" onClick={() => snippetCopy.copy(scriptSnippet)}>
@@ -2856,7 +2855,7 @@ function EmbedSnippetDialog({
           <div className="space-y-3">
             <Label className={dialogLabelClass}>{t('embed.hashLabel')}</Label>
             <p className={dialogHintClass}>{t('embed.hashHint')}</p>
-            <div className="flex w-fit border-[1px] border-ink dark:border-foreground">
+            <div className="flex w-fit rounded-full bg-paper-deep p-1 gap-1 dark:bg-white/[0.06]">
               {HASH_SNIPPETS.map((s) => {
                 const active = s.language === language;
                 return (
@@ -2865,10 +2864,10 @@ function EmbedSnippetDialog({
                     type="button"
                     onClick={() => setLanguage(s.language)}
                     className={cn(
-                      'w-24 h-7 px-2.5 font-mono text-[11px] font-medium uppercase tracking-eyebrow border-r-[1px] border-rule-soft last:border-r-0 transition-colors duration-fast ease-munin',
+                      'w-24 h-7 rounded-full px-2.5 text-[13px] font-medium transition-colors duration-fast ease-munin',
                       active
-                        ? 'bg-ink text-paper dark:bg-foreground dark:text-background'
-                        : 'bg-paper hover:bg-paper-deep dark:bg-card dark:hover:bg-secondary',
+                        ? 'bg-paper text-ink shadow-sm dark:bg-secondary dark:text-foreground'
+                        : 'text-ink-mute hover:text-ink dark:text-foreground/70 dark:hover:text-foreground',
                     )}
                   >
                     {s.label}
@@ -2876,7 +2875,7 @@ function EmbedSnippetDialog({
                 );
               })}
             </div>
-            <pre className="overflow-x-auto border border-ink bg-paper-deep px-3.5 py-2.5 font-mono text-xs text-ink dark:border-rule-on-dark dark:bg-secondary dark:text-foreground">
+            <pre className="overflow-x-auto rounded-card bg-paper-deep px-3.5 py-2.5 font-mono text-[13px] text-ink dark:bg-secondary dark:text-foreground">
               {hashSnippet}
             </pre>
             <Button variant="outline" size="sm" onClick={() => hashCopy.copy(hashSnippet)}>

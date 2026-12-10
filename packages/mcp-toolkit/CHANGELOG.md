@@ -1,5 +1,12 @@
 # @getmunin/mcp-toolkit
 
+## 5.58.0
+
+### Patch Changes
+
+- @getmunin/core@5.58.0
+  - @getmunin/types@5.58.0
+
 ## 5.57.0
 
 ### Patch Changes

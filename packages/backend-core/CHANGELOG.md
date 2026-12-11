@@ -1,5 +1,17 @@
 # @getmunin/backend-core
 
+## 5.61.0
+
+### Patch Changes
+
+- @getmunin/inspector-app@5.61.0
+  - @getmunin/agent-runtime@5.61.0
+  - @getmunin/core@5.61.0
+  - @getmunin/db@5.61.0
+  - @getmunin/emails@5.61.0
+  - @getmunin/mcp-toolkit@5.61.0
+  - @getmunin/types@5.61.0
+
 ## 5.60.0
 
 ### Patch Changes

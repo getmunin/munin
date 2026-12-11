@@ -10,6 +10,7 @@ import {
 import { Chrome } from '../chrome';
 import { formatAge } from '../format';
 import { useI18n, type Translator } from '../i18n';
+import { formatPhoneNumber } from '@getmunin/dashboard-pages/format-phone';
 
 type CardState = {
   busy: 'apply' | 'dismiss' | null;
@@ -138,7 +139,12 @@ export function MergeProposalsView({ app, initial }: { app: McpApp; initial: Mer
 }
 
 function contactLabel(contact: MergeContact, t: Translator): string {
-  return contact.name || contact.email || contact.phone || t('merge.unnamedContact');
+  return (
+    contact.name ||
+    contact.email ||
+    (contact.phone ? formatPhoneNumber(contact.phone) : null) ||
+    t('merge.unnamedContact')
+  );
 }
 
 function MergeRow({
@@ -227,14 +233,16 @@ function MergeRow({
                 const a = proposal.contactA[field];
                 const b = proposal.contactB[field];
                 const conflict = a !== null && b !== null && a !== b;
+                const shown = (value: string | null) =>
+                  field === 'phone' && value ? formatPhoneNumber(value) : value;
                 return (
                   <tr key={field} className={conflict ? 'compare-conflict' : undefined}>
                     <td className="compare-field">{t(`merge.field.${field}`)}</td>
                     <td className={keeper === proposal.contactA ? 'compare-keeper' : undefined}>
-                      {a ?? <span className="mute">—</span>}
+                      {shown(a) ?? <span className="mute">—</span>}
                     </td>
                     <td className={keeper === proposal.contactB ? 'compare-keeper' : undefined}>
-                      {b ?? <span className="mute">—</span>}
+                      {shown(b) ?? <span className="mute">—</span>}
                     </td>
                   </tr>
                 );

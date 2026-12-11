@@ -8,7 +8,7 @@ import { ModulePill, useCmdEnter } from './queue-panes/shared';
 import { humanizeFieldName, type CrmMergeProposalDto } from './queue-panes/types';
 import {
   comparableFieldCount,
-  formatFieldValue,
+  formatFieldDisplay,
   mergePatchChanges,
   type MergeFieldChange,
 } from './merge-patch';
@@ -164,10 +164,12 @@ export function ReviewCrmPane({
               </thead>
               <tbody>
                 {COMPARE_FIELDS.map((field) => {
-                  const left = formatFieldValue(
+                  const left = formatFieldDisplay(
+                    field,
                     (keeper as unknown as Record<string, unknown>)[field],
                   );
-                  const right = formatFieldValue(
+                  const right = formatFieldDisplay(
+                    field,
                     (duplicate as unknown as Record<string, unknown>)[field],
                   );
                   if (left === null && right === null) return null;

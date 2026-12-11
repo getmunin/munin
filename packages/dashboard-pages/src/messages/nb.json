@@ -2681,6 +2681,8 @@
         "tabEmptyNeedsYou": "Ingenting trenger deg akkurat nå.",
         "tabEmptyInProgress": "Ingen samtaler pågår.",
         "tabEmptyFinished": "Ingen ferdige samtaler ennå.",
+        "tabEmptyInProgressTitle": "Det som går, <em>uten deg.</em>",
+        "tabEmptyFinishedTitle": "Det som er <em>i boks.</em>",
         "claimYou": "Du har saken",
         "translationStalled": "Fikk ikke oversatt samtalen",
         "retryTranslation": "Prøv igjen",

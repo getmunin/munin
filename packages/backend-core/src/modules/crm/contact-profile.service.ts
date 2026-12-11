@@ -4,6 +4,7 @@ import { getCurrentContext } from '@getmunin/core';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { CrmService, type ContactDto } from './crm.service.ts';
 import { segmentMatchFilters } from './segment-filter.ts';
+import { formatPhoneNumber } from '../../common/format-phone.ts';
 import {
   contactReachSql,
   conversationMatchSql,
@@ -224,12 +225,15 @@ export class ContactProfileService {
     const rows = await ctx.db
       .select({
         id: schema.crmContacts.id,
-        name: sql<string | null>`coalesce(nullif(btrim(${schema.crmContacts.name}), ''), ${schema.crmContacts.email}, ${schema.crmContacts.phone})`,
+        name: sql<string | null>`coalesce(nullif(btrim(${schema.crmContacts.name}), ''), ${schema.crmContacts.email})`,
+        phone: schema.crmContacts.phone,
       })
       .from(schema.crmContacts)
       .where(eq(schema.crmContacts.id, id))
       .limit(1);
-    return rows[0] ?? null;
+    const row = rows[0];
+    if (!row) return null;
+    return { id: row.id, name: row.name ?? (row.phone ? formatPhoneNumber(row.phone) : null) };
   }
 
   private async duplicates(orgId: string, id: string): Promise<ContactProfileDto['duplicates']> {

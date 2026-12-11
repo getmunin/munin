@@ -50,6 +50,12 @@ const TAB_EMPTY = {
   finished: 'tabEmptyFinished',
 } as const satisfies Record<QueueTab, string>;
 
+const TAB_EMPTY_TITLE = {
+  needsYou: 'title',
+  inProgress: 'tabEmptyInProgressTitle',
+  finished: 'tabEmptyFinishedTitle',
+} as const satisfies Record<QueueTab, string>;
+
 export function ConversationsPage({ selectedId = null }: { selectedId?: string | null }) {
   const t = useTranslations('dashboard.console.queue');
   const tCommon = useTranslations('common');
@@ -304,12 +310,10 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
               renderRows(tabRows)
             ) : (
               <ConsoleListEmpty
-                tone={tab === 'needsYou' ? 'welcome' : 'quiet'}
-                title={
-                  tab === 'needsYou'
-                    ? t.rich('title', { em: (chunks) => <em className="not-italic">{chunks}</em> })
-                    : undefined
-                }
+                tone="welcome"
+                title={t.rich(TAB_EMPTY_TITLE[tab], {
+                  em: (chunks) => <em className="not-italic">{chunks}</em>,
+                })}
                 body={t(TAB_EMPTY[tab])}
               />
             )

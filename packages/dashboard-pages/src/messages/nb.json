@@ -231,14 +231,14 @@
       "openJourneys": "Åpne kundereiser"
     },
     "loadFailed": {
-      "eyebrow": "Tilkobling · feilet",
+      "eyebrow": "Tilkoblingsfeil",
       "settings": {
-        "title": "<em>Tilkoblingen</em> brast.",
-        "lede": "Vi nådde ikke Munin for å laste denne siden. Dataene dine er trygge — dette er et transportproblem, ikke et tap."
+        "title": "Kunne ikke laste siden",
+        "lede": "Munin svarte ikke. Dataene dine er trygge."
       },
       "inbox": {
-        "title": "<em>Flokken</em> kom ikke tilbake.",
-        "lede": "Vi nådde ikke Munin for å laste innboksen din. Dataene dine er trygge — dette er et transportproblem, ikke et tap."
+        "title": "Kunne ikke laste innboksen",
+        "lede": "Munin svarte ikke. Dataene dine er trygge."
       },
       "retry": "Prøv igjen",
       "autoRetryHint": "Prøver automatisk hvert 30. sekund"
@@ -549,9 +549,9 @@
       }
     },
     "activity": {
-      "eyebrow": "Overvåking · Aktivitet",
-      "title": "Fra <em>reiret</em>.",
-      "subtitle": "Hver sanntidshendelse som utløses i denne organisasjonen, idet den skjer. Strømmes fra samme kanal som dashbordene leser fra.",
+      "eyebrow": "Overvåking",
+      "title": "Aktivitet",
+      "subtitle": "Hendelser i organisasjonen, live.",
       "liveStream": "Live-strøm",
       "windowLabel": "{count, plural, =1 {# hendelse} other {# hendelser}} · siste {minutes} min",
       "colTime": "Tid",
@@ -563,9 +563,9 @@
       "actorSystem": "System"
     },
     "agents": {
-      "eyebrow": "Tilgang · Agenter",
-      "title": "<em>Flokken</em>.",
-      "subtitle": "Alle OAuth-autoriserte agenter koblet til denne organisasjonen. Koble fra en for å kutte MCP-tilgangen umiddelbart.",
+      "eyebrow": "Tilgang",
+      "title": "Agenter",
+      "subtitle": "Agenter koblet til via OAuth. Kobler du fra en, mister den MCP-tilgangen med en gang.",
       "agentsTitleCount": "Agenter · {count}",
       "agentsTitle": "Agenter",
       "revoke": "Koble fra",
@@ -609,9 +609,9 @@
         "choose": "Velg hvordan agenten svarer …",
         "required": "Velg hvordan agenten skal svare: svare med en gang, lage utkast til godkjenning eller holde seg unna."
       },
-      "eyebrow": "Arbeidsområde · Kanaler",
-      "title": "Der kundene <em>skriver</em>.",
-      "subtitle": "Innkommende flater hvor sluttbrukere når deg.",
+      "eyebrow": "Arbeidsområde",
+      "title": "Kanaler",
+      "subtitle": "E-post, chat, SMS og tale — der kundene når deg.",
       "addChannel": "Legg til kanal",
       "addWidget": "Chat-widget",
       "addEmail": "E-post",
@@ -1007,8 +1007,8 @@
       }
     },
     "trackers": {
-      "eyebrow": "Arbeidsområde · Sporing",
-      "title": "Hva folk <em>faktisk</em> leser.",
+      "eyebrow": "Arbeidsområde",
+      "title": "Sporing",
       "subtitle": "Spor sidevisninger på tvers av dine nettsteder og apper.",
       "trackersTitle": "Sporingskoder",
       "trackersTitleCount": "Sporingskoder · {count}",
@@ -1081,9 +1081,9 @@
       }
     },
     "apiKeys": {
-      "eyebrow": "Tilgang · API-nøkler",
-      "title": "Nøkler til <em>porten</em>.",
-      "subtitle": "Administratornøkler for Munin-API-et. Hver nøkkel vises i klartekst kun én gang — lagre den et trygt sted før du lukker dialogen.",
+      "eyebrow": "Tilgang",
+      "title": "API-nøkler",
+      "subtitle": "Administratornøkler for Munin-API-et. En nøkkel vises bare én gang, når den opprettes.",
       "activeKeysTitleCount": "Aktive nøkler · {count}",
       "activeKeysTitle": "Aktive nøkler",
       "revoke": "Slett",
@@ -1298,9 +1298,9 @@
       }
     },
     "team": {
-      "eyebrow": "Arbeidsområde · Medarbeidere",
-      "title": "<em>Rådet</em> ditt.",
-      "subtitle": "Inviter medarbeidere og styr hva de ser.",
+      "eyebrow": "Arbeidsområde",
+      "title": "Medarbeidere",
+      "subtitle": "Inviter medarbeidere og styr tilgangen deres.",
       "inviteTitle": "Inviter en medarbeider",
       "emailLabel": "E-post",
       "emailPlaceholder": "kollega@eksempel.no",
@@ -1360,7 +1360,7 @@
     },
     "journeys": {
       "eyebrow": "Kundereiser",
-      "title": "Hver kunde, <em>én vei om gangen</em>.",
+      "title": "Led kundene mot et mål, steg for steg.",
       "subtitle": "Kundereiser fører hver person gjennom ventetid, forgreninger og e-poster mot ett mål. Agenter bygger dem over MCP; publisering krever alltid deg.",
       "detailSubtitle": "En versjonert kundereise bygget over MCP. Se over utkast og publiser dem her.",
       "emptyTitle": "Ingen kundereiser ennå",
@@ -2090,9 +2090,9 @@
       }
     },
     "endUsers": {
-      "eyebrow": "Tilgang · Sluttbrukere",
-      "title": "Alle du har <em>snakket med</em>.",
-      "subtitle": "Hver person på andre siden av en Munin-samtale — innkommende eller utgående, på tvers av e-post og chat-widget. Avgrenset per organisasjon; aldri synlig for andre arbeidsområder.",
+      "eyebrow": "Tilgang",
+      "title": "Sluttbrukere",
+      "subtitle": "Alle som har hatt en samtale med dere, inn- eller utgående.",
       "endUsersTitleCount": "Sluttbrukere · {count}",
       "endUsersTitle": "Sluttbrukere",
       "tablePerson": "Person",
@@ -2115,9 +2115,9 @@
       "revokeConfirm": "Alle aktive token for {name} slutter å virke med en gang. Personen må få et nytt token før de kan fortsette i widgeten eller appen."
     },
     "usage": {
-      "eyebrow": "Overvåking · Bruk",
-      "title": "Arbeidet i <em>tall</em>.",
-      "subtitle": "MCP-kall, API-kall og samtalesammendrag på tvers av alle agenter i denne organisasjonen. Kurvene viser hver dag i samme periode som tallet.",
+      "eyebrow": "Overvåking",
+      "title": "Bruk",
+      "subtitle": "MCP-kall, API-kall og samtaler per dag i denne organisasjonen.",
       "summary": "{used} av {limit} verktøykall — nullstilles {resetIn}.",
       "errors": {
         "load": "Kunne ikke laste bruksdata."
@@ -2158,9 +2158,9 @@
       }
     },
     "auditLog": {
-      "eyebrow": "Overvåking · Hendelseslogg",
-      "title": "Munins <em>krønike</em>.",
-      "subtitle": "Et kun-tillegg-spor over hver administrative handling. Du kan ikke endre eller slette oppføringer; eksporter dem med arbeidsområde-eksporten.",
+      "eyebrow": "Overvåking",
+      "title": "Hendelseslogg",
+      "subtitle": "Alle administrative handlinger. Oppføringer kan ikke endres eller slettes.",
       "trailTitleCount": "Spor · {count}",
       "filterTool": "Verktøy",
       "filterActorType": "Aktørtype",
@@ -2200,7 +2200,7 @@
     "console": {
       "review": {
         "eyebrow": "Til godkjenning",
-        "title": "Ingenting skjer før <em>du sier ja.</em>",
+        "title": "Ingenting skjer uten din godkjenning.",
         "lede": "Utkast, sammenslåinger, utgående meldinger og forslag til kunnskapsbasen havner her når en agent trenger avgjørelsen din — de eldste først, kunnskapsforslagene sist.",
         "tabWaiting": "Venter",
         "tabScheduled": "Planlagt",
@@ -2505,8 +2505,8 @@
       },
       "automation": {
         "eyebrow": "Automatisering",
-        "title": "Godkjenn til <em>du slipper.</em>",
-        "lede": "Hvert tema følger kanalen sin til du gir det en egen regel. Der kanalen lager utkast, slår du på automatisk utsending når tallene holder — og køen blir stillere. Det er poenget.",
+        "title": "Velg hvilke svar som trenger godkjenning.",
+        "lede": "Hvert tema følger kanalen sin til du gir det en egen regel. Der kanalen lager utkast, slår du på automatisk utsending når tallene holder.",
         "autoRateCaption": "av svarene sendt automatisk · 7 dager",
         "colTopic": "Tema",
         "colVolume": "Volum",
@@ -2548,7 +2548,7 @@
       },
       "queue": {
         "eyebrow": "Samtaler",
-        "title": "Det som trenger deg, <em>først.</em>",
+        "title": "Ingenting trenger deg akkurat nå.",
         "searchPlaceholder": "Søk på kunde, emne eller tekst …",
         "sectionNeedsYou": "Trenger deg · {count}",
         "sectionInProgress": "Pågår · {count}",
@@ -2758,7 +2758,7 @@
       },
       "review": {
         "eyebrow": "Godkjenning",
-        "titleEmptyBase": "Et tomt <em>minne</em>.",
+        "titleEmptyBase": "Kunnskapsbasen er tom.",
         "ledeEmptyBase": "Kunnskapsbasen er tom. Agenter skriver til den over MCP — <code>kb_create_document</code> — og derfra vokser den av seg selv: hver samtale basen ikke kan svare på blir et forslag på denne siden.",
         "noteEmptyBase": "Ingen importveiviser. Pek en agent mot endepunktet og la den skrive.",
         "titleStocked": "Ingen forslag <em>ennå</em>.",
@@ -2788,8 +2788,8 @@
       }
     },
     "account": {
-      "eyebrow": "Arbeidsområde · Organisasjon",
-      "title": "Ditt <em>reir</em>.",
+      "eyebrow": "Arbeidsområde",
+      "title": "Organisasjon",
       "subtitle": "Innstillinger som gjelder hele organisasjonen.",
       "orgSectionTitle": "Profil",
       "orgNameLabel": "Organisasjonsnavn",
@@ -2815,9 +2815,9 @@
       }
     },
     "privacy": {
-      "eyebrow": "Arbeidsområde · Personvern",
-      "title": "Hva Munin <em>beholder</em>.",
-      "subtitle": "Bestem hva Munin tar vare på når kunder sender mer enn du ba om.",
+      "eyebrow": "Arbeidsområde",
+      "title": "Personvern",
+      "subtitle": "Velg hva Munin lagrer når kunder deler sensitive opplysninger, som fødselsnummer.",
       "sectionTitle": "Fødselsnummer og tilsvarende",
       "detectorsHint": "Velg de kundene dine faktisk sender. Munin kjenner igjen alle uansett — her velger du hvilke som skal fjernes.",
       "detectors": {
@@ -2864,9 +2864,9 @@
       "sectionMeta": "{count} av {total} typer fjernes"
     },
     "sendRules": {
-      "eyebrow": "Arbeidsområde · Senderegler",
-      "title": "Når markedsføring <em>sendes</em>.",
-      "subtitle": "Husregler for all markedsføring Munin sender ut — kampanjer, utsendelser og kundereiser.",
+      "eyebrow": "Arbeidsområde",
+      "title": "Senderegler",
+      "subtitle": "Tidspunkt og frekvens for all markedsføring — kampanjer, utsendelser og kundereiser.",
       "unconfiguredNote": "Ingen regler er satt ennå, så markedsføring går ut så snart den er godkjent eller forfaller — når som helst på døgnet, og så ofte det dukker opp.",
       "useRecommended": "Bruk de anbefalte reglene",
       "timingTitle": "Tidspunkt",
@@ -2930,13 +2930,13 @@
       }
     },
     "settings": {
-      "eyebrow": "Arbeidsområde · AI",
-      "title": "Instruer <em>ravnen</em>.",
-      "lede": "Alt som tenker på dine vegne — stemmen den snakker i, og modellene den tenker med."
+      "eyebrow": "Arbeidsområde",
+      "title": "AI",
+      "lede": "Assistentens persona og modellene den bruker."
     },
     "wizard": {
       "stepEyebrow": "Steg {step} av {total}",
-      "readyTitle": "Munin letter.",
+      "readyTitle": "Munin er klar",
       "readyLede": "Herfra håndterer Munin nye samtaler på egen hånd. Innboksen viser hva som skjer.",
       "saveAndContinue": "Lagre og fortsett",
       "checklist": {
@@ -3028,9 +3028,9 @@
   },
   "integrations": {
     "hero": {
-      "eyebrow": "Arbeidsområde · Integrasjoner",
-      "title": "Ut i <em>verden</em>.",
-      "lede": "Dit medarbeiderne dine allerede jobber, og systemene Munin svarer ut fra."
+      "eyebrow": "Arbeidsområde",
+      "title": "Integrasjoner",
+      "lede": "Koble til teamchat, sosiale kontoer og systemene Munin henter data fra."
     },
     "operatorBridges": {
       "title": "Operatørbroer",
@@ -3781,9 +3781,9 @@
     }
   },
   "notFound": {
-    "eyebrow": "404 · ikke funnet",
-    "title": "Munin <em>husker</em> ikke denne siden.",
-    "lede": "Lenken kan være gammel, eller siden kan ha flyttet. Ingenting er borte — alt Munin faktisk husker ligger der du forlot det.",
+    "eyebrow": "404",
+    "title": "Fant ikke siden",
+    "lede": "Lenken kan være utdatert, eller siden er flyttet.",
     "home": "Tilbake til forsiden"
   }
 }

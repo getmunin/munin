@@ -1,4 +1,5 @@
 import type { ContactReach, ContactRow, ContactSort } from '../components/contacts/types';
+import { formatPhoneNumber } from './format-phone';
 
 const FLAGGED_REACH: readonly ContactReach[] = ['do_not_contact', 'unsubscribed', 'undeliverable'];
 
@@ -9,7 +10,7 @@ export function rowReachFlag(reach: ContactReach): ContactReach | null {
 export function contactLabel(
   contact: Pick<ContactRow, 'name' | 'email' | 'phone'>,
 ): string | null {
-  return contact.name?.trim() || contact.email?.trim() || contact.phone?.trim() || null;
+  return contact.name?.trim() || contact.email?.trim() || displayPhone(contact.phone);
 }
 
 export function contactSubline(
@@ -19,10 +20,14 @@ export function contactSubline(
   const title = contact.title?.trim() || null;
   const company = contact.companyName?.trim() || null;
   if (title || company) return { title, company, fallback: null };
-  const fallback = [contact.email, contact.phone]
-    .map((value) => value?.trim() || null)
+  const fallback = [contact.email?.trim() || null, displayPhone(contact.phone)]
     .find((value) => value && value !== label);
   return { title: null, company: null, fallback: fallback ?? null };
+}
+
+function displayPhone(phone: string | null | undefined): string | null {
+  const value = phone?.trim();
+  return value ? formatPhoneNumber(value) : null;
 }
 
 export function rowTime(

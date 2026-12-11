@@ -19,6 +19,7 @@
     ".": "./src/index.ts",
     "./server": "./src/server.ts",
     "./setup-gate": "./src/setup-gate.ts",
+    "./format-phone": "./src/lib/format-phone.ts",
     "./messages/*.json": "./src/messages/*.json"
   },
   "files": [

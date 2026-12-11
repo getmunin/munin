@@ -183,7 +183,7 @@
     "agents": "Agents",
     "apiKeys": "API keys",
     "channels": "Channels",
-    "sending": "Sending",
+    "sending": "Send rules",
     "privacy": "Privacy",
     "needsAttention": "Needs attention",
     "trackers": "Trackers",
@@ -231,14 +231,14 @@
       "openJourneys": "Open journeys"
     },
     "loadFailed": {
-      "eyebrow": "Connection · failed",
+      "eyebrow": "Connection error",
       "settings": {
-        "title": "The <em>connection</em> broke.",
-        "lede": "We couldn't reach Munin to load this page. Your data is safe — this is a transport problem, not a loss."
+        "title": "Couldn't load this page",
+        "lede": "Munin didn't respond. Your data is safe."
       },
       "inbox": {
-        "title": "The <em>flock</em> did not return.",
-        "lede": "We couldn't reach Munin to load your inbox. Your data is safe — this is a transport problem, not a loss."
+        "title": "Couldn't load the inbox",
+        "lede": "Munin didn't respond. Your data is safe."
       },
       "retry": "Retry",
       "autoRetryHint": "Auto-retrying every 30s"
@@ -549,9 +549,9 @@
       }
     },
     "activity": {
-      "eyebrow": "Monitoring · Activity",
-      "title": "From the <em>perch</em>.",
-      "subtitle": "Every realtime event firing on this org, as it happens. Streamed from the same channel the dashboards read from.",
+      "eyebrow": "Monitoring",
+      "title": "Activity",
+      "subtitle": "Live events in this organization as they happen.",
       "liveStream": "Live stream",
       "windowLabel": "{count, plural, =1 {# event} other {# events}} · last {minutes} min",
       "colTime": "Time",
@@ -563,9 +563,9 @@
       "actorSystem": "System"
     },
     "agents": {
-      "eyebrow": "Access · Agents",
-      "title": "The <em>flock</em>.",
-      "subtitle": "Every OAuth-authorized agent connected to this org. Revoke one to immediately cut off its MCP access.",
+      "eyebrow": "Access",
+      "title": "Agents",
+      "subtitle": "Agents connected over OAuth. Disconnecting one removes its MCP access immediately.",
       "agentsTitleCount": "Agents · {count}",
       "agentsTitle": "Agents",
       "revoke": "Revoke",
@@ -609,9 +609,9 @@
         "choose": "Choose how the agent replies…",
         "required": "Choose how the agent replies — answer straight away, draft for approval, or stay out."
       },
-      "eyebrow": "Workspace · Channels",
-      "title": "Where customers <em>write</em>.",
-      "subtitle": "Inbound surfaces where end-users reach you.",
+      "eyebrow": "Workspace",
+      "title": "Channels",
+      "subtitle": "Email, chat, SMS and voice — where customers reach you.",
       "addChannel": "Add channel",
       "addWidget": "Chat widget",
       "addEmail": "Email",
@@ -1007,8 +1007,8 @@
       }
     },
     "trackers": {
-      "eyebrow": "Workspace · Trackers",
-      "title": "What people <em>actually</em> read.",
+      "eyebrow": "Workspace",
+      "title": "Trackers",
       "subtitle": "Track page views across your sites and apps.",
       "trackersTitle": "Trackers",
       "trackersTitleCount": "Trackers · {count}",
@@ -1081,9 +1081,9 @@
       }
     },
     "apiKeys": {
-      "eyebrow": "Access · API Keys",
-      "title": "Keys to the <em>gate</em>.",
-      "subtitle": "Admin keys for the Munin API. Each key is shown in plaintext exactly once — store it somewhere safe before closing the dialog.",
+      "eyebrow": "Access",
+      "title": "API keys",
+      "subtitle": "Admin keys for the Munin API. A key is shown only once, when it's created.",
       "activeKeysTitleCount": "Active keys · {count}",
       "activeKeysTitle": "Active keys",
       "revoke": "Revoke",
@@ -1298,9 +1298,9 @@
       }
     },
     "team": {
-      "eyebrow": "Workspace · Team",
-      "title": "The <em>council</em>.",
-      "subtitle": "Invite teammates and manage what they can see.",
+      "eyebrow": "Workspace",
+      "title": "Team",
+      "subtitle": "Invite teammates and manage their access.",
       "inviteTitle": "Invite a teammate",
       "emailLabel": "Email",
       "emailPlaceholder": "teammate@example.com",
@@ -1360,7 +1360,7 @@
     },
     "journeys": {
       "eyebrow": "Journeys",
-      "title": "Every customer, <em>one path at a time</em>.",
+      "title": "Move customers towards a goal, step by step.",
       "subtitle": "Journeys move each person through waits, branches and emails towards one goal. Agents build them over MCP; publishing always needs you.",
       "detailSubtitle": "A versioned journey built over MCP. Review drafts and publish them here.",
       "emptyTitle": "No journeys yet",
@@ -2090,9 +2090,9 @@
       }
     },
     "endUsers": {
-      "eyebrow": "Access · End-users",
-      "title": "Everyone you've <em>talked to</em>.",
-      "subtitle": "Every person on the other side of a Munin conversation — inbound or outbound, across email and the chat widget. Scoped per-org; never visible to other workspaces.",
+      "eyebrow": "Access",
+      "title": "End-users",
+      "subtitle": "Everyone who has had a conversation with you, inbound or outbound.",
       "emptyTitle": "No end-users yet",
       "emptyBody": "Mint your first delegated end-user token via <code>POST /v1/tokens/delegated</code> with an admin key from your backend, and the corresponding EndUser will appear here.",
       "tableName": "Name",
@@ -2115,9 +2115,9 @@
       "revokeConfirm": "Every active token for {name} stops working at once. They need a new token before they can continue in the widget or app."
     },
     "usage": {
-      "eyebrow": "Monitoring · Usage",
-      "title": "The work by the <em>numbers</em>.",
-      "subtitle": "MCP call, API call, and conversation rollups across all agents in this org. Each curve shows one point per day for the same period as its figure.",
+      "eyebrow": "Monitoring",
+      "title": "Usage",
+      "subtitle": "Daily MCP calls, API calls and conversations for this organization.",
       "summary": "{used} of {limit} tool calls — resets {resetIn}.",
       "errors": {
         "load": "Could not load usage."
@@ -2158,9 +2158,9 @@
       }
     },
     "auditLog": {
-      "eyebrow": "Monitoring · Audit log",
-      "title": "Munin's <em>record</em>.",
-      "subtitle": "Append-only trail of every administrative action. You cannot edit or delete entries; export them with the workspace export tool.",
+      "eyebrow": "Monitoring",
+      "title": "Audit log",
+      "subtitle": "Every administrative action. Entries can't be edited or deleted.",
       "trailTitleCount": "Trail · {count}",
       "filterTool": "Tool",
       "filterActorType": "Actor type",
@@ -2200,7 +2200,7 @@
     "console": {
       "review": {
         "eyebrow": "Review",
-        "title": "Nothing ships without <em>your nod.</em>",
+        "title": "Nothing happens without your approval.",
         "lede": "Drafts, merges, outgoing messages and knowledge-base suggestions land here when an agent needs your decision — oldest first, knowledge proposals last.",
         "tabWaiting": "Waiting",
         "tabScheduled": "Scheduled",
@@ -2505,8 +2505,8 @@
       },
       "automation": {
         "eyebrow": "Automation",
-        "title": "Approve it until <em>you don't have to.</em>",
-        "lede": "Every topic follows its channel until you give it a rule. Where a channel drafts, flip a topic to auto once the numbers hold — and the queue gets quieter. That is the point.",
+        "title": "Choose which replies need approval.",
+        "lede": "Every topic follows its channel until you give it a rule. Where a channel drafts, flip a topic to auto once the numbers hold.",
         "autoRateCaption": "of replies auto-sent · 7 days",
         "colTopic": "Topic",
         "colVolume": "Volume",
@@ -2548,7 +2548,7 @@
       },
       "queue": {
         "eyebrow": "Conversations",
-        "title": "What needs you, <em>first.</em>",
+        "title": "Nothing needs you right now.",
         "searchPlaceholder": "Search customer, subject, or text…",
         "sectionNeedsYou": "Needs your attention · {count}",
         "sectionInProgress": "In progress · {count}",
@@ -2758,7 +2758,7 @@
       },
       "review": {
         "eyebrow": "Review",
-        "titleEmptyBase": "An empty <em>memory</em>.",
+        "titleEmptyBase": "The knowledge base is empty.",
         "ledeEmptyBase": "The knowledge base has nothing in it. Agents write to it over MCP — <code>kb_create_document</code> — and from there it grows on its own: every conversation the base can't answer turns into a proposal on this page.",
         "noteEmptyBase": "No import wizard. Point an agent at the endpoint and let it write.",
         "titleStocked": "Nothing proposed <em>yet</em>.",
@@ -2788,8 +2788,8 @@
       }
     },
     "account": {
-      "eyebrow": "Workspace · Organization",
-      "title": "Your <em>perch</em>.",
+      "eyebrow": "Workspace",
+      "title": "Organization",
       "subtitle": "Settings that apply to the whole organization.",
       "orgSectionTitle": "Profile",
       "orgNameLabel": "Organization name",
@@ -2815,9 +2815,9 @@
       }
     },
     "privacy": {
-      "eyebrow": "Workspace · Privacy",
-      "title": "What Munin <em>keeps</em>.",
-      "subtitle": "Control what Munin keeps when customers send you more than you asked for.",
+      "eyebrow": "Workspace",
+      "title": "Privacy",
+      "subtitle": "Choose what Munin stores when customers share sensitive data, such as national identity numbers.",
       "sectionTitle": "National identity numbers",
       "detectorsHint": "Pick the ones your customers actually send. Munin detects all of them either way — this chooses which get redacted.",
       "detectors": {
@@ -2864,9 +2864,9 @@
       "sectionMeta": "{count} of {total} types redacted"
     },
     "sendRules": {
-      "eyebrow": "Workspace · Sending",
-      "title": "When marketing <em>goes out</em>.",
-      "subtitle": "House rules for every marketing message Munin sends — campaigns, broadcasts and journeys alike.",
+      "eyebrow": "Workspace",
+      "title": "Send rules",
+      "subtitle": "Timing and frequency limits for all marketing — campaigns, broadcasts and journeys.",
       "unconfiguredNote": "No send rules yet, so marketing goes out as soon as it is approved or due, at any hour and as often as it comes up.",
       "useRecommended": "Fill in the recommended rules",
       "timingTitle": "Timing",
@@ -2930,13 +2930,13 @@
       }
     },
     "settings": {
-      "eyebrow": "Workspace · AI",
-      "title": "Brief the <em>raven</em>.",
-      "lede": "Everything that thinks on your behalf — the persona it speaks in, and the models it thinks with."
+      "eyebrow": "Workspace",
+      "title": "AI",
+      "lede": "The assistant's persona and the models it uses."
     },
     "wizard": {
       "stepEyebrow": "Step {step} of {total}",
-      "readyTitle": "Munin takes flight.",
+      "readyTitle": "Munin is ready",
       "readyLede": "From here, Munin handles new conversations on its own. The inbox shows what it's doing.",
       "saveAndContinue": "Save & continue",
       "checklist": {
@@ -3028,9 +3028,9 @@
   },
   "integrations": {
     "hero": {
-      "eyebrow": "Workspace · Integrations",
-      "title": "Out into the <em>world</em>.",
-      "lede": "Where your team already works, and the systems Munin answers from."
+      "eyebrow": "Workspace",
+      "title": "Integrations",
+      "lede": "Connect team chat, social accounts and the systems Munin reads data from."
     },
     "operatorBridges": {
       "title": "Operator bridges",
@@ -3781,9 +3781,9 @@
     }
   },
   "notFound": {
-    "eyebrow": "404 · not found",
-    "title": "Munin doesn't <em>remember</em> this page.",
-    "lede": "The link may be old, or the page may have moved. Nothing is lost — everything Munin does remember is still where you left it.",
+    "eyebrow": "404",
+    "title": "Page not found",
+    "lede": "The link may be outdated, or the page has moved.",
     "home": "Back to the front page"
   }
 }

@@ -8,8 +8,6 @@ import type { CmsDraftDetailDto } from './queue-panes/types';
 
 export const DECIDED_PAGE_SIZE = 50;
 
-export { DECIDED_WINDOW_DAYS } from './decided-window';
-
 export type ReviewDecidedItem = ReviewDecidedWireItem;
 
 export interface PublishedDocument {

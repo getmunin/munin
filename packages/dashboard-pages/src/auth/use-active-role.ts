@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { api } from '../api';
 import { authClient } from '../auth-client';
 import { getActiveOrgId } from './active-org';
@@ -15,6 +15,7 @@ interface MembershipDto {
   slug: string;
   role: string;
   isDefault: boolean;
+  logoUrl?: string | null;
 }
 
 export interface ActiveMembership {
@@ -23,6 +24,7 @@ export interface ActiveMembership {
   slug: string;
   role: OrgRole;
   isDefault: boolean;
+  logoUrl?: string | null;
 }
 
 interface CacheEntry {
@@ -32,9 +34,24 @@ interface CacheEntry {
 }
 
 let cache: CacheEntry | null = null;
+let generation = 0;
+const listeners = new Set<() => void>();
 
 export function invalidateActiveMembershipCache(): void {
   cache = null;
+  generation += 1;
+  for (const listener of listeners) listener();
+}
+
+export function subscribeActiveMembership(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function readGeneration(): number {
+  return generation;
 }
 
 function fetchMemberships(userId: string | null): Promise<MembershipDto[]> {
@@ -58,6 +75,7 @@ function toMembership(row: MembershipDto | undefined): ActiveMembership | null {
     slug: row.slug,
     role: row.role,
     isDefault: row.isDefault,
+    logoUrl: row.logoUrl ?? null,
   };
 }
 
@@ -85,10 +103,16 @@ function useMembership(select: (rows: MembershipDto[]) => ActiveMembership | nul
   const seeded = bootstrap !== null;
   const { data: session, isPending } = authClient.useSession();
   const userId = session?.user?.id ?? null;
+  const cacheGeneration = useSyncExternalStore(
+    subscribeActiveMembership,
+    readGeneration,
+    readGeneration,
+  );
   const [membership, setMembership] = useState<ActiveMembership | null>(
     bootstrap?.membership ?? null,
   );
   const [loading, setLoading] = useState(!seeded);
+  const loadedRef = useRef(seeded);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -99,11 +123,12 @@ function useMembership(select: (rows: MembershipDto[]) => ActiveMembership | nul
       setLoading(false);
       return;
     }
-    if (!seeded) setLoading(true);
+    if (!loadedRef.current) setLoading(true);
     setError(null);
     fetchMemberships(userId)
       .then((rows) => {
         if (!cancelled) {
+          loadedRef.current = true;
           setMembership(select(rows));
           setLoading(false);
         }
@@ -117,7 +142,7 @@ function useMembership(select: (rows: MembershipDto[]) => ActiveMembership | nul
     return () => {
       cancelled = true;
     };
-  }, [userId, isPending, seeded, select]);
+  }, [userId, isPending, seeded, select, cacheGeneration]);
 
   return { membership, loading, error };
 }

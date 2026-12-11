@@ -9,6 +9,7 @@ type OrgRole = 'owner' | 'admin' | 'member';
 
 interface OrgMembershipDto extends MembershipDto {
   slug: string;
+  logoUrl?: string | null;
 }
 
 function read<T>(path: string, cookie: string, orgId: string | null): Promise<T | null> {
@@ -44,6 +45,7 @@ export async function readDashboardBootstrap(
       slug: active.slug,
       role: active.role,
       isDefault: active.isDefault,
+      logoUrl: active.logoUrl ?? null,
     },
     providerConfigured: config.providerConfigured,
     setup,

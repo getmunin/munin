@@ -2214,7 +2214,7 @@
         "noticeView": "View",
         "emptyScheduledTitle": "Nothing scheduled.",
         "emptyScheduledBody": "Approve an outbound message or a CMS draft for a later time and it waits here. You can still call it off right up to the moment it goes.",
-        "emptyDecidedTitle": "Nothing decided yet.",
+        "emptyDecidedTitle": "Nothing decided yet",
         "emptyDecidedBody": "Everything the queue decides stays here, with who decided it and the reason they gave.",
         "kindNew": "New article",
         "kindRevisionOf": "Revision — {title}",

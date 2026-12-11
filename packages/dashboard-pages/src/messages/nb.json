@@ -2214,7 +2214,7 @@
         "noticeView": "Vis",
         "emptyScheduledTitle": "Ingenting planlagt.",
         "emptyScheduledBody": "Godkjenner du en utgående melding eller et CMS-utkast til et senere tidspunkt, venter det her. Du kan avlyse helt fram til det går.",
-        "emptyDecidedTitle": "Ingenting avgjort ennå.",
+        "emptyDecidedTitle": "Ingenting avgjort ennå",
         "emptyDecidedBody": "Alt køen avgjør blir liggende her, med hvem som avgjorde og begrunnelsen de ga.",
         "kindNew": "Ny artikkel",
         "kindRevisionOf": "Revisjon — {title}",

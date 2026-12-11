@@ -34,7 +34,7 @@ import { groupDecided } from '../components/dashboard/review-decided-groups';
 import { ReviewDecidedPane } from '../components/dashboard/review-decided-pane';
 import { ReviewScheduledRow } from '../components/dashboard/review-scheduled-row';
 import { ReviewScheduledPane } from '../components/dashboard/review-scheduled-pane';
-import { DECIDED_WINDOW_DAYS, useReviewDecided } from '../components/dashboard/review-decided';
+import { useReviewDecided } from '../components/dashboard/review-decided';
 import { useProvideMobileBack } from '../shells/mobile-back';
 import {
   ConsoleSplitHandle,
@@ -427,7 +427,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                 ) : recentDecisions.length === 0 ? (
                   <ConsoleListEmpty
                     title={t('emptyDecidedTitle')}
-                    body={t('emptyDecidedBody', { days: DECIDED_WINDOW_DAYS })}
+                    body={t('emptyDecidedBody')}
                   />
                 ) : (
                   decidedEntries.map((entry) => {

@@ -325,6 +325,41 @@ const skipReason = TEST_URL
     expect(b.reviewQueue?.hasPendingItems).toBe(true);
   });
 
+  it('setup reports the latest decision of any kind, not only knowledge-base ones', async () => {
+    expect((await getSetup(adminKeyB)).reviewQueue?.lastDecisionAt).toBeNull();
+
+    await withClient(adminKeyB, async (c) => {
+      const first = (await c.callTool({
+        name: 'crm_create_contact',
+        arguments: { name: 'Ola Nordmann', email: 'dup@example.com' },
+      })) as { content: Array<{ text: string }> };
+      const second = (await c.callTool({
+        name: 'crm_create_contact',
+        arguments: { name: 'Ola N.', email: 'dup@example.com' },
+      })) as { content: Array<{ text: string }> };
+      const firstId = (JSON.parse(first.content[0]!.text) as { id: string }).id;
+      const secondId = (JSON.parse(second.content[0]!.text) as { id: string }).id;
+      const proposal = (await c.callTool({
+        name: 'crm_propose_merge',
+        arguments: {
+          contactAId: firstId,
+          contactBId: secondId,
+          confidence: 'medium',
+          evidence: {},
+          recommendedKeeperId: firstId,
+        },
+      })) as { content: Array<{ text: string }> };
+      const proposalId = (JSON.parse(proposal.content[0]!.text) as { id: string }).id;
+      await c.callTool({
+        name: 'crm_dismiss_merge_proposal',
+        arguments: { id: proposalId, reason: 'different people' },
+      });
+    });
+
+    const b = await getSetup(adminKeyB);
+    expect(b.reviewQueue?.lastDecisionAt).not.toBeNull();
+  });
+
   it('setup excludes curation candidates from the knowledge-base count', async () => {
     const a = await getSetup(adminKeyA);
     expect(a.knowledgeDocumentCount).toBe(0);

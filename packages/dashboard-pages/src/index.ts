@@ -126,6 +126,7 @@ export {
   useActiveRole,
   useActiveMembership,
   invalidateActiveMembershipCache,
+  subscribeActiveMembership,
   isOwnerOrAdmin,
   type OrgRole,
   type ActiveMembership,
@@ -203,6 +204,16 @@ export {
 export { SettingsShell, type SettingsShellProps } from './shells/settings-shell';
 export { DashboardShell, type DashboardShellProps } from './shells/dashboard-shell';
 export { ConsoleShell, type ConsoleShellProps } from './shells/console-shell';
+export {
+  BrandPill,
+  BrandPillContent,
+  OrgLogo,
+  brandPillClassName,
+  type BrandPillClassOptions,
+  type BrandPillContentProps,
+  type BrandPillProps,
+  type OrgLogoProps,
+} from './shells/brand-pill';
 export {
   useMobileBackAction,
   useProvideMobileBack,

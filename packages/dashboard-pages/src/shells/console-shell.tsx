@@ -38,6 +38,7 @@ import type { InboxQueueResponse } from '../components/dashboard/inbox-types';
 import { countReviewDecisions } from '../components/dashboard/review-queue';
 import { useSetupState } from '../components/first-run';
 import { BrandHead, BrandMark } from './brand-head';
+import { BrandPill, OrgLogo } from './brand-pill';
 import { MobileBackProvider, useMobileBackAction } from './mobile-back';
 import { DocumentTitleDetailContext, useDocumentTitle } from '../components/document-title';
 import { documentTitle } from '../lib/document-title';
@@ -277,7 +278,9 @@ export interface ConsoleShellProps {
   brand: string;
   brandHref?: string;
   logoSrc?: string;
+  orgLogoUrl?: string | null;
   headSlot?: ReactNode;
+  brandSlot?: ReactNode;
   children: ReactNode;
 }
 
@@ -293,7 +296,9 @@ function ConsoleShellInner({
   brand,
   brandHref = '/dashboard',
   logoSrc = MUNIN_LOGO_SRC,
+  orgLogoUrl,
   headSlot,
+  brandSlot,
   children,
 }: ConsoleShellProps) {
   const tNav = useTranslations('nav');
@@ -376,23 +381,37 @@ function ConsoleShellInner({
               )}
             </button>
           ) : null}
-          <div
-            className={cn(
-              'flex h-10 min-w-0 shrink items-center gap-2.5 rounded-full bg-paper-deep py-1 pl-1.5 pr-3 md:shrink-0 md:pr-4 dark:bg-white/[0.06]',
-              backAction ? 'hidden md:flex' : 'flex',
-              headSlot ? '' : 'max-sm:pr-1.5',
-            )}
-          >
-            <BrandHead
-              brand={brand}
-              brandHref={brandHref}
+          {brandSlot ? (
+            <div className={cn('min-w-0 shrink md:shrink-0', backAction ? 'hidden md:block' : 'block')}>
+              {brandSlot}
+            </div>
+          ) : headSlot ? (
+            <div
+              className={cn(
+                'flex h-10 min-w-0 shrink items-center gap-2.5 rounded-full bg-paper-deep py-1 pl-1.5 pr-3 md:shrink-0 md:pr-4 dark:bg-white/[0.06]',
+                backAction ? 'hidden md:flex' : 'flex',
+              )}
+            >
+              <BrandHead
+                brand={brand}
+                brandHref={brandHref}
+                logoSrc={logoSrc}
+                logoSize={28}
+                logoClassName="size-7"
+                headSlot={headSlot}
+                brandClassName="max-w-[200px] text-[14.5px] font-semibold text-ink max-sm:hidden dark:text-foreground"
+              />
+            </div>
+          ) : (
+            <BrandPill
+              name={brand}
+              href={brandHref}
+              logoUrl={orgLogoUrl}
               logoSrc={logoSrc}
-              logoSize={28}
-              logoClassName="size-7"
-              headSlot={headSlot}
-              brandClassName="max-w-[200px] text-[14.5px] font-semibold text-ink max-sm:hidden dark:text-foreground"
+              nameClassName="max-sm:hidden"
+              className={cn('max-sm:pr-2 md:shrink-0', backAction ? 'hidden md:flex' : 'flex')}
             />
-          </div>
+          )}
 
           <TopNav items={primaryItems} badges={badges} />
 
@@ -461,9 +480,19 @@ function ConsoleShellInner({
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="max-w-[320px] border-0 p-0">
           <div className="flex h-full flex-col bg-background">
+            {brandSlot ? (
+              <div className="flex items-center px-4 pb-4 pt-4">
+                <SheetTitle className="sr-only">{brand}</SheetTitle>
+                <div className="min-w-0">{brandSlot}</div>
+              </div>
+            ) : (
             <div className="flex items-center gap-2.5 px-5 pb-4 pt-5 font-sans text-[14.5px] font-semibold tracking-normal text-ink dark:text-foreground">
               <BrandMark href={brandHref} label={brand}>
-                <Image src={logoSrc} alt="" aria-hidden width={26} height={26} className={cn('block size-[26px] shrink-0 object-contain', logoDarkClass(logoSrc))} />
+                {headSlot ? (
+                  <Image src={logoSrc} alt="" aria-hidden width={26} height={26} className={cn('block size-[26px] shrink-0 object-contain', logoDarkClass(logoSrc))} />
+                ) : (
+                  <OrgLogo src={orgLogoUrl} name={brand} fallbackSrc={logoSrc} className="size-[26px]" />
+                )}
               </BrandMark>
               {headSlot ? (
                 <>
@@ -476,6 +505,7 @@ function ConsoleShellInner({
                 </SheetTitle>
               )}
             </div>
+            )}
             <div className="min-h-0 flex-1 overflow-y-auto py-2">
               <NavList groups={groups} badges={badges} onNavigate={() => setMenuOpen(false)} />
             </div>

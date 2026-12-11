@@ -232,12 +232,19 @@ export function CmsView({
     />
   );
 
+  const collectionCount = overview?.collections.length ?? 0;
   const empty =
     list.items.length > 0
       ? null
       : filtering
         ? { title: t('cms.emptyFilteredTitle'), body: t('cms.emptyFilteredBody') }
-        : { title: t('cms.emptyTitle'), body: t('cms.emptyBody'), tone: 'welcome' as const };
+        : collectionCount > 0
+          ? {
+              title: t('cms.emptyCollectionsTitle'),
+              body: t('cms.emptyCollectionsBody', { count: collectionCount }),
+              tone: 'welcome' as const,
+            }
+          : { title: t('cms.emptyTitle'), body: t('cms.emptyBody'), tone: 'welcome' as const };
   const emptyState =
     search.term && list.items.length === 0
       ? { title: t('searchEmptyTitle', { query: search.term }), body: t('searchEmptyBody') }
@@ -335,7 +342,7 @@ export function CmsView({
           <CmsEntryPane key={selectedId} entryId={selectedId} go={go} />
         ) : (
           <ConsolePanePlaceholder>
-            {list.loaded && list.items.length === 0 ? t('selectNone') : t('selectEmpty')}
+            {list.items.length > 0 ? t('selectEmpty') : null}
           </ConsolePanePlaceholder>
         )
       }

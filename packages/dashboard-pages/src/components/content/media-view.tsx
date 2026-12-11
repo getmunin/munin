@@ -328,7 +328,7 @@ export function MediaView({
           <AssetPane key={selectedId} assetId={selectedId} go={go} />
         ) : (
           <ConsolePanePlaceholder>
-            {list.loaded && list.items.length === 0 ? t('selectNone') : t('selectEmpty')}
+            {list.items.length > 0 ? t('selectEmpty') : null}
           </ConsolePanePlaceholder>
         )
       }

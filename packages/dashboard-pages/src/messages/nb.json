@@ -1739,7 +1739,6 @@
       },
       "backToList": "Tilbake til listen",
       "selectEmpty": "Velg noe i listen for å lese det.",
-      "selectNone": "Ingenting å vise her ennå.",
       "readOnlyHint": "Endringer gjøres av agentene og godkjennes under Godkjenning.",
       "opensInNewTab": "(åpnes i ny fane)",
       "kb": {
@@ -1785,6 +1784,8 @@
         "emptyTitle": "Ingen CMS-innhold ennå",
         "emptyBody": "Når agentene lager samlinger og oppføringer, dukker de opp her.",
         "emptyFilteredTitle": "Ingen oppføringer passer",
+        "emptyCollectionsTitle": "Ingen oppføringer ennå",
+        "emptyCollectionsBody": "{count, plural, one {Én samling er klar} other {# samlinger er klare}}. Oppføringene agentene lager, dukker opp her.",
         "emptyFilteredBody": "Løsne på et filter for å se flere.",
         "translationsLabel": "Oversettelser",
         "openLive": "Åpne publisert side",
@@ -2056,7 +2057,7 @@
       },
       "neverContacted": "Aldri kontaktet",
       "showCompany": "Vis kontakter i {company}",
-      "searchEmptyTitle": "Ingen treff for «{query}»",
+      "searchEmptyTitle": "Ingen treff på «{query}»",
       "searchEmptyBody": "Søk på navn, e-post, telefon, tittel eller bedrift.",
       "readOnlyHint": "Kontakter oppdateres av agentene.",
       "gone": "Kontakten finnes ikke lenger.",
@@ -2070,7 +2071,6 @@
         "openKept": "Åpne {name}"
       },
       "inJourney": "I kundereise",
-      "selectNone": "Ingenting å vise ennå.",
       "allConversations": "Alle samtaler ({count})",
       "records": {
         "loading": "Ordre og bookinger",
@@ -2212,7 +2212,7 @@
         "noticeLanguages": "{count} språk",
         "groupLanguages": "{waiting} av {total} språk venter",
         "noticeView": "Vis",
-        "emptyScheduledTitle": "Ingenting planlagt.",
+        "emptyScheduledTitle": "Ingenting planlagt",
         "emptyScheduledBody": "Godkjenner du en utgående melding eller et CMS-utkast til et senere tidspunkt, venter det her. Du kan avlyse helt fram til det går.",
         "emptyDecidedTitle": "Ingenting avgjort ennå.",
         "emptyDecidedBody": "Alt køen avgjør blir liggende her i {days} dager, med hvem som avgjorde og begrunnelsen de ga.",
@@ -2761,12 +2761,13 @@
         "titleEmptyBase": "Et tomt <em>minne</em>.",
         "ledeEmptyBase": "Kunnskapsbasen er tom. Agenter skriver til den over MCP — <code>kb_create_document</code> — og derfra vokser den av seg selv: hver samtale basen ikke kan svare på blir et forslag på denne siden.",
         "noteEmptyBase": "Ingen importveiviser. Pek en agent mot endepunktet og la den skrive.",
+        "noteEmptyBaseConnected": "Ingen importveiviser. Agenten din er allerede koblet til — be den skrive de første oppføringene.",
         "titleStocked": "Ingen forslag <em>ennå</em>.",
-        "ledeStocked": "{count, plural, one {Én oppføring} other {# oppføringer}} i basen. Forslag dukker opp her når en reell samtale avdekker noe de oppføringene ikke dekker.",
+        "ledeStocked": "{count, plural, one {Én oppføring i basen. Forslag dukker opp her når en reell samtale avdekker noe den ikke dekker.} other {# oppføringer i basen. Forslag dukker opp her når en reell samtale avdekker noe de ikke dekker.}}",
         "figureEntries": "Oppføringer i kunnskapsbasen",
         "figureGaps": "Hull funnet i samtaler",
         "figureDecided": "Forslag avgjort",
-        "footnoteStocked": "Ingenting å gjøre her før samtalene starter. Å gå gjennom en tom base er ikke en oppgave."
+        "footnoteStocked": "Ingenting å gjøre her før samtalene starter. Basen trenger ingen gjennomgang før en samtale viser hva den mangler."
       }
     },
     "profile": {

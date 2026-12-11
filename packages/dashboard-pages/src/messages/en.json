@@ -1739,7 +1739,6 @@
       },
       "backToList": "Back to the list",
       "selectEmpty": "Pick something in the list to read it.",
-      "selectNone": "Nothing to show here yet.",
       "readOnlyHint": "Changes are made by your agents and approved in Review.",
       "opensInNewTab": "(opens in a new tab)",
       "kb": {
@@ -1785,6 +1784,8 @@
         "emptyTitle": "No CMS content yet",
         "emptyBody": "When your agents create collections and entries, they show up here.",
         "emptyFilteredTitle": "No entries match",
+        "emptyCollectionsTitle": "No entries yet",
+        "emptyCollectionsBody": "{count, plural, one {One collection is ready} other {# collections are ready}}. Entries your agents create show up here.",
         "emptyFilteredBody": "Loosen a filter to see more.",
         "translationsLabel": "Translations",
         "openLive": "Open live page",
@@ -1805,7 +1806,7 @@
         }
       },
       "searchCount": "{count, plural, one {# match} other {# matches}}",
-      "searchEmptyTitle": "Nothing matches “{query}”",
+      "searchEmptyTitle": "No matches for “{query}”",
       "searchEmptyBody": "Try another word, or clear a filter.",
       "history": {
         "tabContent": "Content",
@@ -2070,7 +2071,6 @@
         "openKept": "Open {name}"
       },
       "inJourney": "In a journey",
-      "selectNone": "Nothing to show yet.",
       "allConversations": "All conversations ({count})",
       "records": {
         "loading": "Orders and bookings",
@@ -2212,7 +2212,7 @@
         "noticeLanguages": "{count} languages",
         "groupLanguages": "{waiting} of {total} languages waiting",
         "noticeView": "View",
-        "emptyScheduledTitle": "Nothing scheduled.",
+        "emptyScheduledTitle": "Nothing scheduled",
         "emptyScheduledBody": "Approve an outbound message or a CMS draft for a later time and it waits here. You can still call it off right up to the moment it goes.",
         "emptyDecidedTitle": "Nothing decided yet.",
         "emptyDecidedBody": "Everything the queue decides stays here for {days} days, with who decided it and the reason they gave.",
@@ -2761,12 +2761,13 @@
         "titleEmptyBase": "An empty <em>memory</em>.",
         "ledeEmptyBase": "The knowledge base has nothing in it. Agents write to it over MCP — <code>kb_create_document</code> — and from there it grows on its own: every conversation the base can't answer turns into a proposal on this page.",
         "noteEmptyBase": "No import wizard. Point an agent at the endpoint and let it write.",
+        "noteEmptyBaseConnected": "No import wizard. Your agent is already connected — ask it to write the first entries.",
         "titleStocked": "Nothing proposed <em>yet</em>.",
-        "ledeStocked": "{count, plural, one {One entry} other {# entries}} in the base. Proposals appear here when a real conversation turns up something those entries don't cover.",
+        "ledeStocked": "{count, plural, one {One entry in the base. Proposals appear here when a real conversation turns up something it doesn't cover.} other {# entries in the base. Proposals appear here when a real conversation turns up something they don't cover.}}",
         "figureEntries": "Entries in the knowledge base",
         "figureGaps": "Gaps found in conversations",
         "figureDecided": "Proposals decided",
-        "footnoteStocked": "Nothing to do here until conversations start. Reviewing an empty base is not a task."
+        "footnoteStocked": "Nothing to do here until conversations start. The base needs no review until a conversation shows what it is missing."
       }
     },
     "profile": {

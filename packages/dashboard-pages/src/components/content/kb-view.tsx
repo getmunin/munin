@@ -230,7 +230,7 @@ export function KbView({
           <KbDocumentPane key={selectedId} documentId={selectedId} spaces={spaceById} />
         ) : (
           <ConsolePanePlaceholder>
-            {list.loaded && list.items.length === 0 ? t('selectNone') : t('selectEmpty')}
+            {list.items.length > 0 ? t('selectEmpty') : null}
           </ConsolePanePlaceholder>
         )
       }

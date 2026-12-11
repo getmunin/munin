@@ -34,6 +34,7 @@ import {
   ConsolePillTabs,
 } from '../components/console-split';
 import { ConsoleListEmpty } from '../components/console-empty';
+import { ConsolePanePlaceholder } from '../components/console-list';
 import { ConsoleRowsSkeleton, ConsoleSplitSkeleton } from '../components/console-skeleton';
 import { ConversationsFirstRun, useFirstRunGate } from '../components/first-run';
 import { useProvideMobileBack } from '../shells/mobile-back';
@@ -134,22 +135,6 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
     await Promise.all([queue.retryLoad(), setup.reload()]);
   }, [goToQueue, queue, setup]);
 
-  const activeId = queue.selectedId;
-  const selectedItem = activeId
-    ? [...queue.open, ...queue.finished, ...queue.results].find((i) => i.id === activeId)
-    : undefined;
-  const backAction = useMemo(() => {
-    if (!routeSelectedId) return null;
-    const customer = selectedItem?.customerName ?? null;
-    const title =
-      selectedItem?.translatedSubject ?? selectedItem?.subject ?? customer ?? undefined;
-    const meta = [selectedItem?.topicName, selectedItem?.subject ? customer : null]
-      .filter((v): v is string => !!v)
-      .join(' · ');
-    return { label: t('backToQueue'), title, meta: meta || undefined, onBack: goToQueue };
-  }, [routeSelectedId, selectedItem, goToQueue, t]);
-  useProvideMobileBack(backAction);
-
   const loaded = queue.hasLoadedOnce;
   const searching = search.trim().length > 0;
   const resultsMode = searching || queue.filtersActive;
@@ -184,6 +169,22 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
   const tabRows = tabItems[tab];
 
   const firstInTab = tabRows[0]?.id ?? null;
+
+  const activeId = routeSelectedId ?? (resultsMode ? queue.selectedId : firstInTab);
+  const selectedItem = activeId
+    ? [...queue.open, ...queue.finished, ...queue.results].find((i) => i.id === activeId)
+    : undefined;
+  const backAction = useMemo(() => {
+    if (!routeSelectedId) return null;
+    const customer = selectedItem?.customerName ?? null;
+    const title =
+      selectedItem?.translatedSubject ?? selectedItem?.subject ?? customer ?? undefined;
+    const meta = [selectedItem?.topicName, selectedItem?.subject ? customer : null]
+      .filter((v): v is string => !!v)
+      .join(' · ');
+    return { label: t('backToQueue'), title, meta: meta || undefined, onBack: goToQueue };
+  }, [routeSelectedId, selectedItem, goToQueue, t]);
+  useProvideMobileBack(backAction);
 
   useEffect(() => {
     if (routeSelectedId || resultsMode || !loaded || !firstInTab) return;
@@ -333,14 +334,20 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
       <div
         className={cn('min-h-0 min-w-0 grid-cols-[minmax(0,1fr)]', routeSelectedId ? 'grid' : 'hidden md:grid')}
       >
-        <ConversationPane
-          selectedId={activeId}
-          item={selectedItem}
-          detail={activeId ? queue.details[activeId] : undefined}
-          controller={queue}
-          viewerUserId={viewerUserId}
-          onTestDeleted={onTestDeleted}
-        />
+        {activeId ? (
+          <ConversationPane
+            selectedId={activeId}
+            item={selectedItem}
+            detail={queue.details[activeId]}
+            controller={queue}
+            viewerUserId={viewerUserId}
+            onTestDeleted={onTestDeleted}
+          />
+        ) : (
+          <ConsolePanePlaceholder>
+            {(resultsMode ? sections.results.length : tabRows.length) > 0 ? t('selectEmpty') : null}
+          </ConsolePanePlaceholder>
+        )}
       </div>
     </div>
   );

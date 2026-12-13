@@ -295,7 +295,7 @@ export function ContactsPage({ selectedId = null }: { selectedId?: string | null
           />
         ) : (
           <ConsolePanePlaceholder>
-            {list.items.length > 0 ? t('selectEmpty') : empty?.tone === 'welcome' ? t('selectNone') : null}
+            {list.items.length > 0 ? t('selectEmpty') : null}
           </ConsolePanePlaceholder>
         )
       }

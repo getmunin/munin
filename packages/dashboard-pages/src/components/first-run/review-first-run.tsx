@@ -25,7 +25,9 @@ export function ReviewFirstRun({
         lede={t.rich('review.ledeEmptyBase', { code: (chunks) => <code>{chunks}</code> })}
       >
         <CopyField value={mcpEndpoint(setup)} className="max-w-[460px]" />
-        <FirstRunNote>{t('review.noteEmptyBase')}</FirstRunNote>
+        <FirstRunNote>
+          {t(setup.agentConnected ? 'review.noteEmptyBaseConnected' : 'review.noteEmptyBase')}
+        </FirstRunNote>
       </FirstRunScene>
     );
   }

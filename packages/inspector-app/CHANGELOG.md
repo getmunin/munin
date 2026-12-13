@@ -1,5 +1,21 @@
 # @getmunin/inspector-app
 
+## 5.61.1
+
+### Patch Changes
+
+- c39f142: Phone numbers are shown in grouped international form (`+47 999 99 999`) wherever the dashboard and the inspector panel display one: the contact list and pane, merge proposals, decided review cards, and SMS outreach senders and recipients. A number stored without a country code is now read as Norwegian, so a bare national number formats too. Links, search and stored values keep the raw number.
+
+  The conversation tabs "In progress" and "Finished" get the same headline empty state as "Needs you".
+
+- Updated dependencies [7ad6012]
+- Updated dependencies [c39f142]
+- Updated dependencies [4c7d35f]
+- Updated dependencies [1049a05]
+  - @getmunin/dashboard-pages@5.61.1
+  - @getmunin/types@5.61.1
+  - @getmunin/ui@5.61.1
+
 ## 5.61.0
 
 ### Patch Changes

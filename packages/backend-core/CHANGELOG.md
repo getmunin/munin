@@ -1,5 +1,23 @@
 # @getmunin/backend-core
 
+## 5.61.1
+
+### Patch Changes
+
+- c39f142: Phone numbers are shown in grouped international form (`+47 999 99 999`) wherever the dashboard and the inspector panel display one: the contact list and pane, merge proposals, decided review cards, and SMS outreach senders and recipients. A number stored without a country code is now read as Norwegian, so a bare national number formats too. Links, search and stored values keep the raw number.
+
+  The conversation tabs "In progress" and "Finished" get the same headline empty state as "Needs you".
+
+- 1049a05: Review no longer flashes its first-run screen before showing the queue. The setup snapshot's `reviewQueue.lastDecisionAt` now comes from the latest decision of any kind (the same feed as the Decided tab) instead of only knowledge-base curation decisions, and the dashboard waits for the lists whenever any decision exists, because the Decided tab lists decisions of every age. The Decided tab's empty state no longer promises that decisions stay for 30 days.
+- Updated dependencies [c39f142]
+  - @getmunin/inspector-app@5.61.1
+  - @getmunin/agent-runtime@5.61.1
+  - @getmunin/core@5.61.1
+  - @getmunin/db@5.61.1
+  - @getmunin/emails@5.61.1
+  - @getmunin/mcp-toolkit@5.61.1
+  - @getmunin/types@5.61.1
+
 ## 5.61.0
 
 ### Patch Changes

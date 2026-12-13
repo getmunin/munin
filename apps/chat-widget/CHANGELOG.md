@@ -1,5 +1,11 @@
 # @getmunin/chat-widget
 
+## 5.61.1
+
+### Patch Changes
+
+- @getmunin/types@5.61.1
+
 ## 5.61.0
 
 ### Patch Changes

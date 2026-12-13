@@ -1,5 +1,4 @@
 import type { SetupReviewQueue } from '../first-run/setup-snapshot';
-import { withinDecidedWindow } from './decided-window';
 import type { CmsTranslationDto, QueueItem } from './queue-panes/types';
 
 export type KbQueueItem = QueueItem & { kind: 'kb' };
@@ -42,12 +41,10 @@ export function partitionReviewQueue(queue: QueueItem[]): ReviewPartition {
 export function resolveReviewFirstRun(
   setupQueue: SetupReviewQueue | null,
   list: { loaded: boolean; empty: boolean },
-  now = Date.now(),
 ): boolean | null {
   if (list.loaded) return list.empty;
   if (!setupQueue || setupQueue.hasPendingItems) return null;
-  const { lastDecisionAt } = setupQueue;
-  if (lastDecisionAt !== null && withinDecidedWindow(lastDecisionAt, now)) return null;
+  if (setupQueue.lastDecisionAt !== null) return null;
   return true;
 }
 

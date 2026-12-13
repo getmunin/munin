@@ -14,7 +14,7 @@ import {
   mcpResourceBase,
 } from '@getmunin/core';
 import { ConvService, type ChannelDto } from '../modules/conv/conv.service.ts';
-import { CURATION_INBOX_SLUG, KbService } from '../modules/kb/kb.service.ts';
+import { CURATION_INBOX_SLUG } from '../modules/kb/kb.service.ts';
 import { ReviewService } from '../modules/review/review.service.ts';
 import { toIsoString } from '../common/iso.ts';
 
@@ -46,7 +46,6 @@ const REVIEW_QUEUE_SCAN_LIMIT = 50;
 export class SetupStateService {
   constructor(
     @Inject(ConvService) private readonly conv: ConvService,
-    @Inject(KbService) private readonly kb: KbService,
     @Inject(ReviewService) private readonly review: ReviewService,
   ) {}
 
@@ -73,14 +72,14 @@ export class SetupStateService {
   }
 
   private async readReviewQueue(): Promise<SetupReviewQueueDto> {
-    const [snapshot, decisions] = await Promise.all([
+    const [snapshot, decided] = await Promise.all([
       this.review.readSnapshot(REVIEW_QUEUE_SCAN_LIMIT),
-      this.kb.listCurationDecisions({ limit: 1 }),
+      this.review.listDecided({ limit: 1 }),
     ]);
 
     return {
       hasPendingItems: this.review.hasPendingItems(snapshot),
-      lastDecisionAt: decisions[0]?.decidedAt ?? null,
+      lastDecisionAt: decided.items[0]?.at ?? null,
     };
   }
 

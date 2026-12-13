@@ -72,37 +72,33 @@ describe('partitionReviewQueue', () => {
 });
 
 describe('resolveReviewFirstRun', () => {
-  const now = new Date('2026-09-08T10:00:00.000Z').getTime();
   const unloaded = { loaded: false, empty: false };
 
   it('answers from the setup snapshot before the lists land, so no skeleton precedes first run', () => {
     const setupQueue = { hasPendingItems: false, lastDecisionAt: null };
-    expect(resolveReviewFirstRun(setupQueue, unloaded, now)).toBe(true);
+    expect(resolveReviewFirstRun(setupQueue, unloaded)).toBe(true);
   });
 
   it('waits for the lists when the snapshot predates them', () => {
-    expect(resolveReviewFirstRun(null, unloaded, now)).toBeNull();
+    expect(resolveReviewFirstRun(null, unloaded)).toBeNull();
   });
 
   it('waits for the lists when the snapshot reports work waiting', () => {
     const setupQueue = { hasPendingItems: true, lastDecisionAt: null };
-    expect(resolveReviewFirstRun(setupQueue, unloaded, now)).toBeNull();
+    expect(resolveReviewFirstRun(setupQueue, unloaded)).toBeNull();
   });
 
-  it('waits for the lists when a decision still falls inside the decided window', () => {
-    const setupQueue = { hasPendingItems: false, lastDecisionAt: '2026-09-01T10:00:00.000Z' };
-    expect(resolveReviewFirstRun(setupQueue, unloaded, now)).toBeNull();
-  });
-
-  it('ignores a decision that has aged out of the decided window', () => {
-    const setupQueue = { hasPendingItems: false, lastDecisionAt: '2026-01-01T10:00:00.000Z' };
-    expect(resolveReviewFirstRun(setupQueue, unloaded, now)).toBe(true);
+  it('waits for the lists when any decision exists, however old, since the Decided tab lists it', () => {
+    const recent = { hasPendingItems: false, lastDecisionAt: '2026-09-01T10:00:00.000Z' };
+    const old = { hasPendingItems: false, lastDecisionAt: '2026-01-01T10:00:00.000Z' };
+    expect(resolveReviewFirstRun(recent, unloaded)).toBeNull();
+    expect(resolveReviewFirstRun(old, unloaded)).toBeNull();
   });
 
   it('lets the loaded lists overrule a snapshot that has gone stale', () => {
     const setupQueue = { hasPendingItems: false, lastDecisionAt: null };
-    expect(resolveReviewFirstRun(setupQueue, { loaded: true, empty: false }, now)).toBe(false);
-    expect(resolveReviewFirstRun(setupQueue, { loaded: true, empty: true }, now)).toBe(true);
+    expect(resolveReviewFirstRun(setupQueue, { loaded: true, empty: false })).toBe(false);
+    expect(resolveReviewFirstRun(setupQueue, { loaded: true, empty: true })).toBe(true);
   });
 });
 

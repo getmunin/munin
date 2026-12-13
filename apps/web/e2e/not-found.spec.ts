@@ -31,7 +31,7 @@ test.describe('OSS not-found status codes', () => {
     test.setTimeout(REQUEST_TIMEOUT * 2);
     const res = await page.goto('/en/definitely-not-a-route');
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('remember');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Page not found');
     const home = page.getByRole('button', { name: /front page/i });
     await expect(home).toBeVisible();
     await expect(home).toHaveAttribute('href', '/en');
@@ -41,6 +41,6 @@ test.describe('OSS not-found status codes', () => {
     test.setTimeout(REQUEST_TIMEOUT * 2);
     const res = await page.goto('/nb/finnes-ikke');
     expect(res?.status()).toBe(404);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('husker');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Fant ikke siden');
   });
 });

@@ -15620,7 +15620,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 
 ---
 
-## cross-spawn@7.0.6
+## cross-spawn@7.1.2
 
 > Cross platform child_process#spawn and child_process#spawnSync
 - Homepage: https://github.com/moxystudio/node-cross-spawn
@@ -15734,7 +15734,7 @@ THE SOFTWARE.
 
 ---
 
-## css-what@6.2.2, 7.0.0, 8.0.0
+## css-what@8.1.0
 
 > a CSS selector parser
 - Homepage: https://github.com/fb55/css-what#readme
@@ -24753,7 +24753,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## minimatch@11.0.9
+## minimatch@11.0.12
 
 > a glob matcher in javascript
 - Homepage: https://github.com/isaacs/minimatch#readme

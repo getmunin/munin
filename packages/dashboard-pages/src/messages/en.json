@@ -2681,6 +2681,8 @@
         "tabEmptyNeedsYou": "Nothing needs you right now.",
         "tabEmptyInProgress": "No conversations in progress.",
         "tabEmptyFinished": "No finished conversations yet.",
+        "tabEmptyInProgressTitle": "What's underway, <em>without you.</em>",
+        "tabEmptyFinishedTitle": "What's <em>wrapped up.</em>",
         "claimYou": "You have it",
         "translationStalled": "Couldn't translate this conversation",
         "retryTranslation": "Try again",

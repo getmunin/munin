@@ -4,6 +4,7 @@ import { errorText, isProposal, parseToolResult, type Proposal } from '../types'
 import { Chrome } from '../chrome';
 import { formatAge, formatDateTime } from '../format';
 import { useI18n, type Translator } from '../i18n';
+import { formatPhoneNumber } from '@getmunin/dashboard-pages/format-phone';
 
 type CardState = {
   busy: 'approve' | 'dismiss' | null;
@@ -225,7 +226,11 @@ function ProposalRow({
 }) {
   const { locale, t } = useI18n();
   const contact = proposal.contact;
-  const name = contact?.name || contact?.email || contact?.phone || proposal.contactId;
+  const name =
+    contact?.name ||
+    contact?.email ||
+    (contact?.phone ? formatPhoneNumber(contact.phone) : null) ||
+    proposal.contactId;
   const campaignMeta = `${proposal.campaign?.name ?? proposal.campaignId} · ${proposal.kind}`;
   const inlineEvidence = proposal.evidence ?? evidence?.value ?? null;
   const hasEvidence = proposal.hasEvidence ?? Object.keys(proposal.evidence ?? {}).length > 0;

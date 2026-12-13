@@ -291,8 +291,8 @@ export function ContactPane({
 
   const { contact, company, owner, colleagues, pendingProposals, segments, journeys, deals, stats } = profile;
   const customFields = customFieldRows(contact.customFields);
-  const displayName = contact.name ?? contact.email ?? contact.phone ?? t('unnamed');
   const phone = contact.phone ? formatPhoneNumber(contact.phone) : null;
+  const displayName = contact.name ?? contact.email ?? phone ?? t('unnamed');
   const reachEmail = contact.name ? contact.email : null;
   const lawfulBasis =
     contact.consentLawfulBasis && tTimeline.has(`lawfulBasis.${contact.consentLawfulBasis}`)

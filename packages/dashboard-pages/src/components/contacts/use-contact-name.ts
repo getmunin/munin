@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api';
 import { isOwnerOrAdmin, useActiveRole } from '../../auth/use-active-role';
+import { formatPhoneNumber } from '../../lib/format-phone';
 import type { ContactProfileDto } from './types';
 
 export function useContactName(contactId: string | null): string | null {
@@ -17,7 +18,7 @@ export function useContactName(contactId: string | null): string | null {
       .then((profile) => {
         if (cancelled) return;
         const { name, email, phone } = profile.contact;
-        setLoaded({ id: contactId, name: name ?? email ?? phone });
+        setLoaded({ id: contactId, name: name ?? email ?? (phone ? formatPhoneNumber(phone) : null) });
       })
       .catch(() => {
         if (!cancelled) setLoaded({ id: contactId, name: null });

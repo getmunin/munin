@@ -1,4 +1,5 @@
 import type { CrmContactSummary } from './queue-panes/types';
+import { formatPhoneNumber } from '../../lib/format-phone';
 
 export type MergeFieldKind = 'differs' | 'replaced' | 'added';
 
@@ -50,8 +51,8 @@ export function mergePatchChanges(
     out.push({
       field,
       kind,
-      before,
-      after,
+      before: before === null ? null : displayFieldText(field, before),
+      after: displayFieldText(field, after),
       dropped: kind === 'replaced' ? droppedParts(before, after) : [],
     });
   }
@@ -67,6 +68,15 @@ function droppedParts(before: string | null, after: string): string[] {
 function fieldRank(field: string): number {
   const index = (COMPARABLE_FIELDS as readonly string[]).indexOf(field);
   return index === -1 ? COMPARABLE_FIELDS.length : index;
+}
+
+export function formatFieldDisplay(field: string, value: unknown): string | null {
+  const text = formatFieldValue(value);
+  return text === null ? null : displayFieldText(field, text);
+}
+
+function displayFieldText(field: string, text: string): string {
+  return field === 'phone' ? formatPhoneNumber(text) : text;
 }
 
 export function formatFieldValue(value: unknown): string | null {

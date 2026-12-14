@@ -1,6 +1,9 @@
 import { dashboardUrl, readWebBaseUrl } from '../../common/web-url.ts';
 import {
+  ANNOUNCEMENT_EVENT_TYPES,
+  ANNOUNCEMENT_SUBJECT_TYPES,
   APPROVAL_EVENT_TYPES,
+  announcementSubjectRef,
   approvalSubjectRef,
   reviewListUrl,
   reviewUrl,
@@ -15,34 +18,9 @@ export const SLACK_MIRRORED_EVENT_TYPES: readonly string[] = MIRRORED_CONVERSATI
 
 export const SLACK_APPROVAL_EVENT_TYPES: readonly string[] = APPROVAL_EVENT_TYPES;
 
-export const SLACK_ANNOUNCEMENT_EVENT_TYPES: readonly string[] = [
-  'cms.entry.published',
-  'journey.paused',
-  'journey.node.paused',
-  'journey.approval.requested',
-];
+export const SLACK_ANNOUNCEMENT_EVENT_TYPES: readonly string[] = ANNOUNCEMENT_EVENT_TYPES;
 
-export const SLACK_ANNOUNCEMENT_SUBJECT_TYPES: readonly string[] = ['cms_entry', 'journey_notice'];
-
-export function announcementSubjectRef(
-  eventType: string,
-  payload: Record<string, unknown>,
-): { subjectType: string; subjectId: string } | null {
-  const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
-  if (eventType === 'journey.approval.requested') {
-    const id = str(payload.approvalId);
-    return id ? { subjectType: 'journey_notice', subjectId: id } : null;
-  }
-  if (eventType === 'journey.paused' || eventType === 'journey.node.paused') {
-    const journeyId = str(payload.journeyId);
-    if (!journeyId || payload.reason !== 'guardrail') return null;
-    return { subjectType: 'journey_notice', subjectId: `${journeyId}.${str(payload.nodeId) ?? 'journey'}` };
-  }
-  if (eventType !== 'cms.entry.published') return null;
-  if (payload.previousStatus === 'published') return null;
-  const id = str(payload.entryId);
-  return id ? { subjectType: 'cms_entry', subjectId: id } : null;
-}
+export const SLACK_ANNOUNCEMENT_SUBJECT_TYPES: readonly string[] = ANNOUNCEMENT_SUBJECT_TYPES;
 
 export const SLACK_BOT_SCOPES = [
   'chat:write',
@@ -70,6 +48,7 @@ export function readSlackSigningSecret(): string | null {
 }
 
 export {
+  announcementSubjectRef,
   approvalSubjectRef,
   conversationUrl,
   dashboardUrl,

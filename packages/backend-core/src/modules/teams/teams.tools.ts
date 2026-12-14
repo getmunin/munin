@@ -29,10 +29,10 @@ const SetRoutingInputSchema = z.object({
     .max(256)
     .describe('Teams channel ID from teams_list_channels, e.g. 19:abc…@thread.tacv2'),
   purpose: z
-    .enum(['default', 'escalations', 'approvals'])
+    .enum(['default', 'escalations', 'approvals', 'content'])
     .optional()
     .describe(
-      "'default' (every mirrored conversation; required before mirroring starts), 'escalations' (handover alerts; falls back to the default channel when unset), or 'approvals' (approval cards for CRM merge proposals, outreach and journey drafts, KB curation candidates, social post drafts and CMS drafts; falls back to escalations, then default)",
+      "'default' (every mirrored conversation; required before mirroring starts), 'escalations' (handover alerts; falls back to the default channel when unset), or 'approvals' (approval cards for CRM merge proposals, outreach and journey drafts, KB curation candidates, social post drafts and CMS drafts; falls back to escalations, then default), or 'content' (CMS publish announcements and journey notices; falls back to default)",
     ),
   convChannelId: z
     .string()
@@ -130,7 +130,7 @@ export class TeamsAdminTools {
     name: 'teams_set_routing',
     title: 'Teams: Set channel routing',
     description:
-      "Point conversation mirroring at a Teams channel. purpose 'default' receives every conversation as a thread; purpose 'escalations' receives handover alerts, optionally @mentioning chosen people (mentionAadObjectIds); purpose 'approvals' receives approval-queue cards with approve/dismiss buttons; convChannelId scopes a route to one source conversation channel. Calling again with the same purpose or convChannelId replaces that route. Every route needs its own Teams channel, and the channel must be in a team the bot is installed in.",
+      "Point conversation mirroring at a Teams channel. purpose 'default' receives every conversation as a thread; purpose 'escalations' receives handover alerts, optionally @mentioning chosen people (mentionAadObjectIds); purpose 'approvals' receives approval-queue cards with approve/dismiss buttons; purpose 'content' receives an announcement when a CMS entry is published and journey guardrail and approval notices; convChannelId scopes a route to one source conversation channel. Calling again with the same purpose or convChannelId replaces that route. Every route needs its own Teams channel, and the channel must be in a team the bot is installed in.",
     audiences: ['admin'],
     scopes: ['teams:write'],
     input: SetRoutingInputSchema,

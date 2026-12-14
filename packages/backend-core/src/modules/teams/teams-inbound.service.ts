@@ -16,6 +16,7 @@ import { teamsHtmlToMarkdown } from './teams-html-inbound.ts';
 import {
   ATTACHMENTS_NOT_SENT_HTML,
   ASSIGN_FAILED_HTML,
+  ASSIGN_USAGE_HTML,
   ASSIGNEE_NOT_LINKED_HTML,
   replyNotLinkedHtml,
   attachmentsDroppedHtml,
@@ -31,7 +32,7 @@ import {
 } from './teams.constants.ts';
 
 const INTERNAL_NOTE_PREFIX = '!';
-const ASSIGN_COMMAND_RE = /^!assign\s+(me|@\S.*)$/i;
+const ASSIGN_COMMAND_RE = /^!assign(?:\s+([\s\S]*))?$/i;
 const TEXT_ATTACHMENT_TYPES = new Set(['text/html', 'text/plain']);
 
 type IntegrationRow = typeof schema.teamsIntegrations.$inferSelect;
@@ -322,7 +323,7 @@ export class TeamsInboundService {
         link,
         activity,
         actorUserId: userId,
-        assignSelf: assignMatch[1]!.toLowerCase() === 'me',
+        assignSelf: (assignMatch[1] ?? '').trim().toLowerCase() === 'me',
         notify,
       });
       return;
@@ -382,7 +383,11 @@ export class TeamsInboundService {
     let assigneeUserId: string | null = actorUserId;
     if (!input.assignSelf) {
       const [memberId] = mentionedMemberIds(activity);
-      assigneeUserId = memberId ? await this.resolveMentioned(integration, creds, activity, memberId) : null;
+      if (!memberId) {
+        await notify(ASSIGN_USAGE_HTML);
+        return;
+      }
+      assigneeUserId = await this.resolveMentioned(integration, creds, activity, memberId);
       if (!assigneeUserId) {
         await notify(ASSIGNEE_NOT_LINKED_HTML);
         return;

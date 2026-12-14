@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-const TRAILING_UNIT = /^(.*?\d)[\s\u00a0\u202f]+(%|ms|s)$/;
+const TRAILING_UNIT = /^(.*?\d)[\s\u00a0\u202f]+(%|\p{L}+\.?)$/u;
 
 export function splitFigure(value: string): { number: string; unit: string | null } {
   const match = TRAILING_UNIT.exec(value);

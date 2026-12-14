@@ -2034,6 +2034,7 @@ export const curatorJobs = pgTable(
     lastReplyText: text('last_reply_text'),
     lastToolCalls: integer('last_tool_calls'),
     lastTotalTokens: integer('last_total_tokens'),
+    spentTokens: integer('spent_tokens').notNull().default(0),
     progress: jsonb('progress').$type<WebImportProgress>(),
     createdAt,
     updatedAt,

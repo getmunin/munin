@@ -173,6 +173,7 @@ export { ContactsPage } from './pages/contacts';
 export { ContentPage } from './pages/content';
 export { TeamPage } from './pages/team';
 export { UsagePage } from './pages/usage';
+export { UsageAiTokensPage, UsageCallsPage, UsageLatencyPage } from './pages/usage-breakdown';
 export { ActivityPage } from './pages/activity';
 export {
   useRealtime,

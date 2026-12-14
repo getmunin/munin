@@ -2155,6 +2155,108 @@
           "partner": "Partner",
           "system": "System"
         }
+      },
+      "breakdown": {
+        "back": "Usage",
+        "eyebrowSection": "Monitoring",
+        "periodLabel": "Period",
+        "periods": {
+          "month": "This month",
+          "7d": "Last 7 days",
+          "30d": "Last 30 days"
+        },
+        "chartTitle": "Day by day",
+        "chartHint": "Pick a day to see what used it.",
+        "chartHintSelected": "Showing {date} in the table below. Pick the day again to see the whole period.",
+        "clearDay": "Show the whole period",
+        "tableTitle": "Most used",
+        "tableScopePeriod": "Whole period",
+        "tabsLabel": "Group by",
+        "empty": "Nothing recorded in this period.",
+        "colShare": "Share",
+        "vsPrevious": "{delta} vs. previous period",
+        "noPrevious": "No data for the previous period",
+        "aiTokens": {
+          "crumb": "AI tokens",
+          "title": "Where the <em>tokens</em> go.",
+          "description": "Tokens used by this organization's own AI agents, per day and per job. The total comes from the same meter as the key figure.",
+          "chartLabel": "AI tokens per day, stacked by source",
+          "statTotal": "Total",
+          "statPerDay": "Per day",
+          "statPerDayNote": "Average over {days} days",
+          "statPeak": "Biggest day",
+          "statPeakNote": "{value} tokens",
+          "statUnattributed": "Not attributed",
+          "statUnattributedNote": "Share of the total",
+          "sources": {
+            "conversations": "Conversation replies",
+            "background": "Background jobs",
+            "journeys": "Journey steps",
+            "import": "Website import",
+            "unattributed": "Not attributed"
+          },
+          "repliesLabel": "Replies in conversations",
+          "repliesDescription": "The support agent answering in the widget, email and other channels",
+          "unattributedLabel": "Not attributed",
+          "unattributedDescription": "Metered tokens with no finished job or sent reply behind them, for example failed runs and translations",
+          "colSource": "Job or agent",
+          "colRuns": "Runs",
+          "colTokens": "Tokens",
+          "colPerRun": "Per run"
+        },
+        "calls": {
+          "crumb": "Calls",
+          "title": "Who is <em>calling</em>.",
+          "description": "MCP tool calls and API calls from agents and keys. Clicks in the dashboard are not counted.",
+          "chartLabel": "Calls per day, stacked by MCP and API",
+          "statTotal": "Total",
+          "statMcp": "MCP calls",
+          "statApi": "API calls",
+          "statErrorRate": "Error rate",
+          "statErrorRateNote": "Calls that ended in an error",
+          "series": {
+            "mcp": "MCP calls",
+            "api": "API calls"
+          },
+          "tabs": {
+            "tools": "Tools",
+            "endpoints": "API endpoints",
+            "agents": "Agents"
+          },
+          "colTool": "Tool",
+          "colEndpoint": "Endpoint",
+          "colAgent": "Agent",
+          "colCalls": "Calls",
+          "colErrors": "Errors"
+        },
+        "latency": {
+          "crumb": "Latency",
+          "title": "Where the <em>time</em> goes.",
+          "description": "How long successful MCP tool calls take. The median shows a typical call, the 95th percentile the slow end.",
+          "chartLabel": "Tool call latency per day, median and 95th percentile",
+          "statAvg": "Average",
+          "statP50": "Median",
+          "statP50Note": "Half of all calls are faster",
+          "statP95": "95th percentile",
+          "statP95Note": "19 of 20 calls are faster",
+          "series": {
+            "p50": "Median",
+            "p95": "95th percentile"
+          },
+          "tabs": {
+            "tools": "Tools",
+            "agents": "Agents"
+          },
+          "colTool": "Tool",
+          "colAgent": "Agent",
+          "colCalls": "Calls",
+          "colP50": "Median",
+          "colP95": "p95",
+          "colMax": "Slowest"
+        },
+        "errors": {
+          "load": "Could not load the breakdown."
+        }
       }
     },
     "auditLog": {

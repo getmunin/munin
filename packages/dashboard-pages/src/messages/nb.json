@@ -2155,6 +2155,108 @@
           "partner": "Partner",
           "system": "System"
         }
+      },
+      "breakdown": {
+        "back": "Bruk",
+        "eyebrowSection": "Overvåking",
+        "periodLabel": "Periode",
+        "periods": {
+          "month": "Denne måneden",
+          "7d": "Siste 7 dager",
+          "30d": "Siste 30 dager"
+        },
+        "chartTitle": "Dag for dag",
+        "chartHint": "Velg en dag for å se hva som ble brukt den dagen.",
+        "chartHintSelected": "Tabellen under viser {date}. Velg dagen igjen for å se hele perioden.",
+        "clearDay": "Vis hele perioden",
+        "tableTitle": "Mest brukt",
+        "tableScopePeriod": "Hele perioden",
+        "tabsLabel": "Fordel etter",
+        "empty": "Ingenting registrert i denne perioden.",
+        "colShare": "Andel",
+        "vsPrevious": "{delta} mot forrige periode",
+        "noPrevious": "Ingen tall for forrige periode",
+        "aiTokens": {
+          "crumb": "AI-tokens",
+          "title": "Hvor <em>tokenene</em> går.",
+          "description": "Tokens brukt av organisasjonens egne AI-agenter, per dag og per jobb. Totalen kommer fra samme måler som nøkkeltallet.",
+          "chartLabel": "AI-tokens per dag, stablet etter kilde",
+          "statTotal": "Totalt",
+          "statPerDay": "Per dag",
+          "statPerDayNote": "Snitt over {days} dager",
+          "statPeak": "Største dag",
+          "statPeakNote": "{value} tokens",
+          "statUnattributed": "Ikke fordelt",
+          "statUnattributedNote": "Andel av totalen",
+          "sources": {
+            "conversations": "Svar i samtaler",
+            "background": "Bakgrunnsjobber",
+            "journeys": "Journey-steg",
+            "import": "Nettsideimport",
+            "unattributed": "Ikke fordelt"
+          },
+          "repliesLabel": "Svar i samtaler",
+          "repliesDescription": "Kundeagenten som svarer i widgeten, på e-post og i andre kanaler",
+          "unattributedLabel": "Ikke fordelt",
+          "unattributedDescription": "Målte tokens uten en fullført jobb eller et sendt svar bak seg, for eksempel kjøringer som feilet og oversettelser",
+          "colSource": "Jobb eller agent",
+          "colRuns": "Kjøringer",
+          "colTokens": "Tokens",
+          "colPerRun": "Per kjøring"
+        },
+        "calls": {
+          "crumb": "Kall",
+          "title": "Hvem som <em>kaller</em>.",
+          "description": "MCP-verktøykall og API-kall fra agenter og nøkler. Klikk i dashbordet telles ikke.",
+          "chartLabel": "Kall per dag, stablet etter MCP og API",
+          "statTotal": "Totalt",
+          "statMcp": "MCP-kall",
+          "statApi": "API-kall",
+          "statErrorRate": "Feilrate",
+          "statErrorRateNote": "Kall som endte med feil",
+          "series": {
+            "mcp": "MCP-kall",
+            "api": "API-kall"
+          },
+          "tabs": {
+            "tools": "Verktøy",
+            "endpoints": "API-endepunkter",
+            "agents": "Agenter"
+          },
+          "colTool": "Verktøy",
+          "colEndpoint": "Endepunkt",
+          "colAgent": "Agent",
+          "colCalls": "Kall",
+          "colErrors": "Feil"
+        },
+        "latency": {
+          "crumb": "Forsinkelse",
+          "title": "Hvor <em>tiden</em> går.",
+          "description": "Hvor lang tid vellykkede MCP-verktøykall tar. Medianen viser et typisk kall, 95-persentilen de trege.",
+          "chartLabel": "Forsinkelse per dag for verktøykall, median og 95-persentil",
+          "statAvg": "Snitt",
+          "statP50": "Median",
+          "statP50Note": "Halvparten av kallene er raskere",
+          "statP95": "95-persentil",
+          "statP95Note": "19 av 20 kall er raskere",
+          "series": {
+            "p50": "Median",
+            "p95": "95-persentil"
+          },
+          "tabs": {
+            "tools": "Verktøy",
+            "agents": "Agenter"
+          },
+          "colTool": "Verktøy",
+          "colAgent": "Agent",
+          "colCalls": "Kall",
+          "colP50": "Median",
+          "colP95": "p95",
+          "colMax": "Tregeste"
+        },
+        "errors": {
+          "load": "Kunne ikke laste fordelingen."
+        }
       }
     },
     "auditLog": {

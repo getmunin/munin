@@ -122,6 +122,7 @@ export interface FailCuratorJobInput {
   retryable?: boolean;
   code?: string;
   failedStep?: string;
+  totalTokens?: number;
 }
 
 export interface UpdateCuratorJobProgressInput {

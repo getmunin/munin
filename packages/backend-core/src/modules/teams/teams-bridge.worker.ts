@@ -18,6 +18,7 @@ import {
 import {
   assignedHtml,
   escalationAlertHtml,
+  mentionsActivity,
   handoverRequestedHtml,
   handoverResolvedHtml,
   htmlActivity,
@@ -217,7 +218,7 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
           serviceUrl: escalation.team.serviceUrl,
           channelId: escalation.route.teamsChannelId,
           tenantId: escalation.team.tenantId,
-          activity: htmlActivity(escalationAlertHtml(context.snapshot, reason)),
+          activity: mentionsActivity(escalationRoute?.mentions ?? [], escalationAlertHtml(context.snapshot, reason)),
         });
         await this.syncParent(link, context, creds);
         return await this.postThreadReply(creds, link, handoverRequestedHtml(reason));

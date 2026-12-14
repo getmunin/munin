@@ -68,6 +68,12 @@ Optional escalations channel — handover alerts land here instead of the defaul
 { "teamsChannelId": "<id>", "purpose": "escalations" }
 ```
 
+To have handover alerts @mention specific people (an on-call rota, a team lead), add their Entra object ids — the same ids `teams_link_user` takes. Each one must be a member of the channel's team; Munin looks them up and stores their display names, and the response lists them under `mentions`. Leaving `mentionAadObjectIds` out on a later call keeps the current list, so moving the route to another channel does not drop it; pass `[]` to clear it. Mentions only apply to the escalations route.
+
+```json
+{ "teamsChannelId": "<id>", "purpose": "escalations", "mentionAadObjectIds": ["<entra-object-id>"] }
+```
+
 Optional source-channel routing — mirror conversations from one Munin conversation channel (find ids with `conv_list_channels`) into their own Teams channel:
 
 ```json
@@ -98,8 +104,9 @@ Approval cards (merge proposals, outreach drafts, KB candidates, CMS drafts, soc
 A reply in a mirrored thread is sent to the customer over the conversation's original channel and recorded in Munin as that teammate's message. Replying does not take over the conversation — use *Take over* on the root card for that.
 
 - **Attribution is by email match**: the Teams account's email or sign-in name (UPN) must belong to a member of the Munin org. The first reply or click creates the link; later ones reuse it. Only accounts homed in the bot's own tenant are matched automatically — guests and people from other tenants are never auto-linked, even when their email matches. When they differ, or for a guest you trust, link manually with `teams_link_user` (the person's Entra object id, from Entra ID → *Users*, and the Munin user id); inspect with `teams_list_user_links`, revoke with `teams_unlink_user`.
-- **Unmapped users are rejected** — the reply is *not* sent, and the bot answers in the thread, mentioning the sender and showing their Entra object id so an admin can pass it to `teams_link_user`. Teams has no private per-user notices in channels, so the notice is visible to the channel.
+- **Unmapped users are rejected** — the reply is *not* sent, and the bot tells the sender, showing their Entra object id so an admin can pass it to `teams_link_user`. Notices like this one go out as a Teams *targeted message*, visible only to the sender and gone after 24 hours. Where Teams refuses a targeted message (an older client, a tenant that does not have the feature yet), the bot falls back to a reply in the thread that @mentions the sender, which the whole channel sees.
 - **Internal notes**: start the reply with `!` to keep it team-only (`!checking with billing`).
+- **Assigning from the thread**: reply `!assign me` to assign the conversation to yourself, or `!assign @Name` to assign it to a teammate. The teammate must be linked to a Munin member the same way a sender is (email match or `teams_link_user`); if not, only the sender is told and nothing changes. `!assign` never reaches the customer and is not recorded as a note.
 - **Formatting** — bold, italics, strikethrough, links, lists and code blocks are converted to Markdown for the customer; an @mention of Munin is dropped and other mentions become `@Name`.
 - **Attachments are not forwarded** — a file-only reply is rejected and a reply with files goes out as text only; the sender is told either way.
 - Only thread replies count; top-level channel posts and edits are ignored.

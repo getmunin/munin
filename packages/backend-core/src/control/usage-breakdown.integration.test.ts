@@ -131,14 +131,16 @@ function at(offset: number, hour = 12): Date {
     tokens: number,
     offset: number,
     org = orgId,
+    status: 'done' | 'dead' = 'done',
   ) {
     const when = at(offset);
     await db.insert(schema.curatorJobs).values({
       orgId: org,
       jobUri,
       userPrompt: 'x',
-      status: 'done',
-      lastTotalTokens: tokens,
+      status,
+      lastTotalTokens: status === 'done' ? tokens : null,
+      spentTokens: tokens,
       createdAt: when,
       updatedAt: when,
     });
@@ -156,10 +158,10 @@ function at(offset: number, hour = 12): Date {
   }
 
   describe('ai-tokens', () => {
-    it('attributes jobs by URI family, agent replies to conversations, and the rest to unattributed', async () => {
+    it('attributes jobs by URI family (failed runs included), agent replies to conversations, and the rest to unattributed', async () => {
       await counter('ai_tokens_day', 0, 10_000);
       await job('skill://kb/review-content', 3_000, 0);
-      await job('skill://kb/review-content', 1_000, 0);
+      await job('skill://kb/review-content', 1_000, 0, orgId, 'dead');
       await job('skill://journeys/draft-step', 2_000, 0);
       await job('task://web/scrape-website', 1_500, 0);
       await audit({ method: 'runner:postAgentMessage', totalTokens: 1_200 });

@@ -60,6 +60,7 @@ class FailJobBody extends createZodDto(
     retryable: z.boolean().optional(),
     code: z.string().min(1).max(64).optional(),
     failedStep: z.string().min(1).max(64).optional(),
+    totalTokens: z.number().int().nonnegative().optional(),
   }),
 ) {}
 
@@ -135,6 +136,7 @@ export class CuratorJobsController {
   @Post(':id/fail')
   @HttpCode(200)
   async fail(@Param('id') id: string, @Body() input: FailJobBody): Promise<CuratorJobDto> {
+    if (input.totalTokens != null) getCurrentContext().aiTokens = input.totalTokens;
     return this.service.fail({ id, ...input });
   }
 

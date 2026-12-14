@@ -356,7 +356,9 @@ function buildClient(opts: BuildOptions): AgentRestClient {
     },
 
     async failCuratorJob(id: string, input: FailCuratorJobInput): Promise<CuratorJob> {
-      return audited('runner:failCuratorJob', () => opts.curator.fail({ id, ...input }));
+      return audited('runner:failCuratorJob', () => opts.curator.fail({ id, ...input }), {
+        totalTokens: input.totalTokens,
+      });
     },
 
     async updateCuratorJobProgress(id: string, input: UpdateCuratorJobProgressInput): Promise<void> {

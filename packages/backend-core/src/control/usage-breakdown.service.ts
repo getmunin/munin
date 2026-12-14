@@ -391,10 +391,10 @@ export class UsageBreakdownService {
       SELECT to_char(date_trunc('day', updated_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
              job_uri,
              count(*)::int AS runs,
-             sum(last_total_tokens)::bigint AS tokens
+             sum(spent_tokens)::bigint AS tokens
       FROM curator_jobs
       WHERE org_id = ${orgId}
-        AND last_total_tokens > 0
+        AND spent_tokens > 0
         AND updated_at >= ${ts(from)}
         AND updated_at < ${ts(until)}
       GROUP BY 1, 2

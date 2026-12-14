@@ -2,25 +2,33 @@ import { Injectable } from '@nestjs/common';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { schema } from '@getmunin/db';
 import { getCurrentContext, type EmittedEvent, type EventSink } from '@getmunin/core';
-import { approvalSubjectRef } from '../operator-bridge/bridge-approvals.ts';
+import { announcementSubjectRef, approvalSubjectRef } from '../operator-bridge/bridge-approvals.ts';
 import { messageDeliveryOrder } from '../operator-bridge/bridge-events.ts';
-import { TEAMS_APPROVAL_EVENT_TYPES, TEAMS_MIRRORED_EVENT_TYPES } from './teams.constants.ts';
+import {
+  TEAMS_ANNOUNCEMENT_EVENT_TYPES,
+  TEAMS_APPROVAL_EVENT_TYPES,
+  TEAMS_MIRRORED_EVENT_TYPES,
+} from './teams.constants.ts';
 
 @Injectable()
 export class TeamsEventSink implements EventSink {
   async onEvent(event: EmittedEvent): Promise<void> {
     const isApproval = TEAMS_APPROVAL_EVENT_TYPES.includes(event.type);
-    if (!isApproval && !TEAMS_MIRRORED_EVENT_TYPES.includes(event.type)) return;
+    const isAnnouncement = TEAMS_ANNOUNCEMENT_EVENT_TYPES.includes(event.type);
+    if (!isApproval && !isAnnouncement && !TEAMS_MIRRORED_EVENT_TYPES.includes(event.type)) return;
     if (event.payload.autoReply === true) return;
-    if (isApproval && event.payload.autoApproved === true) return;
+    if (event.payload.autoApproved === true) return;
 
-    const subject = isApproval ? approvalSubjectRef(event.type, event.payload) : null;
-    if (isApproval && !subject) return;
+    const subjects = [
+      isApproval ? approvalSubjectRef(event.type, event.payload) : null,
+      isAnnouncement ? announcementSubjectRef(event.type, event.payload) : null,
+    ].filter((subject): subject is { subjectType: string; subjectId: string } => subject !== null);
+    if ((isApproval || isAnnouncement) && subjects.length === 0) return;
     const conversationId =
-      !isApproval && typeof event.payload.conversationId === 'string'
+      !isApproval && !isAnnouncement && typeof event.payload.conversationId === 'string'
         ? event.payload.conversationId
         : null;
-    if (!isApproval && !conversationId) return;
+    if (subjects.length === 0 && !conversationId) return;
 
     const ctx = getCurrentContext();
     const [integration] = await ctx.db
@@ -38,16 +46,21 @@ export class TeamsEventSink implements EventSink {
 
     const order = await messageDeliveryOrder(ctx.db, event.payload);
     const held = conversationId ? await this.holdUntilEngaged(conversationId) : false;
-    await ctx.db.insert(schema.teamsDeliveries).values({
-      orgId: event.orgId,
-      integrationId: integration.id,
-      eventId: event.eventId,
-      eventType: event.type,
-      conversationId,
-      subjectKey: subject ? `${subject.subjectType}:${subject.subjectId}` : null,
-      nextAttemptAt: held ? null : new Date(),
-      ...(order ? { orderAt: order.orderAt, orderSeq: order.orderSeq } : {}),
-    });
+    const subjectKeys = subjects.length
+      ? subjects.map((subject) => `${subject.subjectType}:${subject.subjectId}`)
+      : [null];
+    await ctx.db.insert(schema.teamsDeliveries).values(
+      subjectKeys.map((subjectKey) => ({
+        orgId: event.orgId,
+        integrationId: integration.id,
+        eventId: event.eventId,
+        eventType: event.type,
+        conversationId,
+        subjectKey,
+        nextAttemptAt: held ? null : new Date(),
+        ...(order ? { orderAt: order.orderAt, orderSeq: order.orderSeq } : {}),
+      })),
+    );
   }
 
   private async holdUntilEngaged(conversationId: string): Promise<boolean> {

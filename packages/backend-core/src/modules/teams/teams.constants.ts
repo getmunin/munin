@@ -1,10 +1,15 @@
 import { readApiBaseUrl } from '@getmunin/core';
-import { APPROVAL_EVENT_TYPES } from '../operator-bridge/bridge-approvals.ts';
+import {
+  ANNOUNCEMENT_EVENT_TYPES,
+  APPROVAL_EVENT_TYPES,
+} from '../operator-bridge/bridge-approvals.ts';
 import { MIRRORED_CONVERSATION_EVENT_TYPES } from '../operator-bridge/bridge-events.ts';
 
 export const TEAMS_MIRRORED_EVENT_TYPES: readonly string[] = MIRRORED_CONVERSATION_EVENT_TYPES;
 
 export const TEAMS_APPROVAL_EVENT_TYPES: readonly string[] = APPROVAL_EVENT_TYPES;
+
+export const TEAMS_ANNOUNCEMENT_EVENT_TYPES: readonly string[] = ANNOUNCEMENT_EVENT_TYPES;
 
 export const BOT_FRAMEWORK_OPENID_URL =
   'https://login.botframework.com/v1/.well-known/openidconfiguration';

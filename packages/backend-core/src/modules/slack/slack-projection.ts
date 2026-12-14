@@ -7,9 +7,40 @@ import {
   type MessageSnapshot,
   type ParentState,
 } from '../operator-bridge/bridge-snapshot.ts';
+import {
+  encodeApprovalValue,
+  parseApprovalValue,
+  type ApprovalOutcome,
+  type ApprovalResolution,
+  type ApprovalSubjectType,
+  type CmsDraftApprovalSnapshot,
+  type CmsEntryPublishedSnapshot,
+  type CmsGroupParentSnapshot,
+  type JourneyNoticeSnapshot,
+  type KbCandidateApprovalSnapshot,
+  type MergeProposalApprovalSnapshot,
+  type OutreachProposalApprovalSnapshot,
+  type SocialDraftApprovalSnapshot,
+  type SocialSetParentSnapshot,
+} from '../operator-bridge/bridge-approvals.ts';
+import type { ApprovalView } from '../operator-bridge/bridge-approval-reader.ts';
 
-export { escapeSlackText, markdownToMrkdwn, parseMessageAttachments };
+export { encodeApprovalValue, escapeSlackText, markdownToMrkdwn, parseApprovalValue, parseMessageAttachments };
 export type { AuthorKind, ConversationSnapshot, MessageAttachment, MessageSnapshot, ParentState };
+export type {
+  ApprovalOutcome,
+  ApprovalResolution,
+  ApprovalSubjectType,
+  CmsDraftApprovalSnapshot,
+  CmsEntryPublishedSnapshot,
+  CmsGroupParentSnapshot,
+  JourneyNoticeSnapshot,
+  KbCandidateApprovalSnapshot,
+  MergeProposalApprovalSnapshot,
+  OutreachProposalApprovalSnapshot,
+  SocialDraftApprovalSnapshot,
+  SocialSetParentSnapshot,
+};
 
 const MAX_BODY_CHARS = 2900;
 
@@ -473,46 +504,6 @@ export function routeDismissedText(): string {
 export const APPROVAL_APPROVE_ACTION_ID = 'munin_approval_approve';
 export const APPROVAL_DISMISS_ACTION_ID = 'munin_approval_dismiss';
 
-const APPROVAL_SUBJECT_TYPES = [
-  'crm_merge_proposal',
-  'outreach_proposal',
-  'kb_curation_candidate',
-  'social_post_draft',
-  'cms_draft_entry',
-] as const;
-
-export type ApprovalSubjectType = (typeof APPROVAL_SUBJECT_TYPES)[number];
-
-export function encodeApprovalValue(
-  subjectType: ApprovalSubjectType,
-  subjectId: string,
-  fingerprint?: string | null,
-): string {
-  return `${subjectType}:${subjectId}${fingerprint ? `#${fingerprint}` : ''}`;
-}
-
-export function parseApprovalValue(
-  value: string,
-): { subjectType: ApprovalSubjectType; subjectId: string; fingerprint: string | null } | null {
-  const hash = value.indexOf('#');
-  const fingerprint = hash >= 0 ? value.slice(hash + 1) : null;
-  const head = hash >= 0 ? value.slice(0, hash) : value;
-  const sep = head.indexOf(':');
-  if (sep <= 0) return null;
-  const subjectType = head.slice(0, sep) as ApprovalSubjectType;
-  const subjectId = head.slice(sep + 1);
-  if (!APPROVAL_SUBJECT_TYPES.includes(subjectType) || subjectId.length === 0) return null;
-  return { subjectType, subjectId, fingerprint: fingerprint || null };
-}
-
-export interface MergeProposalApprovalSnapshot {
-  contactALabel: string;
-  contactBLabel: string;
-  keeperLabel: string;
-  confidence: string;
-  dashboardUrl: string;
-}
-
 export function mergeProposalApprovalText(snap: MergeProposalApprovalSnapshot): string {
   return [
     ':busts_in_silhouette: *Duplicate contacts — merge proposed*',
@@ -521,16 +512,6 @@ export function mergeProposalApprovalText(snap: MergeProposalApprovalSnapshot): 
     `*Keep:* ${escapeSlackText(snap.keeperLabel)} · ${escapeSlackText(snap.confidence)} confidence`,
     `<${snap.dashboardUrl}|Review in Munin>`,
   ].join('\n');
-}
-
-export interface OutreachProposalApprovalSnapshot {
-  journeyLabel?: string | null;
-  kind: string;
-  campaignName: string;
-  contactLabel: string;
-  draftSubject: string | null;
-  draftBody: string;
-  dashboardUrl: string;
 }
 
 const TRUNCATION_MARKER = '> … _(truncated — open the full draft in Munin)_';
@@ -588,14 +569,6 @@ export function outreachCampaignParentMovedText(campaignName: string): string {
   return `:outbox_tray: *Outreach drafts — ${escapeSlackText(campaignName)}* — continued in a newer thread below`;
 }
 
-export interface KbCandidateApprovalSnapshot {
-  title: string;
-  proposedTargetSpaceSlug: string | null;
-  sourceConversationId: string | null;
-  revisesDocumentTitle?: string | null;
-  dashboardUrl: string;
-}
-
 export function kbCandidateApprovalText(snap: KbCandidateApprovalSnapshot): string {
   const revises = snap.revisesDocumentTitle;
   if (revises !== null && revises !== undefined) {
@@ -614,22 +587,6 @@ export function kbCandidateApprovalText(snap: KbCandidateApprovalSnapshot): stri
   if (snap.sourceConversationId) lines.push('_Drafted from a resolved conversation._');
   lines.push(`<${snap.dashboardUrl}|Review in Munin>`);
   return lines.join('\n');
-}
-
-export interface CmsEntryPublishedSnapshot {
-  title: string;
-  collectionSlug: string | null;
-  locale: string | null;
-  url: string | null;
-}
-
-export interface JourneyNoticeSnapshot {
-  journeyName: string;
-  nodeId: string | null;
-  metric: string | null;
-  rate: number | null;
-  approvalTitle: string | null;
-  dashboardUrl: string;
 }
 
 const GUARDRAIL_METRIC_LABEL: Record<string, string> = {
@@ -662,17 +619,6 @@ export function cmsEntryPublishedText(snap: CmsEntryPublishedSnapshot): string {
   if (meta.length > 0) lines.push(`_${escapeSlackText(meta.join(' · '))}_`);
   if (snap.url) lines.push(`<${snap.url}|Read it live>`);
   return lines.join('\n');
-}
-
-export interface SocialDraftApprovalSnapshot {
-  platformName: string;
-  postsAsPage?: boolean;
-  variantLabel: string | null;
-  body: string;
-  shareUrl: string | null;
-  bodyChars: number;
-  maxBodyChars: number;
-  dashboardUrl: string;
 }
 
 function isAngle(label: string | null): label is string {
@@ -738,17 +684,6 @@ function shortUrlLabel(url: string): string {
   }
 }
 
-export interface CmsDraftApprovalSnapshot {
-  title: string;
-  collectionName: string;
-  locale: string | null;
-  slug: string;
-  wordCount: number | null;
-  pending: boolean;
-  liveUrl: string | null;
-  dashboardUrl: string;
-}
-
 export function cmsDraftApprovalText(snap: CmsDraftApprovalSnapshot): string {
   const meta = [
     snap.collectionName,
@@ -766,13 +701,6 @@ export function cmsDraftApprovalText(snap: CmsDraftApprovalSnapshot): string {
   return lines.join('\n');
 }
 
-export interface CmsGroupParentSnapshot {
-  title: string;
-  localeCount: number;
-  pendingLocales: string[];
-  dashboardUrl: string;
-}
-
 export function cmsGroupParentText(snap: CmsGroupParentSnapshot): string {
   const title = escapeSlackText(snap.title);
   if (snap.pendingLocales.length === 0) {
@@ -782,16 +710,6 @@ export function cmsGroupParentText(snap: CmsGroupParentSnapshot): string {
     `:page_facing_up: *${title}* — ${snap.localeCount} locales awaiting review`,
     `${escapeSlackText(snap.pendingLocales.join(' · '))} pending · <${snap.dashboardUrl}|Review in Munin>`,
   ].join('\n');
-}
-
-export interface SocialSetParentSnapshot {
-  platformName: string;
-  variantCount: number;
-  pendingCount: number;
-  angles: string[];
-  postedVariantLabel: string | null;
-  postedByName: string | null;
-  dashboardUrl: string;
 }
 
 export function socialSetParentText(snap: SocialSetParentSnapshot): string {
@@ -824,19 +742,6 @@ export function socialSetParentText(snap: SocialSetParentSnapshot): string {
       : `Publish one, dismiss the rest · ${snap.pendingCount} pending · ${review}`,
   ].join('\n');
 }
-
-export type ApprovalOutcome =
-  | 'applied'
-  | 'sent'
-  | 'published'
-  | 'posted'
-  | 'posted_externally'
-  | 'publish_failed'
-  | 'entry_published'
-  | 'archived'
-  | 'scheduled'
-  | 'dismissed'
-  | 'withdrawn';
 
 export function approvalResolvedLine(
   outcome: ApprovalOutcome,
@@ -871,9 +776,19 @@ export function approvalResolvedLine(
   }
 }
 
-export interface ApprovalResolution {
-  outcome: ApprovalOutcome;
-  decidedByName: string | null;
+export function approvalCardText(view: ApprovalView): string {
+  switch (view.subjectType) {
+    case 'crm_merge_proposal':
+      return mergeProposalApprovalText(view.snapshot);
+    case 'outreach_proposal':
+      return outreachProposalApprovalText(view.snapshot);
+    case 'cms_draft_entry':
+      return cmsDraftApprovalText(view.snapshot);
+    case 'social_post_draft':
+      return socialDraftApprovalText(view.snapshot);
+    case 'kb_curation_candidate':
+      return kbCandidateApprovalText(view.snapshot);
+  }
 }
 
 export function approvalBlocks(

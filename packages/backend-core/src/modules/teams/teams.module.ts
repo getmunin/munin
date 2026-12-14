@@ -1,8 +1,13 @@
 import { Inject, Module, OnModuleInit } from '@nestjs/common';
 import { WebhookDispatcher } from '@getmunin/core';
 import { PublicThrottleModule } from '../../common/rate-limit/public-throttle.module.ts';
+import { CmsModule } from '../cms/cms.module.ts';
 import { ConvModule } from '../conv/conv.module.ts';
 import { CredentialHandoffModule } from '../credential-handoff/credential-handoff.module.ts';
+import { CrmModule } from '../crm/crm.module.ts';
+import { KbModule } from '../kb/kb.module.ts';
+import { OutreachModule } from '../outreach/outreach.module.ts';
+import { SocialModule } from '../social/social.module.ts';
 import { CredentialTargetRegistry } from '../credential-handoff/credential-target.ts';
 import { TeamsApiClient } from './teams-api.client.ts';
 import { BotFrameworkKeyStore } from './teams-auth.ts';
@@ -16,7 +21,16 @@ import { TeamsService } from './teams.service.ts';
 import { TeamsAdminTools } from './teams.tools.ts';
 
 @Module({
-  imports: [ConvModule, CredentialHandoffModule, PublicThrottleModule],
+  imports: [
+    CmsModule,
+    ConvModule,
+    CredentialHandoffModule,
+    CrmModule,
+    KbModule,
+    OutreachModule,
+    SocialModule,
+    PublicThrottleModule,
+  ],
   providers: [
     TeamsApiClient,
     BotFrameworkKeyStore,

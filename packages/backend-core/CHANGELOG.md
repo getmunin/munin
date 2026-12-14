@@ -1,5 +1,33 @@
 # @getmunin/backend-core
 
+## 5.62.0
+
+### Minor Changes
+
+- 3d6459c: Background jobs now account for the tokens their failed attempts used. A skill pass that fails partway through reports the tokens it had already spent, the runner sends them with the failure, and `POST /v1/curator/jobs/:id/fail` accepts an optional `totalTokens`. A new `curator_jobs.spent_tokens` column adds up every attempt, failed and successful, while `last_total_tokens` keeps meaning the successful attempt. The migration backfills `spent_tokens` from `last_total_tokens`.
+
+  The AI-tokens usage page ranks jobs by `spent_tokens`, so a job that failed before succeeding, or never succeeded, shows its full cost instead of leaving it under "Not attributed".
+
+- 3d6459c: Usage key figures now open detail pages. AI tokens, MCP and API calls, and latency each get a subpage under Settings → Usage with a day-by-day chart, a period switch (this month, last 7 days, last 30 days) and a ranking table. Clicking a day narrows the table to that day, and the period, day and tab live in the URL so a view can be linked.
+
+  - AI tokens are split by source: replies in conversations, background jobs, journey steps and website import, ranked per job URI. Tokens the meter recorded that no job or sent reply accounts for (for example translations) show as "Not attributed", so the parts always add up to the key figure.
+  - Calls rank tools, API endpoints (ids collapsed to `:id`) and agents, with error counts and an error rate. MCP calls from OAuth connectors count as agent calls; dashboard clicks do not.
+  - Latency shows the median and 95th percentile per day, and per tool and per agent, slowest first.
+  - The Conversations key figure links to the inbox.
+
+  New control-plane endpoints: `GET /v1/usage/ai-tokens`, `GET /v1/usage/calls` and `GET /v1/usage/latency`, each taking `period` and an optional `day`.
+
+### Patch Changes
+
+- Updated dependencies [3d6459c]
+  - @getmunin/agent-runtime@5.62.0
+  - @getmunin/db@5.62.0
+  - @getmunin/core@5.62.0
+  - @getmunin/inspector-app@5.62.0
+  - @getmunin/mcp-toolkit@5.62.0
+  - @getmunin/emails@5.62.0
+  - @getmunin/types@5.62.0
+
 ## 5.61.1
 
 ### Patch Changes

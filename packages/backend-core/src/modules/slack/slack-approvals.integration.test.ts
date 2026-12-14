@@ -30,6 +30,7 @@ class FakeSlackApi extends SlackApiClient {
   updated: { channel: string; ts: string; text: string; blocks?: unknown[] }[] = [];
   deleted: { channel: string; ts: string }[] = [];
   failNextPosts = 0;
+  notInChannel = new Set<string>();
   private counter = 0;
 
   override postMessage(input: {
@@ -39,6 +40,7 @@ class FakeSlackApi extends SlackApiClient {
     blocks?: unknown[];
     threadTs?: string;
   }): Promise<{ ts: string; channel: string }> {
+    if (this.notInChannel.has(input.channel)) throw new SlackApiError('not_in_channel');
     if (this.failNextPosts > 0) {
       this.failNextPosts -= 1;
       throw new SlackApiError('rate_limited', 1_000);
@@ -205,6 +207,7 @@ function buttonValues(blocks: unknown[] | undefined): string[] {
     await db.execute(sql`DELETE FROM kb_documents WHERE org_id = ${orgId}`);
     await db.execute(sql`DELETE FROM social_post_drafts WHERE org_id = ${orgId}`);
     await db.execute(sql`DELETE FROM cms_entries WHERE org_id = ${orgId}`);
+    await db.execute(sql`DELETE FROM journeys WHERE org_id = ${orgId}`);
     await db.execute(sql`DELETE FROM events WHERE org_id = ${orgId}`);
 
     const encryptedBotToken = await encryptSecretValue(db, 'xoxb-approvals-token');
@@ -455,6 +458,63 @@ function buttonValues(blocks: unknown[] | undefined): string[] {
     expect(delivery!.error).toBe('no_route');
     expect(delivery!.deliveredAt).not.toBeNull();
   });
+
+  it.each([
+    {
+      surface: 'a standalone approval card',
+      raise: async () => {
+        await emit('crm.merge_proposal.proposed', mergePayload(await seedMergeProposal()));
+      },
+    },
+    {
+      surface: 'an outreach campaign parent',
+      raise: async () => {
+        await emit('outreach.proposal.created', { proposalId: await seedOutreachProposal() });
+      },
+    },
+    {
+      surface: 'a CMS locale-group parent',
+      raise: async () => {
+        const group = `cmg_${randomUUID().slice(0, 8)}`;
+        const nb = await seedCmsDraft({ translationGroupId: group, locale: 'nb' });
+        await seedCmsDraft({ translationGroupId: group, locale: 'en' });
+        await emit('cms.entry.created', {
+          entryId: nb,
+          collectionSlug: 'blog',
+          locale: 'nb',
+          status: 'draft',
+          version: 1,
+        });
+      },
+    },
+  ])(
+    'fails $surface terminally, with no retry, when the bot is not in the routed channel',
+    async ({ raise }) => {
+      const api = new FakeSlackApi();
+      api.notInChannel.add('C_DEFAULT');
+      const worker = new SlackBridgeWorker(db, api);
+
+      await raise();
+      const result = await worker.tick();
+
+      expect(result.failed).toBe(1);
+      expect(api.posted).toHaveLength(0);
+      const deliveries = await db
+        .select()
+        .from(schema.slackDeliveries)
+        .where(eq(schema.slackDeliveries.integrationId, integrationId));
+      expect(deliveries).toHaveLength(1);
+      expect(deliveries[0]!.error).toBe('bot_not_in_channel');
+      expect(deliveries[0]!.attempt).toBe(1);
+      expect(deliveries[0]!.nextAttemptAt).toBeNull();
+      expect(deliveries[0]!.deliveredAt).not.toBeNull();
+      const links = await db
+        .select()
+        .from(schema.slackNotificationLinks)
+        .where(eq(schema.slackNotificationLinks.integrationId, integrationId));
+      expect(links).toHaveLength(0);
+    },
+  );
 
   it('resolves the message in place when the proposal is applied', async () => {
     const api = new FakeSlackApi();
@@ -730,6 +790,59 @@ function buttonValues(blocks: unknown[] | undefined): string[] {
     const parentLink = await notificationLink('outreach_campaign', campaignId);
     expect(parentLink?.slackTs).toBe(newParent.ts);
     expect(parentLink?.resolvedAt).toBeNull();
+  });
+
+  it('threads journey step drafts under a parent named for the journey and labels each card with its step', async () => {
+    const api = new FakeSlackApi();
+    const worker = new SlackBridgeWorker(db, api);
+    const [journey] = await db
+      .insert(schema.journeys)
+      .values({
+        orgId,
+        name: 'Trial onboarding',
+        status: 'live',
+        createdByActorType: 'agent',
+        createdByActorId: 'agt_approvals_test',
+      })
+      .returning();
+    const [proposal] = await db
+      .insert(schema.outreachProposals)
+      .values({
+        orgId,
+        journeyId: journey!.id,
+        contactId: contactAId,
+        kind: 'journey',
+        journeyDelivery: {
+          channel: 'email',
+          format: 'markdown',
+          templateId: null,
+          templateHash: null,
+          preheader: null,
+          policy: { class: 'marketing', cooldownHoursAfterConversation: 24 },
+          auto: false,
+        },
+        draftSubject: 'Welcome aboard',
+        draftBody: 'Here is how to get started.',
+        evidence: { journeyId: journey!.id, nodeId: 'welcome' },
+        proposedByActorType: 'agent',
+        proposedByActorId: 'agt_approvals_test',
+      })
+      .returning();
+
+    await emit('outreach.proposal.created', { proposalId: proposal!.id });
+    await worker.tick();
+
+    expect(api.posted).toHaveLength(2);
+    const [parent, card] = api.posted;
+    expect(parent!.threadTs).toBeUndefined();
+    expect(parent!.text).toContain('Outreach drafts awaiting approval — Trial onboarding');
+    expect(card!.threadTs).toBe(parent!.ts);
+    expect(card!.text).toContain('*Journey step awaiting approval* — *Trial onboarding · welcome*');
+    expect(card!.text).not.toContain('a campaign');
+    expect(buttonLabels(card!.blocks)).toEqual(['Approve & send', 'Dismiss']);
+
+    const parentLink = await notificationLink('outreach_campaign', journey!.id);
+    expect(parentLink?.slackTs).toBe(parent!.ts);
   });
 
   it('skips outreach draft edits that never surfaced', async () => {

@@ -4,6 +4,8 @@ import { schema, type Db } from '@getmunin/db';
 import { describeError, parseEnvDisableFlag, parseEnvInt } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
 import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { BridgeApprovalReader } from '../operator-bridge/bridge-approval-reader.ts';
+import { approvalSubjectRef, notificationStep } from '../operator-bridge/bridge-approvals.ts';
 import {
   BridgeConversationReader,
   type BridgeConversationContext,
@@ -15,6 +17,7 @@ import {
   type TeamsActivity,
   type TeamsBotCredentials,
 } from './teams-api.client.ts';
+import { approvalCardActivity } from './teams-approval-cards.ts';
 import {
   assignedHtml,
   escalationAlertHtml,
@@ -43,6 +46,7 @@ type IntegrationRow = typeof schema.teamsIntegrations.$inferSelect;
 type RouteRow = typeof schema.teamsChannelRoutes.$inferSelect;
 type InstalledTeamRow = typeof schema.teamsInstalledTeams.$inferSelect;
 type LinkRow = typeof schema.teamsConversationLinks.$inferSelect;
+type NotificationLinkRow = typeof schema.teamsNotificationLinks.$inferSelect;
 
 class TerminalDeliveryError extends Error {}
 
@@ -55,6 +59,7 @@ interface DeliveryInput {
   row: DeliveryRow;
   integration: IntegrationRow;
   payload: Record<string, unknown>;
+  actorId: string | null;
   creds: TeamsBotCredentials;
   routes: RouteRow[];
   teams: InstalledTeamRow[];
@@ -67,12 +72,14 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
   private disabled =
     parseEnvDisableFlag('MUNIN_TEAMS_WORKER_DISABLED') || process.env.NODE_ENV === 'test';
   private readonly reader: BridgeConversationReader;
+  private readonly approvals: BridgeApprovalReader;
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(TeamsApiClient) private readonly api: TeamsApiClient,
   ) {
     this.reader = new BridgeConversationReader(db);
+    this.approvals = new BridgeApprovalReader(db, this.reader);
   }
 
   onModuleInit(): void {
@@ -112,7 +119,8 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
             lte(schema.teamsDeliveries.nextAttemptAt, new Date()),
             sql`NOT EXISTS (
               SELECT 1 FROM teams_deliveries earlier
-              WHERE earlier.conversation_id = teams_deliveries.conversation_id
+              WHERE (earlier.conversation_id = teams_deliveries.conversation_id
+                     OR earlier.subject_key = teams_deliveries.subject_key)
                 AND earlier.delivered_at IS NULL
                 AND earlier.attempt < ${MAX_ATTEMPTS}
                 AND (earlier.order_at, earlier.order_seq, earlier.created_at, earlier.id)
@@ -166,7 +174,15 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
         .from(schema.teamsInstalledTeams)
         .where(eq(schema.teamsInstalledTeams.integrationId, integration.id));
 
-      await this.handleEvent({ row, integration, payload: eventRow.payload, creds, routes, teams });
+      await this.handleEvent({
+        row,
+        integration,
+        payload: eventRow.payload,
+        actorId: eventRow.actorId,
+        creds,
+        routes,
+        teams,
+      });
       await this.finish(row, null);
       return 'delivered';
     } catch (err) {
@@ -187,6 +203,7 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
 
   private async handleEvent(input: DeliveryInput): Promise<void> {
     const { row, payload, routes, teams, creds } = input;
+    if (row.subjectKey) return await this.handleNotification(input);
     if (!row.conversationId) return;
     const context = await this.reader.loadConversation(row.conversationId);
     if (!context) throw new TerminalDeliveryError('conversation_missing');
@@ -250,6 +267,105 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
       }
       default:
         return;
+    }
+  }
+
+  private async handleNotification(input: DeliveryInput): Promise<void> {
+    const { row, integration, payload, actorId, creds, routes, teams } = input;
+    const route =
+      routes.find((r) => r.purpose === 'approvals' && !r.convChannelId) ??
+      routes.find((r) => r.purpose === 'escalations' && !r.convChannelId) ??
+      routes.find((r) => r.purpose === 'default' && !r.convChannelId);
+    if (!route) throw new TerminalDeliveryError('no_route');
+
+    const subject = approvalSubjectRef(row.eventType, payload);
+    if (!subject) throw new TerminalDeliveryError('subject_ref_missing');
+
+    const [card] = await this.db
+      .select()
+      .from(schema.teamsNotificationLinks)
+      .where(
+        and(
+          eq(schema.teamsNotificationLinks.integrationId, integration.id),
+          eq(schema.teamsNotificationLinks.subjectType, subject.subjectType),
+          eq(schema.teamsNotificationLinks.subjectId, subject.subjectId),
+        ),
+      )
+      .limit(1);
+
+    const step = notificationStep({
+      eventType: row.eventType,
+      subjectType: subject.subjectType,
+      card: card ?? null,
+    });
+    if (step.kind === 'ignore') return;
+
+    const outcome = step.kind === 'resolve' ? step.outcome : null;
+    const view = await this.approvals.read({
+      orgId: integration.orgId,
+      subject,
+      payload,
+      actorId,
+      outcome,
+    });
+    if (!view) throw new TerminalDeliveryError('subject_missing');
+    const activity = approvalCardActivity(view);
+    const resolved = view.resolution !== null;
+
+    if (card) {
+      await this.updateCard(card, activity, creds);
+      if (step.kind === 'resolve' || resolved !== Boolean(card.resolvedAt)) {
+        await this.db
+          .update(schema.teamsNotificationLinks)
+          .set({ resolvedAt: step.kind === 'resolve' || resolved ? new Date() : null })
+          .where(eq(schema.teamsNotificationLinks.id, card.id));
+      }
+      return;
+    }
+
+    const target = this.target(route, teams);
+    const posted = await this.api.createChannelThread({
+      creds,
+      serviceUrl: target.team.serviceUrl,
+      channelId: route.teamsChannelId,
+      tenantId: target.team.tenantId,
+      activity,
+    });
+    await this.db
+      .insert(schema.teamsNotificationLinks)
+      .values({
+        orgId: integration.orgId,
+        integrationId: integration.id,
+        subjectType: subject.subjectType,
+        subjectId: subject.subjectId,
+        teamsChannelId: route.teamsChannelId,
+        rootActivityId: posted.activityId,
+        activityId: posted.activityId,
+        serviceUrl: target.team.serviceUrl,
+        resolvedAt: resolved ? new Date() : null,
+      })
+      .onConflictDoNothing();
+  }
+
+  private async updateCard(
+    card: NotificationLinkRow,
+    activity: TeamsActivity,
+    creds: TeamsBotCredentials,
+  ): Promise<void> {
+    try {
+      await this.api.updateActivity({
+        creds,
+        serviceUrl: card.serviceUrl,
+        conversationId: threadConversationId(card.teamsChannelId, card.rootActivityId),
+        activityId: card.activityId,
+        activity,
+      });
+    } catch (err) {
+      if (!(err instanceof TeamsApiError) || err.status !== 404) throw err;
+      await this.db
+        .delete(schema.teamsNotificationLinks)
+        .where(eq(schema.teamsNotificationLinks.id, card.id));
+      throw new TerminalDeliveryError('teams_card_missing');
     }
   }
 

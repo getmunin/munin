@@ -33,6 +33,7 @@ import { SlackUserMappingService } from './slack-user-mapping.service.ts';
 import { SlackService, encryptSecretValue } from './slack.service.ts';
 import { sharedRoutePromptBlocks, workspaceRoutePromptBlocks } from './slack-projection.ts';
 import { mergeFingerprint } from '../crm/merge-fingerprint.ts';
+import { draftFingerprint } from '../outreach/proposal-fingerprint.ts';
 import { stubAttachmentGateway } from '../conv/attachments/conv-attachments.test-stub.ts';
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
@@ -837,7 +838,10 @@ class FakeSlackApi extends SlackApiClient {
       return proposal!.id;
     }
 
-    async function seedOutreachProposal(status = 'pending'): Promise<string> {
+    async function seedOutreachProposal(
+      status = 'pending',
+      proposalChannelId: string | null = null,
+    ): Promise<string> {
       const [contact] = await db
         .insert(schema.crmContacts)
         .values({ orgId, name: 'Grace Hopper', email: 'grace@example.com' })
@@ -869,6 +873,7 @@ class FakeSlackApi extends SlackApiClient {
           orgId,
           campaignId: campaign!.id,
           contactId: contact!.id,
+          channelId: proposalChannelId,
           kind: 'initial',
           draftSubject: 'Hi',
           draftBody: 'Want a demo?',
@@ -1002,6 +1007,69 @@ class FakeSlackApi extends SlackApiClient {
       expect(proposal!.status).toBe('dismissed');
       expect(api.ephemerals).toHaveLength(1);
       expect(api.ephemerals[0]!.text).toContain(':no_entry:');
+    });
+
+    it.each([
+      { type: 'sms', vendor: 'twilio', noun: 'Text messages' },
+      { type: 'voice', vendor: 'vapi', noun: 'Calls' },
+    ])(
+      'sends the approver of a $type draft to the dashboard and leaves it pending',
+      async ({ type, vendor, noun }) => {
+        const [humanOnly] = await db
+          .insert(schema.convChannels)
+          .values({ orgId, type, vendor, name: `${type} line` })
+          .returning();
+        const proposalId = await seedOutreachProposal('pending', humanOnly!.id);
+        await linkSubject('outreach_proposal', proposalId);
+        const [seeded] = await db
+          .select()
+          .from(schema.outreachProposals)
+          .where(eq(schema.outreachProposals.id, proposalId));
+
+        await interactions.processBlockActions(
+          approvalPayload(
+            'munin_approval_approve',
+            `outreach_proposal:${proposalId}#${draftFingerprint(seeded!)}`,
+          ),
+        );
+
+        const [proposal] = await db
+          .select()
+          .from(schema.outreachProposals)
+          .where(eq(schema.outreachProposals.id, proposalId));
+        expect(proposal!.status).toBe('pending');
+        expect(proposal!.decidedByActorId).toBeNull();
+        expect(api.ephemerals).toHaveLength(1);
+        expect(api.ephemerals[0]!.text).toBe(
+          `:telephone_receiver: ${noun} are approved in the Munin dashboard, not from Slack — open the inbox to review and send this one.`,
+        );
+
+        const resolutions = await db
+          .select({ eventType: schema.slackDeliveries.eventType })
+          .from(schema.slackDeliveries)
+          .where(eq(schema.slackDeliveries.integrationId, integrationId));
+        expect(resolutions.map((r) => r.eventType)).not.toContain('outreach.proposal.sent');
+      },
+    );
+
+    it('still lets the dismiss button decide an SMS draft from Slack', async () => {
+      const [sms] = await db
+        .insert(schema.convChannels)
+        .values({ orgId, type: 'sms', vendor: 'twilio', name: 'sms line' })
+        .returning();
+      const proposalId = await seedOutreachProposal('pending', sms!.id);
+      await linkSubject('outreach_proposal', proposalId);
+
+      await interactions.processBlockActions(
+        approvalPayload('munin_approval_dismiss', `outreach_proposal:${proposalId}`),
+      );
+
+      const [proposal] = await db
+        .select()
+        .from(schema.outreachProposals)
+        .where(eq(schema.outreachProposals.id, proposalId));
+      expect(proposal!.status).toBe('dismissed');
+      expect(api.ephemerals).toHaveLength(0);
     });
 
     it('publishes a KB candidate to its proposed target space', async () => {

@@ -27,6 +27,7 @@ import { TeamsInteractionsService } from './teams-interactions.service.ts';
 import { TeamsUserMappingService } from './teams-user-mapping.service.ts';
 import type { TeamsInboundActivity } from './teams-activity.ts';
 import { TeamsService, encryptTeamsSecret } from './teams.service.ts';
+import { unusedApprovalDeciders } from './teams.test-stub.ts';
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const skipReason = TEST_URL ? null : 'Set TEST_DATABASE_URL to a Postgres URL to run teams bridge tests.';
@@ -342,7 +343,18 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
   }
 
   function interactions(): TeamsInteractionsService {
-    return new TeamsInteractionsService(db, conv, claims, new TeamsUserMappingService(db, api));
+    const { crm, outreach, kb, social, cms } = unusedApprovalDeciders();
+    return new TeamsInteractionsService(
+      db,
+      conv,
+      claims,
+      new TeamsUserMappingService(db, api),
+      crm,
+      outreach,
+      kb,
+      social,
+      cms,
+    );
   }
 
   async function integration() {

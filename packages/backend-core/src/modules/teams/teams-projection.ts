@@ -13,7 +13,7 @@ import {
 } from './teams.constants.ts';
 
 const MAX_BODY_BYTES = 60_000;
-const ADAPTIVE_CARD_TYPE = 'application/vnd.microsoft.card.adaptive';
+export const ADAPTIVE_CARD_TYPE = 'application/vnd.microsoft.card.adaptive';
 
 export function escapeTeamsHtml(text: string): string {
   return text
@@ -33,7 +33,7 @@ function linkHref(url: string): string | null {
   }
 }
 
-function escapeCardText(text: string): string {
+export function escapeCardText(text: string): string {
   return text.replace(/([\\*_~`[\]])/g, '\\$1');
 }
 
@@ -263,4 +263,8 @@ export function invokeMessage(text: string): InvokeResponse {
     status: 200,
     body: { statusCode: 200, type: 'application/vnd.microsoft.activity.message', value: text },
   };
+}
+
+export function invokeCard(card: Record<string, unknown>): InvokeResponse {
+  return { status: 200, body: { statusCode: 200, type: ADAPTIVE_CARD_TYPE, value: card } };
 }

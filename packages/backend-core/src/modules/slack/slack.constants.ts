@@ -1,5 +1,11 @@
-import type { ApprovalSubjectType } from './slack-projection.ts';
 import { dashboardUrl, readWebBaseUrl } from '../../common/web-url.ts';
+import {
+  APPROVAL_EVENT_TYPES,
+  approvalSubjectRef,
+  reviewListUrl,
+  reviewUrl,
+  subjectTypeOf,
+} from '../operator-bridge/bridge-approvals.ts';
 import {
   MIRRORED_CONVERSATION_EVENT_TYPES,
   conversationUrl,
@@ -7,30 +13,7 @@ import {
 
 export const SLACK_MIRRORED_EVENT_TYPES: readonly string[] = MIRRORED_CONVERSATION_EVENT_TYPES;
 
-export const SLACK_APPROVAL_EVENT_TYPES: readonly string[] = [
-  'crm.merge_proposal.proposed',
-  'crm.merge_proposal.applied',
-  'crm.merge_proposal.dismissed',
-  'outreach.proposal.created',
-  'outreach.proposal.updated',
-  'outreach.proposal.sent',
-  'outreach.proposal.dismissed',
-  'outreach.proposal.withdrawn',
-  'kb.curation_candidate.proposed',
-  'kb.curation_candidate.published',
-  'kb.curation_candidate.dismissed',
-  'social.post_draft.proposed',
-  'social.post_draft.revised',
-  'social.post_draft.published',
-  'social.post_draft.dismissed',
-  'social.post_draft.failed',
-  'cms.entry.created',
-  'cms.entry.updated',
-  'cms.entry.published',
-  'cms.entry.scheduled',
-  'cms.entry.archived',
-  'cms.entry.deleted',
-];
+export const SLACK_APPROVAL_EVENT_TYPES: readonly string[] = APPROVAL_EVENT_TYPES;
 
 export const SLACK_ANNOUNCEMENT_EVENT_TYPES: readonly string[] = [
   'cms.entry.published',
@@ -40,12 +23,6 @@ export const SLACK_ANNOUNCEMENT_EVENT_TYPES: readonly string[] = [
 ];
 
 export const SLACK_ANNOUNCEMENT_SUBJECT_TYPES: readonly string[] = ['cms_entry', 'journey_notice'];
-
-export function subjectTypeOf(subjectKey: string | null): string | null {
-  if (!subjectKey) return null;
-  const sep = subjectKey.indexOf(':');
-  return sep > 0 ? subjectKey.slice(0, sep) : null;
-}
 
 export function announcementSubjectRef(
   eventType: string,
@@ -65,36 +42,6 @@ export function announcementSubjectRef(
   if (payload.previousStatus === 'published') return null;
   const id = str(payload.entryId);
   return id ? { subjectType: 'cms_entry', subjectId: id } : null;
-}
-
-export function approvalSubjectRef(
-  eventType: string,
-  payload: Record<string, unknown>,
-): { subjectType: ApprovalSubjectType; subjectId: string } | null {
-  const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
-  if (eventType.startsWith('crm.merge_proposal.')) {
-    const id = str(payload.id);
-    return id ? { subjectType: 'crm_merge_proposal', subjectId: id } : null;
-  }
-  if (eventType.startsWith('outreach.proposal.')) {
-    const id = str(payload.proposalId);
-    return id ? { subjectType: 'outreach_proposal', subjectId: id } : null;
-  }
-  if (eventType.startsWith('kb.curation_candidate.')) {
-    const id = str(payload.candidateDocumentId);
-    return id ? { subjectType: 'kb_curation_candidate', subjectId: id } : null;
-  }
-  if (eventType.startsWith('social.post_draft.')) {
-    const id = str(payload.draftId);
-    return id ? { subjectType: 'social_post_draft', subjectId: id } : null;
-  }
-  if (eventType.startsWith('cms.entry.')) {
-    if (eventType === 'cms.entry.created' && payload.status !== 'draft') return null;
-    if (eventType === 'cms.entry.published' && payload.previousStatus === 'published') return null;
-    const id = str(payload.entryId);
-    return id ? { subjectType: 'cms_draft_entry', subjectId: id } : null;
-  }
-  return null;
 }
 
 export const SLACK_BOT_SCOPES = [
@@ -122,12 +69,12 @@ export function readSlackSigningSecret(): string | null {
   return process.env.SLACK_SIGNING_SECRET || null;
 }
 
-export { conversationUrl, dashboardUrl, readWebBaseUrl };
-
-export function reviewUrl(orgId: string, subjectId: string): string {
-  return dashboardUrl(orgId, `/review/${encodeURIComponent(subjectId)}`);
-}
-
-export function reviewListUrl(orgId: string): string {
-  return dashboardUrl(orgId, '/review');
-}
+export {
+  approvalSubjectRef,
+  conversationUrl,
+  dashboardUrl,
+  readWebBaseUrl,
+  reviewListUrl,
+  reviewUrl,
+  subjectTypeOf,
+};

@@ -17313,7 +17313,8 @@
             "type": "string",
             "enum": [
               "default",
-              "escalations"
+              "escalations",
+              "approvals"
             ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },

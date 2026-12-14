@@ -746,6 +746,53 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       expect(api.targeted.at(-1)!.activity.text).toContain('not linked to a Munin member');
     });
 
+    it.each([
+      ['a bare !assign', '!assign', []],
+      ['an !assign that only mentions the bot', '!assign <at>Munin</at>', [{ type: 'mention', mentioned: { id: BOT_ID, name: 'Munin' } }]],
+    ])('answers %s with a usage notice instead of filing an internal note', async (_label, text, entities) => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: memberEmail });
+
+      await inbound().processActivity(
+        await integration(),
+        activity({
+          text,
+          conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` },
+          entities,
+        }),
+      );
+
+      const [row] = await db
+        .select({ assigneeUserId: schema.convConversations.assigneeUserId })
+        .from(schema.convConversations)
+        .where(eq(schema.convConversations.id, conversationId));
+      expect(row?.assigneeUserId).toBeNull();
+      const notes = await db
+        .select()
+        .from(schema.convMessages)
+        .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
+      expect(notes).toHaveLength(0);
+      expect(api.targeted.at(-1)!.activity.text).toContain('@mention a teammate after');
+    });
+
+    it('still files !assignment-style text as an internal note', async () => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: memberEmail });
+
+      await inbound().processActivity(
+        await integration(),
+        activity({ text: '!assignment pending', conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` } }),
+      );
+
+      const notes = await db
+        .select({ body: schema.convMessages.body, internal: schema.convMessages.internal })
+        .from(schema.convMessages)
+        .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
+      expect(notes).toEqual([{ body: 'assignment pending', internal: true }]);
+    });
+
     it('ignores activities from another tenant', async () => {
       const conversationId = await seedConversation();
       const link = await mirrored(conversationId);

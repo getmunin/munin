@@ -241,7 +241,10 @@ export function replyNotLinkedHtml(aadObjectId: string): string {
 export const ASSIGNEE_NOT_LINKED_HTML =
   '⛔ Could not assign — that person is not linked to a Munin member. @mention someone whose Teams account matches a member email, or link them with teams_link_user. <code>!assign me</code> assigns the conversation to you.';
 
-export const ASSIGN_FAILED_HTML = '⛔ Could not assign — try from the Munin dashboard.';
+export const ASSIGN_USAGE_HTML =
+  '⛔ Could not assign — @mention a teammate after <code>!assign</code>, or write <code>!assign me</code> to take the conversation yourself.';
+
+export const ASSIGN_FAILED_HTML ='⛔ Could not assign — try from the Munin dashboard.';
 
 export const ATTACHMENTS_NOT_SENT_HTML =
   '⛔ Attachments are not forwarded to customers yet — your file was <b>not sent</b>. Add the content as text, or send it from the dashboard.';

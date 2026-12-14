@@ -436,6 +436,33 @@ export class TeamsService implements CredentialTargetHandler {
     return toRouteDto(row, teams);
   }
 
+  async removeRoute(input: { routeId: string }): Promise<{ removed: true; id: string; purpose: string }> {
+    const ctx = getCurrentContext();
+    const integration = await this.requireIntegration();
+    const [route] = await ctx.db
+      .select()
+      .from(schema.teamsChannelRoutes)
+      .where(
+        and(
+          eq(schema.teamsChannelRoutes.id, input.routeId),
+          eq(schema.teamsChannelRoutes.integrationId, integration.id),
+        ),
+      )
+      .limit(1);
+    if (!route) {
+      throw new NotFoundException(
+        `teams_route_not_found: ${input.routeId} is not one of this org's Teams routes (see teams_get_status)`,
+      );
+    }
+    if (route.purpose === 'default' && !route.convChannelId) {
+      throw new BadRequestException(
+        'teams_invalid_routing: the default route cannot be removed — point it at another channel with teams_set_routing, or use teams_disconnect',
+      );
+    }
+    await ctx.db.delete(schema.teamsChannelRoutes).where(eq(schema.teamsChannelRoutes.id, route.id));
+    return { removed: true, id: route.id, purpose: route.purpose };
+  }
+
   async sendTest(): Promise<{ ok: true; teamsChannelId: string; activityId: string }> {
     const ctx = getCurrentContext();
     const integration = await this.requireIntegration();

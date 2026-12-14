@@ -13710,6 +13710,35 @@
     }
   },
   {
+    "name": "slack_remove_route",
+    "title": "Slack: Remove a route",
+    "description": "Remove one Slack channel route by id (the routes listed by slack_get_status). Use it to stop a purpose such as escalations from having its own channel — it then falls back as described in slack_set_routing — or to drop a per-source-channel override. The org's default route cannot be removed; repoint it with slack_set_routing instead. Existing threads stay where they are.",
+    "audiences": [
+      "admin"
+    ],
+    "scopes": [
+      "slack:write"
+    ],
+    "danger": "destructive",
+    "readOnly": false,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Route id from slack_get_status (integration.routes[].id)"
+        }
+      },
+      "required": [
+        "routeId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "slack_send_test_message",
     "title": "Slack: Send test message",
     "description": "Post a test message to the configured default Slack channel to verify the connection end-to-end. Fails with a specific error when the workspace is not connected, no default route is set, or the bot has not been invited to the channel.",
@@ -14543,6 +14572,35 @@
       },
       "required": [
         "teamsChannelId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "teams_remove_route",
+    "title": "Teams: Remove a route",
+    "description": "Remove one Teams channel route by id (the routes listed by teams_get_status). Use it to stop a purpose such as escalations from having its own channel — it then falls back as described in teams_set_routing — or to drop a per-source-channel override. The org's default route cannot be removed; repoint it with teams_set_routing instead. Existing threads stay where they are.",
+    "audiences": [
+      "admin"
+    ],
+    "scopes": [
+      "teams:write"
+    ],
+    "danger": "destructive",
+    "readOnly": false,
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Route id from teams_get_status (integration.routes[].id)"
+        }
+      },
+      "required": [
+        "routeId"
       ],
       "additionalProperties": false
     }

@@ -18,6 +18,10 @@ const UnlinkUserInput = z.object({
   slackUserId: z.string().min(1).max(32),
 });
 
+const RemoveRouteInput = z.object({
+  routeId: z.string().uuid().describe('Route id from slack_get_status (integration.routes[].id)'),
+});
+
 const SetRoutingInputSchema = z.object({
   slackChannelId: z
     .string()
@@ -108,6 +112,21 @@ export class SlackAdminTools {
   })
   setRouting(args: z.infer<typeof SetRoutingInputSchema>) {
     return this.slack.setRouting(args);
+  }
+
+  @McpTool({
+    name: 'slack_remove_route',
+    title: 'Slack: Remove a route',
+    description:
+      "Remove one Slack channel route by id (the routes listed by slack_get_status). Use it to stop a purpose such as escalations from having its own channel — it then falls back as described in slack_set_routing — or to drop a per-source-channel override. The org's default route cannot be removed; repoint it with slack_set_routing instead. Existing threads stay where they are.",
+    audiences: ['admin'],
+    scopes: ['slack:write'],
+    input: RemoveRouteInput,
+    readOnlyHint: false,
+    destructiveHint: true,
+  })
+  removeRoute(args: z.infer<typeof RemoveRouteInput>) {
+    return this.slack.removeRoute(args);
   }
 
   @McpTool({

@@ -1352,6 +1352,47 @@ function actionIds(blocks: unknown[] | undefined): string[] {
     expect(routes[0]!.slackChannelId).toBe('C_NEW');
   });
 
+  it('removes an approvals route and keeps the default route', async () => {
+    const api = new FakeSlackApi();
+    const service = new SlackService(db, api);
+    const approvals = await run(() =>
+      service.setRouting({ slackChannelId: 'C_APPROVALS_ONLY', purpose: 'approvals' }),
+    );
+    const removed = await run(() => service.removeRoute({ routeId: approvals.id }));
+    expect(removed).toEqual({ removed: true, id: approvals.id, purpose: 'approvals' });
+
+    const routes = await db
+      .select({ purpose: schema.slackChannelRoutes.purpose })
+      .from(schema.slackChannelRoutes)
+      .where(eq(schema.slackChannelRoutes.integrationId, integrationId));
+    expect(routes.map((r) => r.purpose)).toEqual(['default']);
+  });
+
+  it('refuses to remove the default route', async () => {
+    const api = new FakeSlackApi();
+    const service = new SlackService(db, api);
+    const [defaultRoute] = await db
+      .select({ id: schema.slackChannelRoutes.id })
+      .from(schema.slackChannelRoutes)
+      .where(
+        and(
+          eq(schema.slackChannelRoutes.integrationId, integrationId),
+          eq(schema.slackChannelRoutes.purpose, 'default'),
+        ),
+      );
+    await expect(run(() => service.removeRoute({ routeId: defaultRoute!.id }))).rejects.toThrow(
+      /slack_invalid_routing: the default route cannot be removed/,
+    );
+  });
+
+  it('reports a route id from another org as not found', async () => {
+    const api = new FakeSlackApi();
+    const service = new SlackService(db, api);
+    await expect(
+      run(() => service.removeRoute({ routeId: '00000000-0000-0000-0000-000000000000' })),
+    ).rejects.toThrow(/slack_route_not_found/);
+  });
+
   it('lists workspace channels across pages, sorted by name', async () => {
     const api = new FakeSlackApi();
     api.channelPages = [

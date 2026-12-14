@@ -10372,6 +10372,37 @@
         ]
       }
     },
+    "/v1/slack/routing/{routeId}": {
+      "delete": {
+        "operationId": "SlackController_removeRoute",
+        "parameters": [
+          {
+            "name": "routeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Slack"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/slack/test": {
       "post": {
         "operationId": "SlackController_sendTest",
@@ -10548,6 +10579,37 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Teams"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/teams/routing/{routeId}": {
+      "delete": {
+        "operationId": "TeamsController_removeRoute",
+        "parameters": [
+          {
+            "name": "routeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -17243,7 +17305,9 @@
             "type": "string",
             "enum": [
               "default",
-              "escalations"
+              "escalations",
+              "approvals",
+              "content"
             ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },

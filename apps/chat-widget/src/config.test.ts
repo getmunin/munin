@@ -36,7 +36,7 @@ describe('parseConfig', () => {
       locale: null,
       size: 'standard',
       fonts: 'bundled',
-      corners: 'square',
+      corners: 'rounded',
       colorScheme: 'auto',
       showHistory: true,
       nudge: null,
@@ -276,17 +276,18 @@ describe('parseConfig', () => {
     expect(defaultResult.config.colorScheme).toBe('auto');
   });
 
-  it('accepts corners=rounded and keeps square as the default', () => {
-    const rounded = makeScript({
+  it('defaults corners to rounded and keeps square as an explicit opt-out', () => {
+    const square = makeScript({
       'data-munin-host': 'https://h.example',
       'data-widget-key': 'mn_widget_x',
       'data-channel-id': 'c',
-      'data-munin-corners': 'rounded',
+      'data-munin-corners': 'square',
     });
-    const result = parseConfig(rounded);
+    const result = parseConfig(square);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.config.corners).toBe('rounded');
+    expect(result.config.corners).toBe('square');
+    expect(result.warnings.some((w) => w.attr === 'data-munin-corners')).toBe(false);
 
     const bare = makeScript({
       'data-munin-host': 'https://h.example',
@@ -296,10 +297,10 @@ describe('parseConfig', () => {
     const bareResult = parseConfig(bare);
     expect(bareResult.ok).toBe(true);
     if (!bareResult.ok) return;
-    expect(bareResult.config.corners).toBe('square');
+    expect(bareResult.config.corners).toBe('rounded');
   });
 
-  it('demotes invalid corners to square with a warning', () => {
+  it('demotes invalid corners to rounded with a warning', () => {
     const el = makeScript({
       'data-munin-host': 'https://h.example',
       'data-widget-key': 'mn_widget_x',
@@ -309,7 +310,7 @@ describe('parseConfig', () => {
     const result = parseConfig(el);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.config.corners).toBe('square');
+    expect(result.config.corners).toBe('rounded');
     expect(result.warnings.some((w) => w.attr === 'data-munin-corners')).toBe(true);
   });
 

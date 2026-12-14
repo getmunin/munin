@@ -1,10 +1,11 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { cn } from '@getmunin/ui';
 import { Figure } from './figure';
 import { Skeleton } from './skeleton';
+import { Link } from '../i18n-navigation';
 
 export type TrendTone = 'good' | 'bad' | 'neutral';
 
@@ -21,6 +22,8 @@ const TREND_TEXT: Record<TrendTone, string> = {
 };
 
 const TILE_SURFACE = 'flex flex-col rounded-panel bg-paper-deep px-7 py-6 dark:bg-secondary';
+const TILE_LINK =
+  'group outline-none transition-colors duration-fast ease-munin hover:bg-paper-deeper focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:hover:bg-white/[0.1]';
 
 export function StatTileGrid({
   columns = 3,
@@ -52,6 +55,7 @@ export function StatTile({
   trend,
   note,
   sparkline,
+  href,
 }: {
   label: ReactNode;
   meta?: ReactNode;
@@ -60,14 +64,22 @@ export function StatTile({
   trend?: StatTrend;
   note?: ReactNode;
   sparkline?: { values: number[]; tone: TrendTone };
+  href?: string;
 }) {
   const Arrow = trend?.direction === 'down' ? ArrowDownRight : ArrowUpRight;
-  return (
-    <div className={TILE_SURFACE}>
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-4">
         <p className="min-w-0 pt-1 text-base text-ink-mute">
           {label}
           {meta ? <span className="whitespace-nowrap text-[13px]"> · {meta}</span> : null}
+          {href ? (
+            <ChevronRight
+              aria-hidden
+              className="ml-0.5 inline size-4 -translate-y-px align-middle transition-transform duration-fast ease-munin group-hover:translate-x-0.5"
+              strokeWidth={2}
+            />
+          ) : null}
         </p>
         {sparkline ? <Sparkline values={sparkline.values} tone={sparkline.tone} /> : null}
       </div>
@@ -90,8 +102,16 @@ export function StatTile({
           {note}
         </p>
       ) : null}
-    </div>
+    </>
   );
+  if (href) {
+    return (
+      <Link href={href} className={cn(TILE_SURFACE, TILE_LINK)}>
+        {body}
+      </Link>
+    );
+  }
+  return <div className={TILE_SURFACE}>{body}</div>;
 }
 
 export function StatTileSkeleton({ sparkline = false }: { sparkline?: boolean }) {

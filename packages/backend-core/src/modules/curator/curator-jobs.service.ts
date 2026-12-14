@@ -95,6 +95,7 @@ export interface FailInput {
   retryable?: boolean;
   code?: string;
   failedStep?: string;
+  totalTokens?: number;
 }
 
 @Injectable()
@@ -231,6 +232,7 @@ export class CuratorJobsService {
         lastReplyText: input.replyText ?? null,
         lastToolCalls: input.toolCalls ?? null,
         lastTotalTokens: input.totalTokens ?? null,
+        spentTokens: sql`${schema.curatorJobs.spentTokens} + ${input.totalTokens ?? 0}`,
         doneAt: new Date(),
         updatedAt: new Date(),
       })
@@ -275,6 +277,7 @@ export class CuratorJobsService {
         lastError: redactQueryParams(input.error).slice(0, 4000),
         lastErrorCode: input.code ?? null,
         failedStep: input.failedStep ?? null,
+        spentTokens: sql`${schema.curatorJobs.spentTokens} + ${input.totalTokens ?? 0}`,
         updatedAt: new Date(),
       })
       .where(eq(schema.curatorJobs.id, input.id))
@@ -434,6 +437,7 @@ function rowFromSql(raw: Record<string, unknown>): Row {
     lastReplyText: (raw.last_reply_text as string | null) ?? null,
     lastToolCalls: raw.last_tool_calls != null ? Number(raw.last_tool_calls) : null,
     lastTotalTokens: raw.last_total_tokens != null ? Number(raw.last_total_tokens) : null,
+    spentTokens: Number(raw.spent_tokens ?? 0),
     progress: (raw.progress as WebImportProgress | null) ?? null,
     createdAt: raw.created_at as Date,
     updatedAt: raw.updated_at as Date,

@@ -3,6 +3,7 @@ import { mount, type UiController } from './ui.ts';
 import type { ListedMessage, ConversationSummary } from './api.ts';
 import type { WidgetConfig } from './config.ts';
 import strings from './strings/en.ts';
+import nb from './strings/nb.ts';
 
 const baseConfig: WidgetConfig = {
   host: 'https://munin.example',
@@ -145,7 +146,8 @@ describe('ui: mount + lifecycle', () => {
   it('renders the configured greeting and eyebrow on the welcome screen', () => {
     controller = mount(baseConfig, strings, { onSend: () => {}, onTypingIntent: () => {} });
     ($('.launcher')).click();
-    expect($('.welcome-eyebrow').textContent).toBe('Powered by Munin');
+    expect($('.welcome-eyebrow').hidden).toBe(true);
+    expect($('.welcome .footer-credit').textContent).toBe('Powered by Munin');
     const h1 = $('.welcome-h1');
     expect(h1.textContent).toMatch(/Hi there\.\s*How can we help\?/);
     expect(h1.querySelector('em')?.textContent).toBe('How can we help?');
@@ -755,11 +757,12 @@ describe('ui: product list component', () => {
     expect($('.pcard-media .pcard-price').textContent).not.toBe('');
   });
 
-  it('gives the card its own surface and darkens border and arrow together on hover', () => {
+  it('gives the card its own borderless surface and darkens fill and arrow together on hover', () => {
     controller!.addMessages([productMsg([fjell])]);
     const css = $('style').textContent ?? '';
     expect(css).toMatch(/\.pcard \{[^}]*background:\s*var\(--munin-paper-deep\)/);
-    expect(css).toMatch(/a\.pcard:hover \{[^}]*border-color:\s*var\(--munin-ink\)/);
+    expect(css).toMatch(/a\.pcard:hover \{[^}]*background:\s*var\(--munin-paper-deeper\)/);
+    expect(/\.pcard \{([^}]*)\}/.exec(css)?.[1] ?? '').not.toMatch(/border:/);
     expect(css).toMatch(/a\.pcard:hover \.pcard-arrow,\s*a\.pcard:focus-visible \.pcard-arrow \{[^}]*stroke:\s*var\(--munin-ink\)/);
   });
 
@@ -834,7 +837,7 @@ describe('ui: font modes', () => {
     expect(document.getElementById('munin-widget-fonts')).toBeNull();
   });
 
-  it('fonts=bundled keeps the designed serif/mono stack and registers the faces', () => {
+  it('fonts=bundled keeps the designed sans/mono stack and registers the faces', () => {
     controller = mount({ ...baseConfig, fonts: 'bundled' }, strings, {
       onSend: () => {},
       onTypingIntent: () => {},
@@ -843,7 +846,9 @@ describe('ui: font modes', () => {
     expect(host.style.fontFamily).toBe('');
     const css = $('style').textContent ?? '';
     expect(css).not.toMatch(/font-family:\s*inherit/);
-    expect(css).toMatch(/--munin-serif:\s*'Munin Serif'/);
+    expect(css).toMatch(/--munin-sans:\s*'Munin Sans'/);
+    expect(css).toMatch(/--munin-mono:\s*'Munin Mono'/);
+    expect(css).not.toMatch(/--munin-serif/);
     expect(document.getElementById('munin-widget-fonts')).not.toBeNull();
   });
 });
@@ -865,7 +870,7 @@ describe('ui: launcher colors', () => {
       onTypingIntent: () => {},
     });
     expect(root().style.getPropertyValue('--munin-launcher')).toBe('#6E2BD9');
-    expect(root().style.getPropertyValue('--munin-launcher-fg')).toBe('#FBFAF7');
+    expect(root().style.getPropertyValue('--munin-launcher-fg')).toBe('#FFFFFF');
   });
 
   it('flips the icon to ink on a light launcher bubble', () => {
@@ -873,7 +878,7 @@ describe('ui: launcher colors', () => {
       onSend: () => {},
       onTypingIntent: () => {},
     });
-    expect(root().style.getPropertyValue('--munin-launcher-fg')).toBe('#0F1419');
+    expect(root().style.getPropertyValue('--munin-launcher-fg')).toBe('#0D0D0D');
   });
 
   it('an explicit icon color wins over the readable default', () => {
@@ -891,13 +896,47 @@ describe('ui: launcher colors', () => {
     expect(root().style.getPropertyValue('--munin-badge-fg')).toBe('');
   });
 
+  it('inverts the unread badge when a dark theme color would vanish into the default ink launcher', () => {
+    controller = mount({ ...baseConfig, themeColor: '#0B1F3A' }, strings, {
+      onSend: () => {},
+      onTypingIntent: () => {},
+    });
+    expect(root().style.getPropertyValue('--munin-badge')).toBe('#FFFFFF');
+    expect(root().style.getPropertyValue('--munin-badge-fg')).toBe('#0D0D0D');
+  });
+
+  it('rings a filled control only in the scheme where the theme color melts into the panel', () => {
+    const ring = (name: string): string =>
+      document.querySelector<HTMLElement>('[data-munin-widget]')!.style.getPropertyValue(name);
+    controller = mount({ ...baseConfig, themeColor: '#FFE066' }, strings, {
+      onSend: () => {},
+      onTypingIntent: () => {},
+    });
+    expect(ring('--munin-fill-ring-light')).toMatch(/^#[0-9A-F]{6}$/i);
+    expect(ring('--munin-fill-ring-dark')).toBe('transparent');
+    controller.destroy();
+    controller = mount({ ...baseConfig, themeColor: '#0B1F3A' }, strings, {
+      onSend: () => {},
+      onTypingIntent: () => {},
+    });
+    expect(ring('--munin-fill-ring-light')).toBe('transparent');
+    expect(ring('--munin-fill-ring-dark')).toMatch(/^#[0-9A-F]{6}$/i);
+    controller.destroy();
+    controller = mount({ ...baseConfig, themeColor: '#0059DE' }, strings, {
+      onSend: () => {},
+      onTypingIntent: () => {},
+    });
+    expect(ring('--munin-fill-ring-light')).toBe('transparent');
+    expect(ring('--munin-fill-ring-dark')).toBe('transparent');
+  });
+
   it('inverts the unread badge against a custom launcher so it never blends into a launcher that shares the theme color', () => {
     controller = mount(
       { ...baseConfig, themeColor: '#4577F6', launcherColor: '#4577F6' },
       strings,
       { onSend: () => {}, onTypingIntent: () => {} },
     );
-    expect(root().style.getPropertyValue('--munin-badge')).toBe('#0F1419');
+    expect(root().style.getPropertyValue('--munin-badge')).toBe('#0D0D0D');
     expect(root().style.getPropertyValue('--munin-badge-fg')).toBe('#4577F6');
   });
 
@@ -917,8 +956,8 @@ describe('ui: launcher colors', () => {
       onTypingIntent: () => {},
     });
     expect(root().style.getPropertyValue('--munin-theme')).toBe('#4577F6');
-    expect(root().style.getPropertyValue('--munin-theme-fill')).toBe('#3F6CE0');
-    expect(root().style.getPropertyValue('--munin-theme-fg')).toBe('#FBFAF7');
+    expect(root().style.getPropertyValue('--munin-theme-fill')).toBe('#416FE6');
+    expect(root().style.getPropertyValue('--munin-theme-fg')).toBe('#FFFFFF');
   });
 
   it('recolors only the icon when just an icon color is given', () => {
@@ -935,7 +974,7 @@ describe('ui: launcher colors', () => {
       onSend: () => {},
       onTypingIntent: () => {},
     });
-    expect(root().style.getPropertyValue('--munin-theme-fg')).toBe('#0F1419');
+    expect(root().style.getPropertyValue('--munin-theme-fg')).toBe('#0D0D0D');
   });
 });
 
@@ -956,7 +995,7 @@ describe('ui: header color', () => {
       onTypingIntent: () => {},
     });
     expect(root().style.getPropertyValue('--munin-header')).toBe('#6E2BD9');
-    expect(root().style.getPropertyValue('--munin-header-fg')).toBe('#FBFAF7');
+    expect(root().style.getPropertyValue('--munin-header-fg')).toBe('#FFFFFF');
   });
 
   it('flips the header text to ink on a light header color', () => {
@@ -964,7 +1003,7 @@ describe('ui: header color', () => {
       onSend: () => {},
       onTypingIntent: () => {},
     });
-    expect(root().style.getPropertyValue('--munin-header-fg')).toBe('#0F1419');
+    expect(root().style.getPropertyValue('--munin-header-fg')).toBe('#0D0D0D');
   });
 });
 
@@ -1017,7 +1056,7 @@ describe('ui: color scheme', () => {
     const dark = /:host\(\[data-scheme='dark'\]\) \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(dark).not.toBe('');
 
-    expect(css).toMatch(/--munin-chrome-danger:\s*#F87171/);
+    expect(css).toMatch(/--munin-chrome-danger:\s*#FF5570/);
     expect(dark).not.toMatch(/--munin-chrome-danger/);
     expect(css).not.toMatch(/#B91C1C; animation: none/);
     expect(css).toMatch(/\.voice-banner\[data-state='error'\][^\n]*var\(--munin-chrome-danger\)/);
@@ -1025,15 +1064,15 @@ describe('ui: color scheme', () => {
 
     expect(css).toMatch(/\.pcard-shot \{[^}]*background:\s*var\(--munin-shot\)/);
     expect(css).toMatch(/--munin-shot:\s*#FFFFFF/);
-    expect(dark).toMatch(/--munin-shot:\s*#E8E4DC/);
+    expect(dark).toMatch(/--munin-shot:\s*#E5E5E5/);
   });
 
   it('gives the panel edge a token so dark mode can invert it', () => {
     controller = mount(baseConfig, strings, { onSend: () => {}, onTypingIntent: () => {} });
     const css = $('style').textContent ?? '';
     expect(css).toMatch(/inset 0 0 0 1px var\(--munin-edge\)/);
-    expect(css).toMatch(/--munin-edge:\s*rgba\(15, 20, 25, 0\.08\)/);
-    expect(css).toMatch(/--munin-edge:\s*rgba\(255, 255, 255, 0\.14\)/);
+    expect(css).toMatch(/--munin-edge:\s*rgba\(13, 13, 13, 0\.08\)/);
+    expect(css).toMatch(/--munin-edge:\s*rgba\(229, 229, 229, 0\.11\)/);
   });
 });
 
@@ -1222,5 +1261,362 @@ describe('ui: nudge', () => {
       scrollTo(5000);
       expect(controller.isNudgeVisible()).toBe(true);
     });
+  });
+});
+
+describe('ui: keyboard and screen-reader support', () => {
+  const past: ConversationSummary[] = [
+    {
+      id: 'a',
+      sessionId: 's1',
+      title: 'Order 1042',
+      preview: 'On its way',
+      status: 'snoozed',
+      handedOver: false,
+      lastMessageAt: '2026-01-01T00:00:00Z',
+    },
+  ];
+  const withImage = msg({
+    id: 'm1',
+    role: 'end_user',
+    body: 'See this',
+    attachments: [
+      {
+        id: 'at1',
+        name: 'jacket.png',
+        mime: 'image/png',
+        sizeBytes: 10,
+        width: 100,
+        height: 100,
+        deleted: false,
+        url: 'https://cdn.example/jacket.png',
+        thumbnailUrl: 'https://cdn.example/jacket-thumb.png',
+      },
+    ],
+  });
+
+  function mountWith(config: Partial<WidgetConfig> = {}, locale = strings): UiController {
+    controller = mount({ ...baseConfig, ...config }, locale, {
+      onSend: () => {},
+      onTypingIntent: () => {},
+    });
+    return controller;
+  }
+
+  function press(key: string, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    (shadowRoot().activeElement ?? $('.root')).dispatchEvent(event);
+    return event;
+  }
+
+  function matchViewport(matches: boolean): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('tags the host with the locale so a screen reader switches voice for the widget', () => {
+    mountWith({ locale: 'nb' }, nb);
+    expect(document.querySelector('[data-munin-widget]')?.getAttribute('lang')).toBe('nb');
+  });
+
+  it('moves focus to the start button when the panel opens on the welcome screen', () => {
+    const c = mountWith();
+    c.setPastConversations(past);
+    $('.launcher').focus();
+    $('.launcher').click();
+    expect(shadowRoot().activeElement).toBe($('.cta'));
+  });
+
+  it('hands focus back to the launcher when the panel closes', () => {
+    const c = mountWith();
+    c.setPastConversations(past);
+    $('.launcher').click();
+    $('[data-act="close"]').click();
+    expect(shadowRoot().activeElement).toBe($('.launcher'));
+  });
+
+  it('leaves focus alone when the panel is closed from outside the widget', () => {
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    const c = mountWith();
+    c.open();
+    outside.focus();
+    c.close();
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it('keeps focus in the panel when Back returns to the welcome screen', () => {
+    const c = mountWith();
+    c.setPastConversations(past);
+    $('.launcher').click();
+    c.setView('chat');
+    $('.back-btn').focus();
+    $('.back-btn').click();
+    expect(shadowRoot().activeElement).toBe($('.cta'));
+  });
+
+  it('closes the panel on Escape and swallows the key so the page does not react too', () => {
+    const c = mountWith();
+    const onPageKey = vi.fn();
+    document.addEventListener('keydown', onPageKey);
+    $('.launcher').click();
+    const event = press('Escape');
+    document.removeEventListener('keydown', onPageKey);
+    expect(c.isOpen()).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onPageKey).not.toHaveBeenCalled();
+  });
+
+  it('opens the image viewer as a named dialog, focuses Close, and returns focus to the thumbnail', () => {
+    const c = mountWith();
+    $('.launcher').click();
+    c.addMessages([withImage]);
+    const thumb = $('.msg-att');
+    thumb.click();
+    const lightbox = $('.lightbox');
+    expect(lightbox.hidden).toBe(false);
+    expect(lightbox.getAttribute('role')).toBe('dialog');
+    expect(lightbox.getAttribute('aria-label')).toBe('jacket.png');
+    expect(shadowRoot().activeElement).toBe($('.lightbox-close'));
+    press('Escape');
+    expect(lightbox.hidden).toBe(true);
+    expect(c.isOpen()).toBe(true);
+    expect(shadowRoot().activeElement).toBe(thumb);
+  });
+
+  it('holds Tab on the Close button while the image viewer is open', () => {
+    const c = mountWith();
+    $('.launcher').click();
+    c.addMessages([withImage]);
+    $('.msg-att').click();
+    const event = press('Tab');
+    expect(event.defaultPrevented).toBe(true);
+    expect(shadowRoot().activeElement).toBe($('.lightbox-close'));
+  });
+
+  it('marks the panel modal and wraps Tab inside it when it covers the screen', () => {
+    matchViewport(true);
+    const c = mountWith();
+    c.setPastConversations(past);
+    $('.launcher').click();
+    expect($('.panel').getAttribute('aria-modal')).toBe('true');
+    const lastStop = $('.welcome .footer-credit a');
+    lastStop.focus();
+    press('Tab');
+    expect(shadowRoot().activeElement).toBe($('[data-act="close"]'));
+    press('Tab', { shiftKey: true });
+    expect(shadowRoot().activeElement).toBe(lastStop);
+  });
+
+  it('lets Tab leave the panel when it floats over the page', () => {
+    matchViewport(false);
+    const c = mountWith();
+    c.setPastConversations(past);
+    $('.launcher').click();
+    expect($('.panel').hasAttribute('aria-modal')).toBe(false);
+    $('.past-row').focus();
+    expect(press('Tab').defaultPrevented).toBe(false);
+  });
+
+  it('puts the unread count in the launcher name and takes it out again', () => {
+    const c = mountWith();
+    c.setLauncherUnread(3);
+    expect($('.launcher').getAttribute('aria-label')).toBe('Open chat, 3 unread');
+    expect($('.launcher-badge').getAttribute('aria-hidden')).toBe('true');
+    c.setLauncherUnread(0);
+    expect($('.launcher').getAttribute('aria-label')).toBe('Open chat');
+  });
+
+  it('names the email field and ties a save failure to it', () => {
+    const c = mountWith();
+    $('.launcher').click();
+    c.showEmailCard();
+    const input = $<HTMLInputElement>('.card-form input');
+    expect(input.getAttribute('aria-label')).toBe('Email address');
+    c.setEmailFailed();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe($('.card-error').id);
+    input.value = 'kari@example.com';
+    $('.card-form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('writes the conversation status in the widget language', () => {
+    const c = mountWith({ locale: 'nb' }, nb);
+    c.setPastConversations(past);
+    expect($('.past-row .tag').textContent).toBe('Utsatt');
+  });
+
+  it('announces typing through a status region that always exists', () => {
+    const c = mountWith();
+    $('.launcher').click();
+    const status = $('.typing-status');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('');
+    c.setAgentTyping(true);
+    expect(status.textContent).toBe('Agent is typing');
+    expect($('.bubble.typing').parentElement?.getAttribute('aria-hidden')).toBe('true');
+    c.setAgentTyping(false);
+    expect(status.textContent).toBe('');
+  });
+
+  it('names each call control by its visible text', () => {
+    mountWith();
+    for (const selector of ['.voice-trigger', '.voice-banner', '.voice-call-min', '.voice-call-btn-end', '.nudge-message']) {
+      expect($(selector).hasAttribute('aria-label'), selector).toBe(false);
+    }
+    expect($('.voice-mute-btn').hasAttribute('aria-pressed')).toBe(false);
+    expect($('.voice-call-status-label').getAttribute('role')).toBe('status');
+  });
+
+  it('moves focus between the call screen and its banner as the call is minimised and resumed', () => {
+    const c = mountWith();
+    $('.launcher').click();
+    c.setVoiceAvailable(true);
+    $('.voice-trigger').focus();
+    c.setVoiceState('connecting');
+    expect(shadowRoot().activeElement).toBe($('.voice-call-min'));
+    press('Escape');
+    expect($('.voice-call').hidden).toBe(true);
+    expect(shadowRoot().activeElement).toBe($('.voice-banner'));
+    $('.voice-banner').click();
+    expect(shadowRoot().activeElement).toBe($('.voice-call-min'));
+    c.setVoiceState('idle');
+    expect(shadowRoot().activeElement).toBe($('.voice-trigger'));
+  });
+
+  it('dismisses the nudge on Escape and reports it like the close button', () => {
+    const onNudgeDismiss = vi.fn();
+    controller = mount(baseConfig, strings, {
+      onSend: () => {},
+      onTypingIntent: () => {},
+      onNudgeDismiss,
+    });
+    controller.showNudge('Need a hand?');
+    $('.nudge-input').focus();
+    press('Escape');
+    expect(controller.isNudgeVisible()).toBe(false);
+    expect(onNudgeDismiss).toHaveBeenCalledTimes(1);
+    expect(shadowRoot().activeElement).toBe($('.launcher'));
+  });
+});
+
+describe('ui: layout that holds while content loads', () => {
+  const photo = (id: string, width: number | null, height: number | null) =>
+    msg({
+      id,
+      role: 'end_user',
+      body: 'See this',
+      attachments: [
+        {
+          id: `att-${id}`,
+          name: 'jacket.png',
+          mime: 'image/png',
+          sizeBytes: 10,
+          width,
+          height,
+          deleted: false,
+          url: 'https://cdn.example/jacket.png',
+          thumbnailUrl: 'https://cdn.example/jacket-thumb.png',
+        },
+      ],
+    });
+
+  const teammate = {
+    id: 'a',
+    subject: 'Rain shells',
+    status: 'open',
+    handedOver: true,
+    assigneeName: 'Kari Nordmann',
+    agentName: 'Munin',
+    contactEmail: null,
+  };
+
+  function openChat(): UiController {
+    controller = mount(baseConfig, strings, { onSend: () => {}, onTypingIntent: () => {} });
+    $('.launcher').click();
+    return controller;
+  }
+
+  function fakeScrollHeight(el: HTMLElement, height: number): void {
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, value: height });
+    Object.defineProperty(el, 'clientHeight', { configurable: true, value: 300 });
+  }
+
+  it('reserves the thumbnail box from the known image size so the list does not jump on load', () => {
+    const c = openChat();
+    c.addMessages([photo('wide', 640, 480), photo('small', 90, 60), photo('unknown', null, null)]);
+    const [wide, small, unknown] = $$('.msg-att img');
+    expect([wide!.getAttribute('width'), wide!.getAttribute('height')]).toEqual(['180', '135']);
+    expect([small!.getAttribute('width'), small!.getAttribute('height')]).toEqual(['90', '60']);
+    expect(unknown!.hasAttribute('width')).toBe(false);
+  });
+
+  it('follows the bottom when an image finishes loading under the newest message', () => {
+    const c = openChat();
+    c.addMessages([photo('a', null, null)]);
+    const list = $('.messages');
+    fakeScrollHeight(list, 900);
+    $('.msg-att img').dispatchEvent(new Event('load'));
+    expect(list.scrollTop).toBe(900);
+  });
+
+  it('leaves the list where it is when the visitor has scrolled up to read', () => {
+    const c = openChat();
+    c.addMessages([photo('a', null, null)]);
+    const list = $('.messages');
+    fakeScrollHeight(list, 900);
+    list.scrollTop = 600;
+    list.dispatchEvent(new Event('scroll'));
+    list.scrollTop = 200;
+    list.dispatchEvent(new Event('scroll'));
+    fakeScrollHeight(list, 1200);
+    $('.msg-att img').dispatchEvent(new Event('load'));
+    expect(list.scrollTop).toBe(200);
+  });
+
+  it('splits the teammate line so the reply time can drop off instead of wrapping', () => {
+    const c = openChat();
+    c.setConversation(teammate);
+    expect($('.chat-sub-lead').textContent).toBe('Kari Nordmann');
+    expect($('.chat-sub-rest').textContent).toBe(' · typically replies in a few minutes');
+    c.setConversation({ ...teammate, handedOver: false, assigneeName: null });
+    expect($('.chat-sub-lead').textContent).toBe('Online now');
+    expect($$('.chat-sub-rest')).toHaveLength(0);
+  });
+
+  it('says how replies arrive once on the welcome screen', () => {
+    controller = mount(baseConfig, strings, { onSend: () => {}, onTypingIntent: () => {} });
+    expect($$('.welcome-status')).toHaveLength(0);
+    expect($('.cta-sub').textContent).toBe("We'll get an agent on it right away.");
+  });
+
+  it('shows the voice explainer only while the call connects', () => {
+    const c = openChat();
+    c.setVoiceState('connecting');
+    expect($('.voice-call-hint').hidden).toBe(false);
+    c.setVoiceState('listening');
+    expect($('.voice-call-hint').hidden).toBe(true);
+  });
+
+  it('puts the initials of whoever is on the call in the avatar, and the mark when nobody is named', () => {
+    const c = openChat();
+    c.setVoiceCallWho('Kari Nordmann');
+    expect($('.voice-call-avatar').textContent).toBe('KN');
+    expect($('.voice-call-avatar').classList.contains('initials')).toBe(true);
+    c.setVoiceCallWho('Munin');
+    expect($('.voice-call-avatar').textContent).toBe('M');
+    c.setVoiceCallWho('');
+    expect($('.voice-call-avatar').querySelector('svg')).not.toBeNull();
+    expect($('.voice-call-avatar').classList.contains('initials')).toBe(false);
   });
 });

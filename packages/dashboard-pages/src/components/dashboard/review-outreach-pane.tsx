@@ -14,6 +14,7 @@ import { MoreActionsSheet, MoreActionsTrigger } from './pane-more-actions';
 import { MetaArrow } from './meta-arrow';
 import { PaneNotice } from './pane-notice';
 import { ContactLine } from './contact-line';
+import { formatPhoneNumber } from '../../lib/format-phone';
 import { ContactLink } from '../contacts/contact-link';
 
 export type OutreachQueueItem = {
@@ -198,7 +199,9 @@ export function ReviewOutreachPane({
               </>
             ) : null}
           </h2>
-          {isEmail ? null : <ContactLine address={destination} />}
+          {isEmail ? null : (
+            <ContactLine address={destination ? formatPhoneNumber(destination) : null} />
+          )}
         </header>
 
         {destination ? null : <PaneNotice>{t(isEmail ? 'noEmail' : 'noPhone')}</PaneNotice>}
@@ -274,7 +277,9 @@ export function ReviewOutreachPane({
             <div className="flex items-center gap-3 border-b border-rule-soft bg-paper-deep px-4 py-2.5 dark:border-rule-on-dark dark:bg-secondary">
               <EnvelopeLabel>{isVoice ? t('callsFrom') : t('textsFrom')}</EnvelopeLabel>
               <span className="text-[13px] text-ink dark:text-foreground">
-                {proposal.delivery?.sender ?? t('senderUnknown')}
+                {proposal.delivery?.sender
+                  ? formatPhoneNumber(proposal.delivery.sender)
+                  : t('senderUnknown')}
               </span>
               {!isVoice ? (
                 <span className="ml-auto text-[13px] font-medium text-ink-mute">

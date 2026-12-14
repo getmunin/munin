@@ -7,7 +7,7 @@ export function DashboardChrome({ children }: { children: React.ReactNode }) {
   const brand = membership?.name?.trim() || 'Munin';
 
   return (
-    <DashboardShell brand={brand} withConfirmDialog>
+    <DashboardShell brand={brand} orgLogoUrl={membership?.logoUrl} withConfirmDialog>
       {children}
     </DashboardShell>
   );

@@ -18,6 +18,17 @@ export function DocsShell({
   const pathname = usePathname();
   const section = sectionFromPath(pathname);
   const stuckRef = useRef<HTMLDivElement>(null);
+  const switcherRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = switcherRef.current;
+    const active = nav?.querySelector<HTMLElement>('a.active');
+    if (!nav || !active) return;
+    const left = active.offsetLeft - nav.offsetLeft;
+    if (left < nav.scrollLeft || left + active.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+      nav.scrollLeft = left - 16;
+    }
+  }, [section]);
 
   useEffect(() => {
     const el = stuckRef.current;
@@ -42,39 +53,37 @@ export function DocsShell({
     <div className="docs">
       <div className="docs-stuck" ref={stuckRef}>
       <header className="docs-topbar">
-        <Link href="/" className="mark" aria-label="Munin">
-          <Image src="/munin-logo.png" alt="Munin" width={28} height={28} priority />
-        </Link>
-        <div className="sep" aria-hidden />
-        <div className="org-name">Munin developer portal</div>
-        <div className="spacer" />
-        <DashboardLink className="docs-btn primary" href="/dashboard/settings/api-keys">
-          Get a key →
-        </DashboardLink>
-      </header>
-
-      <nav className="docs-switcher">
-        <Link className={section === 'started' ? 'active' : ''} href="/docs">
-          Get <em>started</em>
-        </Link>
-        <Link className={section === 'guides' ? 'active' : ''} href="/docs/guides">
-          <em>Guides</em>
-          <span className="ct">{counts.guides}</span>
-        </Link>
-        <Link className={section === 'rest' ? 'active' : ''} href="/docs/rest">
-          REST <em>API</em>
-          <span className="ct">{counts.rest}</span>
-        </Link>
-        <Link className={section === 'mcp' ? 'active' : ''} href="/docs/mcp">
-          <em>MCP</em> Tools
-          <span className="ct">{counts.mcp}</span>
-        </Link>
-        <Link className={section === 'skills' ? 'active' : ''} href="/docs/skills">
-          <em>Skills</em> Library
-          <span className="ct">{counts.skills}</span>
+        <Link href="/" className="mark">
+          <Image src="/munin-logo.png" alt="" width={28} height={28} priority />
+          <span className="org-name">Munin developer portal</span>
         </Link>
         <div className="spacer" />
         <DocsSearch index={searchIndex} />
+        <DashboardLink className="docs-btn primary" href="/dashboard/settings/api-keys">
+          Get a key
+        </DashboardLink>
+      </header>
+
+      <nav className="docs-switcher" aria-label="Documentation sections" ref={switcherRef}>
+        <Link className={section === 'started' ? 'active' : ''} aria-current={section === 'started' ? 'page' : undefined} href="/docs">
+          Get started
+        </Link>
+        <Link className={section === 'guides' ? 'active' : ''} aria-current={section === 'guides' ? 'page' : undefined} href="/docs/guides">
+          Guides
+          <span className="ct">{counts.guides}</span>
+        </Link>
+        <Link className={section === 'rest' ? 'active' : ''} aria-current={section === 'rest' ? 'page' : undefined} href="/docs/rest">
+          REST API
+          <span className="ct">{counts.rest}</span>
+        </Link>
+        <Link className={section === 'mcp' ? 'active' : ''} aria-current={section === 'mcp' ? 'page' : undefined} href="/docs/mcp">
+          MCP tools
+          <span className="ct">{counts.mcp}</span>
+        </Link>
+        <Link className={section === 'skills' ? 'active' : ''} aria-current={section === 'skills' ? 'page' : undefined} href="/docs/skills">
+          Skills library
+          <span className="ct">{counts.skills}</span>
+        </Link>
       </nav>
       </div>
 

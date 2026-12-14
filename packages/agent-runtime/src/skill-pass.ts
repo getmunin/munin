@@ -2,6 +2,7 @@ import { redactQueryParams } from '@getmunin/core';
 import type { PinnedToolArgs } from '@getmunin/types';
 import { assistantNamePreamble } from './conversation-handler.ts';
 import { classifyProviderError, type ProviderErrorCode } from './providers/transport.ts';
+import { defaultProvider } from './providers/default-provider.ts';
 import { runAgent } from './runtime.ts';
 import type {
   ConversationAttachment,
@@ -60,6 +61,7 @@ export type SkillPassResult =
       error?: string;
       code?: ProviderErrorCode;
       failedStep?: string;
+      totalTokens?: number;
     };
 
 export async function runSkillPass(opts: SkillPassOptions): Promise<SkillPassResult> {
@@ -92,6 +94,14 @@ export async function runSkillPass(opts: SkillPassOptions): Promise<SkillPassRes
   const allowed = withAllowedTools(opts.mcp, opts.allowedTools);
   const mcp = opts.pinnedArgs ? withPinnedArgs(allowed, opts.pinnedArgs) : allowed;
 
+  let spentTokens = 0;
+  const baseProvider = opts.providerImpl ?? defaultProvider;
+  const provider: Provider = async (args) => {
+    const response = await baseProvider(args);
+    spentTokens += response.usage?.total_tokens ?? 0;
+    return response;
+  };
+
   try {
     const reply = await runAgent({
       config: {
@@ -112,7 +122,7 @@ export async function runSkillPass(opts: SkillPassOptions): Promise<SkillPassRes
         },
       ],
       mcp,
-      provider: opts.providerImpl,
+      provider,
     });
     return {
       ok: true,
@@ -131,9 +141,15 @@ export async function runSkillPass(opts: SkillPassOptions): Promise<SkillPassRes
         code: classified.code,
         error: classified.message,
         failedStep: 'run_agent',
+        ...(spentTokens > 0 ? { totalTokens: spentTokens } : {}),
       };
     }
-    return { ok: false, skipped: 'agent_error', error: classified.message };
+    return {
+      ok: false,
+      skipped: 'agent_error',
+      error: classified.message,
+      ...(spentTokens > 0 ? { totalTokens: spentTokens } : {}),
+    };
   }
 }
 

@@ -25,6 +25,7 @@ import { useTranslateError } from '../i18n/translate-error';
 import { LoadFailed } from '../components/load-failed';
 import { Skeleton } from '../components/skeleton';
 import { EmptyCallout } from '../components/empty-callout';
+import { ConsoleEmptyText } from '../components/console-empty';
 import { StatTile, StatTileGrid } from '../components/stat-tile';
 import { useLoadGate } from '../lib/use-load-gate';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
@@ -98,55 +99,58 @@ function JourneyList() {
     <div className="flex min-h-full flex-col">
       <ConsoleHero eyebrow={t('eyebrow')} title={t.rich('title', { em: (c) => <em>{c}</em> })} lede={t('subtitle')} />
       <section className="flex-1 space-y-4 px-5 pb-10 pt-1 md:px-8">
-        {items !== null && items.length === 0 ? (
-          <EmptyCallout title={t('emptyTitle')} body={t('emptyBody')} />
-        ) : (
-          <div className="-mx-5 overflow-x-auto px-2 md:-mx-3 md:px-0">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b-[1px] border-rule-soft text-left dark:border-rule-on-dark">
-                  <Th className="pl-3">{t('table.name')}</Th>
-                  <Th>{t('table.status')}</Th>
-                  <Th className="hidden md:table-cell">{t('table.versions')}</Th>
-                  <Th className="pr-3">{t('table.updated')}</Th>
+        <div className="-mx-5 overflow-x-auto px-2 md:-mx-3 md:px-0">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b-[1px] border-rule-soft text-left dark:border-rule-on-dark">
+                <Th className="pl-3">{t('table.name')}</Th>
+                <Th>{t('table.status')}</Th>
+                <Th className="hidden md:table-cell">{t('table.versions')}</Th>
+                <Th className="pr-3">{t('table.updated')}</Th>
+              </tr>
+            </thead>
+            <tbody aria-busy={items === null}>
+              {items === null && <JourneyRowsSkeleton />}
+              {items !== null && items.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-5 pl-3">
+                    <ConsoleEmptyText title={t('emptyTitle')} body={t('emptyBody')} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody aria-busy={items === null}>
-                {items === null && <JourneyRowsSkeleton />}
-                {items?.map((j) => (
-                  <tr
-                    key={j.id}
-                    onClick={(e) => {
-                      if ((e.target as HTMLElement).closest('a')) return;
-                      if (window.getSelection()?.toString()) return;
-                      router.push(`/dashboard/journeys/${j.id}`);
-                    }}
-                    className="group/row cursor-pointer border-b-[1px] border-rule-soft transition-colors duration-fast ease-munin hover:bg-paper-deep dark:border-rule-on-dark dark:hover:bg-secondary"
-                  >
-                    <td className="py-4 pl-3 pr-4">
-                      <Link
-                        href={`/dashboard/journeys/${j.id}`}
-                        className="text-base font-medium text-ink decoration-ink-mute/60 underline-offset-4 group-hover/row:underline dark:text-foreground"
-                      >
-                        {j.name}
-                      </Link>
-                      {j.description && <div className="mt-0.5 text-[14.5px] leading-[1.5] text-ink-mute">{j.description}</div>}
-                    </td>
-                    <td className="py-4 pr-4">
-                      <StatusPill status={j.status} />
-                    </td>
-                    <td className="hidden whitespace-nowrap py-4 pr-4 text-[13px] tabular-nums text-ink-mute md:table-cell">
-                      {j.liveVersion ? heroVersionLabel(t, j.liveVersion, j.draftVersion) : j.draftVersion ? `v${j.draftVersion}` : '—'}
-                    </td>
-                    <td className="whitespace-nowrap py-4 pr-3 text-[13px] text-ink-mute">
-                      {relative(j.updatedAt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              ) : null}
+              {items?.map((j) => (
+                <tr
+                  key={j.id}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('a')) return;
+                    if (window.getSelection()?.toString()) return;
+                    router.push(`/dashboard/journeys/${j.id}`);
+                  }}
+                  className="group/row cursor-pointer border-b-[1px] border-rule-soft transition-colors duration-fast ease-munin hover:bg-paper-deep dark:border-rule-on-dark dark:hover:bg-secondary"
+                >
+                  <td className="py-4 pl-3 pr-4">
+                    <Link
+                      href={`/dashboard/journeys/${j.id}`}
+                      className="text-base font-medium text-ink decoration-ink-mute/60 underline-offset-4 group-hover/row:underline dark:text-foreground"
+                    >
+                      {j.name}
+                    </Link>
+                    {j.description && <div className="mt-0.5 text-[14.5px] leading-[1.5] text-ink-mute">{j.description}</div>}
+                  </td>
+                  <td className="py-4 pr-4">
+                    <StatusPill status={j.status} />
+                  </td>
+                  <td className="hidden whitespace-nowrap py-4 pr-4 text-[13px] tabular-nums text-ink-mute md:table-cell">
+                    {j.liveVersion ? heroVersionLabel(t, j.liveVersion, j.draftVersion) : j.draftVersion ? `v${j.draftVersion}` : '—'}
+                  </td>
+                  <td className="whitespace-nowrap py-4 pr-3 text-[13px] text-ink-mute">
+                    {relative(j.updatedAt)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

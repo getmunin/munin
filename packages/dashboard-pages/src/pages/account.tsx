@@ -201,6 +201,7 @@ function OrgLogoRow({ org, onChange }: { org: OrgDto; onChange: (next: OrgDto) =
         body: prepared.blob,
         headers: { 'Content-Type': prepared.mime },
       });
+      invalidateActiveMembershipCache();
       onChange(updated);
     } catch (err) {
       setError(translate(err) || t('logoErrors.upload'));
@@ -214,7 +215,9 @@ function OrgLogoRow({ org, onChange }: { org: OrgDto; onChange: (next: OrgDto) =
     setBusy('remove');
     setError(null);
     try {
-      onChange(await api<OrgDto>('/v1/orgs/me/logo', { method: 'DELETE' }));
+      const updated = await api<OrgDto>('/v1/orgs/me/logo', { method: 'DELETE' });
+      invalidateActiveMembershipCache();
+      onChange(updated);
     } catch (err) {
       setError(translate(err) || t('logoErrors.remove'));
     } finally {

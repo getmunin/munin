@@ -126,6 +126,7 @@ export {
   useActiveRole,
   useActiveMembership,
   invalidateActiveMembershipCache,
+  subscribeActiveMembership,
   isOwnerOrAdmin,
   type OrgRole,
   type ActiveMembership,
@@ -172,6 +173,7 @@ export { ContactsPage } from './pages/contacts';
 export { ContentPage } from './pages/content';
 export { TeamPage } from './pages/team';
 export { UsagePage } from './pages/usage';
+export { UsageAiTokensPage, UsageCallsPage, UsageLatencyPage } from './pages/usage-breakdown';
 export { ActivityPage } from './pages/activity';
 export {
   useRealtime,
@@ -203,6 +205,16 @@ export {
 export { SettingsShell, type SettingsShellProps } from './shells/settings-shell';
 export { DashboardShell, type DashboardShellProps } from './shells/dashboard-shell';
 export { ConsoleShell, type ConsoleShellProps } from './shells/console-shell';
+export {
+  BrandPill,
+  BrandPillContent,
+  OrgLogo,
+  brandPillClassName,
+  type BrandPillClassOptions,
+  type BrandPillContentProps,
+  type BrandPillProps,
+  type OrgLogoProps,
+} from './shells/brand-pill';
 export {
   useMobileBackAction,
   useProvideMobileBack,

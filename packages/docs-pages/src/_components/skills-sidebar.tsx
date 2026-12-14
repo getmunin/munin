@@ -17,7 +17,7 @@ export function SkillsSidebar({ groups }: { groups: Array<{ module: string; skil
             const href = `/docs/skills/${s.module}/${s.slug}`;
             return (
               <Link key={s.uri} className={pathname === href ? 'active' : ''} href={href}>
-                <span style={{ fontSize: 13 }}>{s.title}</span>
+                <span>{s.title}</span>
               </Link>
             );
           })}

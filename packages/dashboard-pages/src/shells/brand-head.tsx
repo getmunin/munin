@@ -9,21 +9,23 @@ import { logoDarkClass } from '../lib/brand-logo';
 export function BrandMark({
   href,
   label,
+  className = 'block shrink-0',
   children,
 }: {
   href: string;
   label: string;
+  className?: string;
   children: ReactNode;
 }) {
   if (/^https?:\/\//i.test(href)) {
     return (
-      <a href={href} aria-label={label} className="block shrink-0">
+      <a href={href} aria-label={label} className={className}>
         {children}
       </a>
     );
   }
   return (
-    <Link href={href} aria-label={label} className="block shrink-0">
+    <Link href={href} aria-label={label} className={className}>
       {children}
     </Link>
   );

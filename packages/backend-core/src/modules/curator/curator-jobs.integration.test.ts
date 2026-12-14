@@ -268,6 +268,34 @@ const skipReason = TEST_URL
     expect(new Date(failBody.nextAttemptAt).getTime()).toBeGreaterThan(Date.now() + 10_000);
   });
 
+  it('adds up the tokens of failed attempts and the successful one', async () => {
+    const enq = await call('/v1/curator/jobs', {
+      method: 'POST',
+      body: { jobUri: 'skill://kb/review-content', userPrompt: 'fails then succeeds' },
+    });
+    const job = (enq.body as { job: { id: string } }).job;
+
+    await call('/v1/curator/jobs/claim', { method: 'POST', body: { holder: 'sidecar-test' } });
+    await call(`/v1/curator/jobs/${job.id}/fail`, {
+      method: 'POST',
+      body: { error: 'agent_error: socket hang up', retryable: true, totalTokens: 700 },
+    });
+    await call(`/v1/curator/jobs/${job.id}/fail`, {
+      method: 'POST',
+      body: { error: 'agent_error: socket hang up', retryable: true },
+    });
+    await call(`/v1/curator/jobs/${job.id}/acknowledge`, {
+      method: 'POST',
+      body: { replyText: 'ok', totalTokens: 300 },
+    });
+
+    const [row] = await db
+      .select({ spent: schema.curatorJobs.spentTokens, last: schema.curatorJobs.lastTotalTokens })
+      .from(schema.curatorJobs)
+      .where(sql`id = ${job.id}`);
+    expect(row).toEqual({ spent: 1_000, last: 300 });
+  });
+
   it('fail with retryable=false marks the job failed (not retried)', async () => {
     const enq = await call('/v1/curator/jobs', {
       method: 'POST',

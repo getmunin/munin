@@ -10,6 +10,7 @@ import { SkillsController } from './skills.controller.ts';
 import { AssistantsController } from './assistants.controller.ts';
 import { AuditLogController } from './audit-log.controller.ts';
 import { UsageController } from './usage.controller.ts';
+import { UsageBreakdownService } from './usage-breakdown.service.ts';
 import { WebhooksController } from './webhooks.controller.ts';
 import { CmsContentController } from './cms-content.controller.ts';
 import { CmsDeliveryController } from './cms-delivery.controller.ts';
@@ -167,6 +168,6 @@ import { ReviewModule } from '../modules/review/review.module.ts';
     TeamsController,
     ConnectorsController,
   ],
-  providers: [InvitationsService, SetupStateService, OrgLogoService],
+  providers: [InvitationsService, SetupStateService, OrgLogoService, UsageBreakdownService],
 })
 export class ControlModule {}

@@ -1,5 +1,49 @@
 # @getmunin/dashboard-pages
 
+## 5.61.1
+
+### Patch Changes
+
+- 7ad6012: Empty states read the same across the main pages. The detail pane stays blank when a list is empty (Contacts and Content showed "Nothing to show yet", worded differently on each), and on Conversations an empty tab no longer sits next to a conversation from another tab. Search misses use one title everywhere, Review's tab empties drop their stray full stops like every other list title, and Journeys shows its empty state as a row under the table header, like Automation, instead of a centred bordered box. CMS says its collections are ready when they exist but hold no entries. Review's first-run copy stops calling a stocked base empty, agrees in number for a single entry, and stops asking you to connect an agent that is already connected.
+- c39f142: Phone numbers are shown in grouped international form (`+47 999 99 999`) wherever the dashboard and the inspector panel display one: the contact list and pane, merge proposals, decided review cards, and SMS outreach senders and recipients. A number stored without a country code is now read as Norwegian, so a bare national number formats too. Links, search and stored values keep the raw number.
+
+  The conversation tabs "In progress" and "Finished" get the same headline empty state as "Needs you".
+
+- 4c7d35f: Dashboard copy is plain and to the point. Settings page titles are now the page's own name (Organization, Team, API keys, …) instead of raven metaphors, the eyebrow above them names only the group (Workspace, Access, Monitoring) so the two never repeat, and each description is one short sentence. The load-failed and not-found pages, the setup wizard's last step, and the Review, Automation, Conversations and Journeys welcome titles drop their wordplay too. The English "Sending" nav label is now "Send rules", matching the page and the Norwegian label.
+- 1049a05: Review no longer flashes its first-run screen before showing the queue. The setup snapshot's `reviewQueue.lastDecisionAt` now comes from the latest decision of any kind (the same feed as the Decided tab) instead of only knowledge-base curation decisions, and the dashboard waits for the lists whenever any decision exists, because the Decided tab lists decisions of every age. The Decided tab's empty state no longer promises that decisions stay for 30 days.
+- @getmunin/types@5.61.1
+  - @getmunin/ui@5.61.1
+
+## 5.61.0
+
+### Minor Changes
+
+- 2c240a3: The dashboard header now shows the organization's own logo, and the whole brand pill is one control.
+
+  - New `BrandPill`, `BrandPillContent`, `brandPillClassName` and `OrgLogo` exports. The pill is 40px tall with the logo at 24px and 8px of room on every side; hover tints the whole pill, an open state turns it white with a hairline outline, and keyboard focus rings the whole pill. `OrgLogo` draws an uploaded logo whole on a white circle, so square, wide and transparent-dark logos all read in both themes, and falls back to the Munin raven (or the org's initial with `fallback="initial"`).
+  - `DashboardShell` and `ConsoleShell` take `orgLogoUrl`, shown in the default pill and the phone menu sheet in place of the raven when the org has uploaded a logo, and `brandSlot`, which replaces the entire pill so a host can make the whole pill its own trigger (Munin Cloud's org switcher). `leftSlot` / `headSlot` keep their old rendering.
+  - `ActiveMembership` carries the `logoUrl` that `/v1/me/memberships` already returns, including in the server-read dashboard bootstrap.
+  - `invalidateActiveMembershipCache()` now refetches every mounted reader, and uploading or removing the logo calls it, so a new logo or org name reaches the header without a reload. `subscribeActiveMembership` is exported for hosts that keep their own membership list.
+
+### Patch Changes
+
+- @getmunin/types@5.61.0
+  - @getmunin/ui@5.61.0
+
+## 5.60.0
+
+### Patch Changes
+
+- @getmunin/types@5.60.0
+  - @getmunin/ui@5.60.0
+
+## 5.59.0
+
+### Patch Changes
+
+- @getmunin/types@5.59.0
+  - @getmunin/ui@5.59.0
+
 ## 5.58.0
 
 ### Minor Changes

@@ -38,4 +38,4 @@ Delivery:
 
 Not in this release: approval cards, CMS content announcements, attachments, and private or shared channels.
 
-Migration `0147_teams_operator_bridge` adds the `teams_*` tables, with RLS policies in `teams.sql`.
+Migration `0148_teams_operator_bridge` adds the `teams_*` tables, with RLS policies in `teams.sql`.

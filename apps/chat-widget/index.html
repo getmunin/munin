@@ -7,6 +7,10 @@
   <body>
     <h1>Munin chat widget</h1>
     <p>Local dev harness. Edit attributes below to test the parser.</p>
+    <p>
+      Try <code>data-munin-corners="square"</code>, <code>data-munin-color-scheme="dark"</code> and
+      <code>data-munin-fonts="inherit"</code> to compare against the rounded, light, bundled-font default.
+    </p>
     <script
       type="module"
       src="/src/widget.ts"
@@ -19,6 +23,9 @@
       data-munin-org-name="Acme Support"
       data-munin-eyebrow="Acme Support · powered by Munin"
       data-munin-size="standard"
+      data-munin-corners="rounded"
+      data-munin-color-scheme="auto"
+      data-munin-fonts="bundled"
     ></script>
   </body>
 </html>

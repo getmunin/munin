@@ -845,10 +845,17 @@ export class AgentHostRunner
 
       const { retryable, providerHealthFailure } = curatorFailureDisposition(result);
       log.warn(`${job.id} skipped: ${result.skipped}${result.error ? ` (${result.error})` : ''}`);
-      const failBody: { error: string; retryable: boolean; code?: string; failedStep?: string } = {
+      const failBody: {
+        error: string;
+        retryable: boolean;
+        code?: string;
+        failedStep?: string;
+        totalTokens?: number;
+      } = {
         error: `${result.skipped}${result.error ? `: ${result.error}` : ''}`,
         retryable,
       };
+      if (result.totalTokens) failBody.totalTokens = result.totalTokens;
       if (result.skipped === 'provider_error' && result.code) {
         failBody.code = result.code;
         if (result.failedStep) failBody.failedStep = result.failedStep;

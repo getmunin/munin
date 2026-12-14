@@ -15,16 +15,21 @@
   <a href="https://registry.modelcontextprotocol.io"><b>MCP Registry</b></a>
 </p>
 
-CRM, conversations, outreach, journeys, CMS, knowledge base, and analytics on one Postgres schema — exposed as MCP tools your agents drive, not screens you click through. Headless the way a headless CMS is: the dashboard owns settings, auth, and the human half of the work — an inbox where a person takes over a conversation, and a review queue where they approve what the agent proposed — but there is no admin UI to click your way through the data itself. Every action runs through MCP tools, callable from any MCP-compatible client (Claude, Cursor, ChatGPT, custom runners) — same tools, same permissions, same audit log, whether a human or an agent is driving. Munin even ships its own: an in-process, per-org agent runner that answers live conversations and works the curation queue against an LLM provider you configure — so the platform runs out of the box, with external MCP clients optional.
+CRM, conversations, outreach, journeys, CMS, knowledge base, social, and analytics on one Postgres schema — exposed as MCP tools your agents drive, not screens you click through. Headless the way a headless CMS is: the dashboard owns settings, auth, and the human half of the work — an inbox where a person takes over a conversation, a review queue where they approve what the agent proposed, and read-only views of contacts and content — but there is no admin UI for editing the data itself. Every action runs through MCP tools, callable from any MCP-compatible client (Claude, Cursor, ChatGPT, custom runners) — same tools, same permissions, same audit log, whether a human or an agent is driving. Munin even ships its own: an in-process, per-org agent runner that answers live conversations and works the curation queue against an LLM provider you configure — so the platform runs out of the box, with external MCP clients optional.
 
 <p align="center">
   <img src=".github/assets/dashboard.png" alt="The Munin console — the inbox where a person takes over a conversation" width="100%"><br>
-  <sub><b>The console</b> — settings, auth, the inbox, and the review queue. It drives the same MCP tools your agents call.</sub>
+  <sub><b>The console</b> — the inbox, the review queue, journeys, and read-only views of contacts and content. It drives the same MCP tools your agents call.</sub>
 </p>
 
 <p align="center">
   <img src=".github/assets/review-queue.png" alt="The Munin review queue — an outreach email drafted by an agent, waiting for a human to approve it" width="100%"><br>
   <sub><b>The review queue</b> — an agent drafts, files the evidence behind the draft, and waits; approving is the human's keystroke.</sub>
+</p>
+
+<p align="center">
+  <img src=".github/assets/journey.png" alt="A Munin journey graph — wait, email, an agent step that reads the reply and branches to a review request or a follow-up task" width="100%"><br>
+  <sub><b>Journeys</b> — a versioned graph of waits, messages, branches and agent steps. Agents draft and validate it; a person publishes it.</sub>
 </p>
 
 <p align="center">
@@ -42,9 +47,10 @@ CRM, conversations, outreach, journeys, CMS, knowledge base, and analytics on on
 | CMS | `cms_*` | collections, entries, assets |
 | Outreach | `outreach_*` | campaigns, broadcasts, drafts, send rules |
 | Journeys | `journeys_*` | multi-step journeys: triggers, waits, branches, agent steps, goals |
+| Social | `social_*` | draft-first social posts on what you publish; a person posts them |
 | Analytics | `analytics_*` | page-view + search events |
 
-These seven modules aren't separate products — they share one Postgres schema, one permission model, and one audit log. Together with integrations and platform plumbing they add up to 307 MCP tools and 75 skills. Watch how they tie together:
+These eight modules aren't separate products — they share one Postgres schema, one permission model, and one audit log. Together with integrations and platform plumbing they add up to 316 MCP tools and 79 skills. Watch how they tie together:
 
 <p align="center">
   <a href="https://vimeo.com/1202399440?autoplay=0&utm_source=github&utm_medium=readme&utm_campaign=promo-video">
@@ -102,6 +108,12 @@ These seven modules aren't separate products — they share one Postgres schema,
 - Agents draft, validate and dry-run a journey; only a signed-in person publishes it, after a review that lists every email that would send without per-message approval. Fixed text can be set to send that way; agent-written steps earn it only after 30 reviewed drafts at 90% approved unedited; marketing texts and calls always wait for a person.
 - Live journeys report goal conversion and split results, and a monitor pauses a step when its bounce, unsubscribe or failure rate crosses a threshold.
 
+#### Social
+- Agents draft three or four posts on something you published, each taking a different angle and tagged separately, so click figures show which angle earned the attention.
+- Drafts respect each platform's own limits, carry images or video, and put the link in the post or the first comment.
+- A person reviews every draft and publishes it from a connected account: their own LinkedIn profile, or the company's Facebook Page.
+- A collection can draft posts automatically whenever an article in it is published.
+
 #### Analytics
 - Captures page views and on-site searches across anything you want to measure, one row per view with read depth, reported per tracker.
 - CMS pages are tracked automatically; for any other page, you add a small tracking snippet.
@@ -113,7 +125,7 @@ These seven modules aren't separate products — they share one Postgres schema,
 Three kinds of integration, three homes. Which one you want depends on what the other system *is*.
 
 #### Messaging channels — where customers write to you
-Email over IMAP/SMTP, or a generated forwarding address you point your existing mailbox at. The embeddable chat widget, themeable and dark-mode aware, speaking 23 languages. Voice through Threll.ai or Vapi, SMS through Twilio or MessageBird. Each one is a channel adapter behind the same `conv_*` tools.
+Email over IMAP/SMTP, or a generated forwarding address you point your existing mailbox at. The embeddable chat widget, themeable and dark-mode aware, speaking 21 languages. Voice through Threll.ai or Vapi, SMS through Twilio or MessageBird. Each one is a channel adapter behind the same `conv_*` tools.
 
 #### Operator bridges — where your team already works
 Slack mirrors each conversation into a thread: your team replies from the thread and the customer receives it, outreach proposals arrive with approve and dismiss buttons, and CMS publishes are announced with a link to the live article. The conversation, the approval, and the audit entry are the same ones the dashboard shows.
@@ -125,10 +137,10 @@ Read live over the vendor's API and never copied into Munin, so there is nothing
 |---|---|---|
 | Commerce | `commerce_*` | Shopify, Magento 2 / Adobe Commerce |
 | Bookings | `bookings_*` | Gastroplanner — availability, create, modify, cancel |
-| Search Console | `seo_*` | Bing Webmaster Tools, Google Search Console |
+| SEO | `seo_*` | Bing Webmaster Tools, Google Search Console; DataForSEO keyword research on your own account |
 | Anything proprietary | yours | any MCP server you run |
 
-Commerce and bookings have a self-service half: an end-user agent in the chat widget looks up *their own* order or booking, bound to the caller's identity server-side rather than to whatever email the model was told. Search Console is operator-facing and admin-only. Connections are stored encrypted, authorize by API key or OAuth redirect depending on the vendor, and are managed from the dashboard's Integrations page.
+Commerce and bookings have a self-service half: an end-user agent in the chat widget looks up *their own* order or booking, bound to the caller's identity server-side rather than to whatever email the model was told. SEO is operator-facing and admin-only. Connections are stored encrypted, authorize by API key or OAuth redirect depending on the vendor, and are managed from the dashboard's Integrations page.
 
 Have a system no vendor adapter covers? Point Munin at an MCP server you run and its tools become connector tools, with per-connection allow-lists over which of them agents may call.
 
@@ -141,7 +153,7 @@ An in-process, per-org agent runner answers live conversations on every channel 
 The in-process agent runner also works a durable background job queue: scheduled KB curation, CRM hygiene, contact extraction, and outreach drafts, with retry and dead-letter handling.
 
 #### Review
-Everything an agent proposes and a person decides lands in one queue — KB revisions, outreach proposals, merge proposals, drafted replies — and every decision is kept, so the Decided feed is a durable record of who approved what, not a list that empties as you work it.
+Everything an agent proposes and a person decides lands in one queue — KB revisions, outreach proposals and broadcasts, CRM merge proposals, CMS drafts, social posts, feedback — and every decision is kept, so the Decided feed is a durable record of who approved what, not a list that empties as you work it.
 
 #### Playbooks & skills
 Packaged markdown procedures (`skill://module/<verb-object>`) for multi-step, cross-module workflows, surfaced over MCP — followed both by Munin's own runner and by any external AI agent operating on the platform.
@@ -243,7 +255,7 @@ claude mcp add munin http://localhost:3001/mcp
 }
 ```
 
-The first call triggers an OAuth consent screen in your browser, then your agent has the full tool surface — Knowledge Base, Conversations, CRM, CMS, Outreach, Analytics, and whatever connectors you've wired up.
+The first call triggers an OAuth consent screen in your browser, then your agent has the full tool surface — Knowledge Base, Conversations, CRM, CMS, Outreach, Journeys, Social, Analytics, and whatever connectors you've wired up.
 
 Belong to more than one org? Every org also has its own endpoint at `/mcp/o/<orgId>`. Connect to that URL and the client is pinned to that org for good, instead of following whichever org you last made active.
 
@@ -253,7 +265,7 @@ Hosts that support MCP Apps get more than text back: proposals, curation candida
 
 The same `/mcp` endpoint serves two distinct callers, audience-aware:
 
-- **Admin agents** (Claude Desktop, Cursor, internal automation) — OAuth-authorized by you. Full tool surface, scope-gated per `kb:*`, `conv:*`, `crm:*`, `cms:*`, `outreach:*`, `journeys:*`, `analytics:*`, `commerce:read`, `bookings:*`, `seo:*`, `connectors:*`, `identity:read`, `slack:*`, `webhooks:*`.
+- **Admin agents** (Claude Desktop, Cursor, internal automation) — OAuth-authorized by you. Full tool surface, scope-gated per `kb:*`, `conv:*`, `crm:*`, `cms:*`, `outreach:*`, `journeys:*`, `social:*`, `analytics:*`, `commerce:read`, `bookings:*`, `seo:*`, `connectors:*`, `identity:read`, `slack:*`, `webhooks:*`.
 - **End-user agents** (your voice AI, web chatbot, mobile app helper) — short-lived delegated tokens minted server-side from your backend, scoped to one of your end-users. Only self-service tools: read your own contact, send a message in your own conversation, look up your own order, make your own booking.
 
 See `packages/backend-core/src/control/delegated-token.controller.ts` for the token-mint API. The `@getmunin/sdk` Node client wraps it.

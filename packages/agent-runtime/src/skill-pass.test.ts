@@ -180,6 +180,42 @@ describe('runSkillPass', () => {
     expect(callSpy).not.toHaveBeenCalled();
   });
 
+  it('reports the tokens a pass spent before the provider failed mid-loop', async () => {
+    let turn = 0;
+    const provider = (): Promise<ProviderResponse> => {
+      turn += 1;
+      if (turn === 1) {
+        return Promise.resolve({
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: [{ id: 'c1', type: 'function', function: { name: 'kb_search', arguments: '{}' } }],
+          },
+          finishReason: 'tool_calls',
+          usage: { prompt_tokens: 1_000, completion_tokens: 200, total_tokens: 1_200 },
+        });
+      }
+      return Promise.reject(new Error('socket hang up'));
+    };
+    const result = await runSkillPass({
+      mcp: {
+        listTools: () =>
+          Promise.resolve([{ name: 'kb_search', description: 's', inputSchema: { type: 'object', properties: {} } }]),
+        callTool: () => Promise.resolve({ content: [] }),
+      },
+      skills: { readSkill: () => Promise.resolve('# skill body') },
+      providerBaseUrl: 'https://api.anthropic.com',
+      providerApiKey: 'k',
+      model: 'm',
+      skillUri: 'skill://kb/review-content',
+      userPrompt: 'go',
+      providerImpl: provider,
+      allowedTools: ['kb_search'],
+      logger: { info: () => {}, warn: () => {}, error: () => {} },
+    });
+    expect(result).toMatchObject({ ok: false, skipped: 'agent_error', totalTokens: 1_200 });
+  });
+
   it.each([
     ['no allow-list', undefined],
     ['an empty allow-list', []],

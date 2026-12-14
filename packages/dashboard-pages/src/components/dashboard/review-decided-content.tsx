@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { Input, PageSpinner } from '@getmunin/ui';
 import { contactLabel } from './inbox-helpers';
+import { formatPhoneNumber } from '../../lib/format-phone';
 import { Markdown } from './queue-panes/shared';
 import { FieldViewer, isEmpty } from './cms-field-viewers';
 import { socialMediaKind } from './queue-panes/social-actions';
@@ -402,7 +403,8 @@ function CrmContent({
 }
 
 function ContactCard({ label, contact }: { label: string; contact: CrmContactSummary }) {
-  const lines = [contact.email, contact.phone, contact.companyName].filter(
+  const phone = contact.phone ? formatPhoneNumber(contact.phone) : null;
+  const lines = [contact.email, phone, contact.companyName].filter(
     (line): line is string => typeof line === 'string' && line.length > 0,
   );
 

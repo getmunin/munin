@@ -1,5 +1,48 @@
 # @getmunin/agent-host
 
+## 5.61.1
+
+### Patch Changes
+
+- Updated dependencies [c39f142]
+- Updated dependencies [1049a05]
+  - @getmunin/backend-core@5.61.1
+  - @getmunin/agent-runtime@5.61.1
+  - @getmunin/core@5.61.1
+  - @getmunin/db@5.61.1
+  - @getmunin/types@5.61.1
+
+## 5.61.0
+
+### Patch Changes
+
+- @getmunin/backend-core@5.61.0
+  - @getmunin/agent-runtime@5.61.0
+  - @getmunin/core@5.61.0
+  - @getmunin/db@5.61.0
+  - @getmunin/types@5.61.0
+
+## 5.60.0
+
+### Patch Changes
+
+- @getmunin/agent-runtime@5.60.0
+  - @getmunin/backend-core@5.60.0
+  - @getmunin/core@5.60.0
+  - @getmunin/db@5.60.0
+  - @getmunin/types@5.60.0
+
+## 5.59.0
+
+### Patch Changes
+
+- Updated dependencies [4d5de58]
+  - @getmunin/backend-core@5.59.0
+  - @getmunin/agent-runtime@5.59.0
+  - @getmunin/core@5.59.0
+  - @getmunin/db@5.59.0
+  - @getmunin/types@5.59.0
+
 ## 5.58.0
 
 ### Patch Changes

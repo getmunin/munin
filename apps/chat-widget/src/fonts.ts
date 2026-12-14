@@ -1,5 +1,4 @@
-import serifRegular from '../fonts/Instrument-Serif-latin.woff2?inline';
-import serifItalic from '../fonts/Instrument-Serif-Italic-latin.woff2?inline';
+import sans from '../fonts/Geist-latin.woff2?inline';
 import mono from '../fonts/JetBrains-Mono-latin.woff2?inline';
 
 const STYLE_ID = 'munin-widget-fonts';
@@ -13,18 +12,11 @@ export function registerBundledFonts(): void {
   styleEl.setAttribute('data-munin', 'widget-fonts');
   styleEl.textContent = String.raw`
 @font-face {
-  font-family: 'Munin Serif';
+  font-family: 'Munin Sans';
   font-style: normal;
-  font-weight: 400;
+  font-weight: 100 900;
   font-display: swap;
-  src: url(${serifRegular}) format('woff2');
-}
-@font-face {
-  font-family: 'Munin Serif';
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url(${serifItalic}) format('woff2');
+  src: url(${sans}) format('woff2');
 }
 @font-face {
   font-family: 'Munin Mono';

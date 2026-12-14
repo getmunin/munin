@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { api } from '../api';
 import { useRealtime } from '../realtime';
 import { LoadFailed } from '../components/load-failed';
@@ -9,6 +9,7 @@ import { Skeleton } from '../components/skeleton';
 import { StatTile, StatTileGrid, StatTileSkeleton, type TrendTone } from '../components/stat-tile';
 import { useLoadGate } from '../lib/use-load-gate';
 import { Figure } from '../components/figure';
+import { useUsageFormat, type UsageFormat } from '../lib/use-usage-format';
 import { useSettingsLoadFailedProps } from '../lib/use-load-failed-props';
 import {
   SettingsColumn,
@@ -103,6 +104,7 @@ export function UsagePage({ slot }: { slot?: ReactNode } = {}) {
                 label={t('tiles.mcpCalls')}
                 period={t('tiles.thisMonth')}
                 tile={summary?.mcpCalls}
+                href="/dashboard/settings/usage/calls"
                 format={fmt.count}
                 mode="count"
               />
@@ -110,6 +112,7 @@ export function UsagePage({ slot }: { slot?: ReactNode } = {}) {
                 label={t('tiles.apiCalls')}
                 period={t('tiles.thisMonth')}
                 tile={summary?.apiCalls}
+                href="/dashboard/settings/usage/calls?tab=endpoints"
                 format={fmt.count}
                 mode="count"
               />
@@ -117,6 +120,7 @@ export function UsagePage({ slot }: { slot?: ReactNode } = {}) {
                 label={t('tiles.aiTokens')}
                 period={t('tiles.thisMonth')}
                 tile={summary?.aiTokens}
+                href="/dashboard/settings/usage/ai-tokens"
                 format={fmt.count}
                 mode="count"
               />
@@ -124,6 +128,7 @@ export function UsagePage({ slot }: { slot?: ReactNode } = {}) {
                 label={t('tiles.conversations')}
                 period={t('tiles.thisMonth')}
                 tile={summary?.conversations}
+                href="/dashboard/conversations"
                 format={fmt.count}
                 mode="count"
               />
@@ -131,6 +136,7 @@ export function UsagePage({ slot }: { slot?: ReactNode } = {}) {
                 label={t('tiles.avgLatency')}
                 period={t('tiles.sevenDay')}
                 tile={summary?.avgLatencyMs}
+                href="/dashboard/settings/usage/latency"
                 format={fmt.latency}
                 mode="latency"
               />
@@ -181,12 +187,14 @@ function Tile({
   tile,
   format,
   mode,
+  href,
 }: {
   label: string;
   period: string;
   tile: SummaryTile | undefined;
   format: (value: number) => string;
   mode: 'count' | 'latency';
+  href: string;
 }) {
   const t = useTranslations('dashboard.usage.tiles');
   const fmt = useUsageFormat();
@@ -202,6 +210,7 @@ function Tile({
       meta={period}
       value={tile ? format(tile.current) : '—'}
       sparkline={{ values: tile?.sparkline ?? [], tone }}
+      href={href}
       trend={
         tile && moved
           ? {
@@ -296,25 +305,4 @@ function computeDelta(
     direction: pct > 0 ? 'up' : 'down',
     label: fmt.percent(Math.abs(pct)),
   };
-}
-
-interface UsageFormat {
-  count: (n: number) => string;
-  latency: (ms: number) => string;
-  percent: (n: number) => string;
-}
-
-function useUsageFormat(): UsageFormat {
-  const format = useFormatter();
-  return useMemo(
-    () => ({
-      count: (n) => format.number(n),
-      latency: (ms) =>
-        ms >= 1000
-          ? format.number(ms / 1000, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 1 })
-          : format.number(Math.round(ms), { style: 'unit', unit: 'millisecond', unitDisplay: 'short' }),
-      percent: (n) => format.number(n / 100, { style: 'percent', maximumFractionDigits: 0 }),
-    }),
-    [format],
-  );
 }

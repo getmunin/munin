@@ -43,6 +43,7 @@ class SetTeamsRoutingBody extends createZodDto(
     teamsChannelId: z.string().min(1).max(256),
     purpose: z.enum(['default', 'escalations']).optional(),
     convChannelId: z.string().max(64).nullish(),
+    mentionAadObjectIds: z.array(z.string().uuid()).max(10).optional(),
   }),
 ) {}
 
@@ -90,6 +91,7 @@ export class TeamsController {
       teamsChannelId: input.teamsChannelId,
       purpose: input.purpose,
       convChannelId: input.convChannelId ?? undefined,
+      mentionAadObjectIds: input.mentionAadObjectIds,
     });
   }
 

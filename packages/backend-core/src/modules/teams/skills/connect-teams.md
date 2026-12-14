@@ -13,7 +13,7 @@ Use this when the operator wants their team to triage Munin conversations from M
 1. The operator registers a bot for their organisation (step 0) and gives you its **App ID** and their **Entra tenant ID**.
 2. Call `teams_create_connection` with both. Give the operator the returned `credentials.url` to enter the bot's client secret, and have them set the bot's messaging endpoint to the returned `messagingEndpoint`.
 3. The operator downloads the Munin app package from the dashboard and adds it to the team (step 2).
-4. Call `teams_list_channels`, ask which channel to use, then `teams_set_routing` with its id. Optionally route `escalations` and `approvals` channels.
+4. Call `teams_list_channels`, ask which channel to use, then `teams_set_routing` with its id. Optionally route `escalations`, `approvals` and `content` channels.
 5. Verify with `teams_send_test_message`, then confirm `teams_get_status` shows `connected: true`.
 
 ## Why every org brings its own bot
@@ -86,9 +86,15 @@ Optional approvals channel — approval cards land here instead of the escalatio
 { "teamsChannelId": "<id>", "purpose": "approvals" }
 ```
 
+Optional content channel — publish announcements and journey notices land here instead of the default channel:
+
+```json
+{ "teamsChannelId": "<id>", "purpose": "content" }
+```
+
 Every route needs its own Teams channel. Use standard channels; private and shared channels are not supported yet.
 
-To undo a route, call `teams_remove_route` with its `id` from `teams_get_status`. Removing the `escalations` route sends handover alerts back to the default channel, and removing the `approvals` route sends new approval cards to the escalations channel (or the default); removing a source-channel override sends that channel's conversations back to the default. The default route itself cannot be removed — repoint it with `teams_set_routing`, or disconnect with `teams_disconnect`. Threads already posted stay where they are.
+To undo a route, call `teams_remove_route` with its `id` from `teams_get_status`. Removing the `escalations` route sends handover alerts back to the default channel, removing the `approvals` route sends new approval cards to the escalations channel (or the default), and removing the `content` route sends announcements to the default channel; removing a source-channel override sends that channel's conversations back to the default. The default route itself cannot be removed — repoint it with `teams_set_routing`, or disconnect with `teams_disconnect`. Threads already posted stay where they are.
 
 ## Step 4 — verify
 
@@ -116,7 +122,14 @@ Everything waiting in the review queue also posts as a card in the approvals cha
   - Outreach drafts group by campaign, or by journey for journey steps. The parent counts what is still pending and says so when everything is handled. A new day, or a new batch after the previous one was fully handled, starts a fresh parent, and the old one points to it.
   - The variants of one social post set thread under a parent that names the angles; once one is published it warns if a sibling is still open, since that could go out twice. A set of one posts on its own.
   - The locales of one CMS article thread under a parent listing the locales still pending. A locale card that posted alone before its sibling arrived is moved into the thread.
-- Content announcements (published CMS entries, journey notices) are still Slack-only.
+
+## Announcements
+
+Posted to the content channel (or the default channel). They carry links, not buttons:
+
+- **A CMS entry is published** for the first time: its title, collection and locale, and *Read it live* when the collection has a live URL. Later locales of the same article published the same day reply under the first announcement. A republish is not announced. If the entry's draft card sits in the same channel, the card itself turns into the *Published* line and no separate announcement is posted.
+- **A journey is paused by its guardrails** (bounce, unsubscribe or failed-step rate), for the whole journey or one step: the metric, the rate it reached, and a link to the journey. A pause a person made is not announced.
+- **A journey step asks for approval**: the step title and *Decide in Munin*. Journey approvals are decided in Munin, not from Teams.
 
 ## Replying from Teams
 

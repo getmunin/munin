@@ -33,7 +33,7 @@ type IntegrationRow = typeof schema.teamsIntegrations.$inferSelect;
 type InstalledTeamRow = typeof schema.teamsInstalledTeams.$inferSelect;
 type RouteRow = typeof schema.teamsChannelRoutes.$inferSelect;
 
-export type TeamsRoutePurpose = 'default' | 'escalations' | 'approvals';
+export type TeamsRoutePurpose = 'default' | 'escalations' | 'approvals' | 'content';
 
 export interface TeamsRouteDto {
   id: string;

@@ -38,6 +38,7 @@ export const TeamsActivitySchema = z
           .object({ id: z.string().min(1).max(256), name: z.string().max(256).optional() })
           .passthrough()
           .optional(),
+        replyChain: z.object({ id: z.string().min(1).max(256) }).passthrough().optional(),
       })
       .passthrough()
       .optional(),
@@ -73,6 +74,7 @@ export function activityThreadRef(activity: TeamsInboundActivity): {
   const parsed = parseThreadConversationId(activity.conversation.id);
   return {
     channelId: activity.channelData?.channel?.id ?? parsed.channelId,
-    rootActivityId: parsed.rootActivityId ?? activity.replyToId ?? null,
+    rootActivityId:
+      activity.channelData?.replyChain?.id ?? parsed.rootActivityId ?? activity.replyToId ?? null,
   };
 }

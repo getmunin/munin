@@ -73,7 +73,12 @@ export const CardActionValueSchema = z.object({
   action: z.object({
     type: z.string().optional(),
     verb: z.string().min(1).max(64),
-    data: z.object({ conversationId: z.string().min(1).max(64) }).passthrough(),
+    data: z
+      .object({
+        conversationId: z.string().min(1).max(64).optional(),
+        approval: z.string().min(1).max(512).optional(),
+      })
+      .passthrough(),
   }),
 });
 

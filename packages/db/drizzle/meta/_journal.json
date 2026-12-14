@@ -1051,6 +1051,13 @@
       "when": 1793134890267,
       "tag": "0149_teams_route_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1793134950267,
+      "tag": "0150_teams_approval_cards",
+      "breakpoints": true
     }
   ]
 }

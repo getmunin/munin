@@ -65,6 +65,19 @@ CREATE POLICY tenant_isolation ON teams_user_links
   )
   WITH CHECK (app_bypass_rls() OR org_id = app_org_id());
 
+-- Approval cards and their thread parents. Written only by the bridge worker
+-- and read by the messaging endpoint, both under bypass_rls; the policy keeps
+-- them out of delegated end-user contexts like the other operator tables.
+ALTER TABLE teams_notification_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE teams_notification_links FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON teams_notification_links;
+CREATE POLICY tenant_isolation ON teams_notification_links
+  USING (
+    app_bypass_rls()
+    OR (org_id = app_org_id() AND app_end_user_id() = '')
+  )
+  WITH CHECK (app_bypass_rls() OR org_id = app_org_id());
+
 ALTER TABLE teams_deliveries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE teams_deliveries FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON teams_deliveries;

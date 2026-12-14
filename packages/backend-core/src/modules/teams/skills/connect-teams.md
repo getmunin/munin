@@ -112,7 +112,11 @@ Everything waiting in the review queue also posts as a card in the approvals cha
 - **Cards update in place**: when the item is decided — from Teams, the dashboard or by an agent — the buttons go away and the card says who decided it and how. A revised draft refreshes its card instead of posting a new one.
 - **Voice and SMS outreach is approved in the dashboard**, not from Teams; the card says so when clicked.
 - Some cards only offer *Dismiss*: a KB candidate without a proposed space or one that revises an existing document, and a social draft for a platform Munin cannot post to. Decide those in Munin.
-- Cards post one per item for now; outreach campaigns, social post sets and CMS translations are not yet grouped under a parent post. Content announcements (published CMS entries, journey notices) are still Slack-only.
+- **Related cards thread under one parent post**, which keeps a running summary:
+  - Outreach drafts group by campaign, or by journey for journey steps. The parent counts what is still pending and says so when everything is handled. A new day, or a new batch after the previous one was fully handled, starts a fresh parent, and the old one points to it.
+  - The variants of one social post set thread under a parent that names the angles; once one is published it warns if a sibling is still open, since that could go out twice. A set of one posts on its own.
+  - The locales of one CMS article thread under a parent listing the locales still pending. A locale card that posted alone before its sibling arrived is moved into the thread.
+- Content announcements (published CMS entries, journey notices) are still Slack-only.
 
 ## Replying from Teams
 

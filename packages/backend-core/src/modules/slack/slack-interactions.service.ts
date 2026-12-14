@@ -3,25 +3,20 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@getmunin/db';
-import {
-  ActorIdentity,
-  describeError,
-  readApiBaseUrl,
-  withContext,
-  type RequestContext,
-} from '@getmunin/core';
+import { ActorIdentity, describeError, withContext, type RequestContext } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
 import { ConvService } from '../conv/conv.service.ts';
 import { ClaimedByOtherError, ConversationClaimsService } from '../conv/conv.claims.service.ts';
-import { CmsConflictError, CmsInvalidError, CmsService } from '../cms/cms.service.ts';
-import { CrmInvalidError, CrmService } from '../crm/crm.service.ts';
-import { KbConflictError, KbInvalidError, KbNotFoundError, KbService } from '../kb/kb.service.ts';
-import {
-  CHANNELS_REQUIRING_HUMAN_APPROVAL,
-  OutreachInvalidError,
-  OutreachService,
-} from '../outreach/outreach.service.ts';
+import { CmsService } from '../cms/cms.service.ts';
+import { CrmService } from '../crm/crm.service.ts';
+import { KbService } from '../kb/kb.service.ts';
+import { OutreachService } from '../outreach/outreach.service.ts';
 import { SocialService } from '../social/social.service.ts';
+import {
+  BridgeApprovalExecutor,
+  type CmsDraftDecider,
+  type SocialDraftDecider,
+} from '../operator-bridge/bridge-approval-executor.ts';
 import { SlackApiClient } from './slack-api.client.ts';
 import { SlackUserMappingService, type SlackActingUser } from './slack-user-mapping.service.ts';
 import { SlackService, decryptSecretValue } from './slack.service.ts';
@@ -55,15 +50,7 @@ import {
 } from './slack-projection.ts';
 import { isChannelShared, orgName, sharedChannelOrgName } from './slack-shared-channel.ts';
 
-export interface CmsDraftDecider {
-  publishEntry(input: { id: string; ifVersion: number }): Promise<unknown>;
-  archiveEntry(input: { id: string; ifVersion: number }): Promise<unknown>;
-}
-
-export interface SocialDraftDecider {
-  publishDraft(id: string, opts?: { fingerprint?: string | null }): Promise<unknown>;
-  dismissDraft(id: string, reason?: string | null): Promise<unknown>;
-}
+export type { CmsDraftDecider, SocialDraftDecider };
 
 const BlockActionsSchema = z.object({
   type: z.literal('block_actions'),
@@ -150,7 +137,11 @@ export class SlackInteractionsService {
     @Inject(KbService) private readonly kb: KbService,
     @Inject(SocialService) private readonly social: SocialDraftDecider,
     @Inject(CmsService) private readonly cms: CmsDraftDecider,
-  ) {}
+  ) {
+    this.approvals = new BridgeApprovalExecutor(db, { crm, outreach, kb, social, cms });
+  }
+
+  private readonly approvals: BridgeApprovalExecutor;
 
   async processBlockActions(payload: Record<string, unknown>): Promise<void> {
     const parsed = BlockActionsSchema.safeParse(payload);
@@ -322,117 +313,33 @@ export class SlackInteractionsService {
       return;
     }
 
-    const approve = input.actionId === APPROVAL_APPROVE_ACTION_ID;
-    const actor = new ActorIdentity(
-      'user',
+    const result = await this.approvals.execute({
+      orgId: integration.orgId,
       userId,
-      integration.orgId,
-      ['*'],
-      ['admin'],
-      undefined,
-      undefined,
-      undefined,
-      userId,
-    );
-    try {
-      await this.db.transaction(async (tx) => {
-        await tx.execute(sql`SELECT set_config('app.bypass_rls', 'on', true)`);
-        const ctx: RequestContext = { db: tx, actor, correlationId: randomUUID() };
-        await withContext(ctx, async () => {
-          switch (subject.subjectType) {
-            case 'crm_merge_proposal':
-              if (approve)
-                await this.crm.applyMergeProposal({
-                  id: subject.subjectId,
-                  fingerprint: subject.fingerprint ?? '',
-                });
-              else await this.crm.dismissMergeProposal({ id: subject.subjectId });
-              return;
-            case 'outreach_proposal':
-              if (approve) {
-                const proposal = await this.outreach.getProposal(subject.subjectId);
-                const channelType = proposal.delivery?.channelType ?? 'email';
-                if (CHANNELS_REQUIRING_HUMAN_APPROVAL.includes(channelType)) {
-                  await ephemeral(
-                    `:telephone_receiver: ${channelType === 'voice' ? 'Calls' : 'Text messages'} are approved in the Munin dashboard, not from Slack — open the inbox to review and send this one.`,
-                  );
-                  return;
-                }
-                await this.outreach.approveProposal(subject.subjectId, {
-                  publicBaseUrl: readApiBaseUrl(),
-                  fingerprint: subject.fingerprint ?? '',
-                });
-              } else {
-                await this.outreach.dismissProposal({ id: subject.subjectId });
-              }
-              return;
-            case 'cms_draft_entry': {
-              const version = subject.fingerprint ? Number(subject.fingerprint) : NaN;
-              if (!Number.isInteger(version)) {
-                await ephemeral(
-                  ':no_entry: This card is out of date — open the entry in Munin and decide it there.',
-                );
-                return;
-              }
-              if (approve) {
-                await this.cms.publishEntry({ id: subject.subjectId, ifVersion: version });
-              } else {
-                await this.cms.archiveEntry({ id: subject.subjectId, ifVersion: version });
-              }
-              return;
-            }
-            case 'social_post_draft': {
-              if (approve) {
-                await this.social.publishDraft(subject.subjectId, {
-                  fingerprint: subject.fingerprint,
-                });
-              } else {
-                await this.social.dismissDraft(subject.subjectId);
-              }
-              return;
-            }
-            case 'kb_curation_candidate': {
-              if (approve) {
-                const candidate = await this.kb.getCurationCandidate(subject.subjectId);
-                if (!candidate.proposedTargetSpaceSlug) {
-                  throw new KbInvalidError(
-                    'this draft has no proposed target space — publish it from the dashboard where you can pick one',
-                  );
-                }
-                await this.kb.publishCurationCandidate({
-                  candidateDocumentId: subject.subjectId,
-                  targetSpaceSlug: candidate.proposedTargetSpaceSlug,
-                  ifVersion: Number(subject.fingerprint),
-                });
-              } else {
-                const doc = await this.kb.getDocument(subject.subjectId);
-                await this.kb.dismissCurationCandidate({
-                  id: doc.id,
-                  ifVersion: doc.version,
-                });
-              }
-              return;
-            }
-          }
-        });
-      });
-    } catch (err) {
-      if (
-        err instanceof CmsInvalidError ||
-        err instanceof CmsConflictError ||
-        err instanceof CrmInvalidError ||
-        err instanceof OutreachInvalidError ||
-        err instanceof KbInvalidError ||
-        err instanceof KbConflictError ||
-        err instanceof KbNotFoundError ||
-        err instanceof HttpException
-      ) {
-        await ephemeral(`:no_entry: ${err.message}`);
+      subject,
+      decision: input.actionId === APPROVAL_APPROVE_ACTION_ID ? 'approve' : 'dismiss',
+    });
+    switch (result.kind) {
+      case 'done':
         return;
-      }
-      this.logger.error(
-        `slack approval ${input.actionId} failed for ${subject.subjectType}:${subject.subjectId}: ${describeError(err)}`,
-      );
+      case 'needs_dashboard':
+        await ephemeral(
+          `:telephone_receiver: ${result.channelType === 'voice' ? 'Calls' : 'Text messages'} are approved in the Munin dashboard, not from Slack — open the inbox to review and send this one.`,
+        );
+        return;
+      case 'stale_card':
+        await ephemeral(
+          ':no_entry: This card is out of date — open the entry in Munin and decide it there.',
+        );
+        return;
+      case 'rejected':
+        await ephemeral(`:no_entry: ${result.message}`);
+        return;
+      case 'failed':
+        this.logger.error(
+          `slack approval ${input.actionId} failed for ${subject.subjectType}:${subject.subjectId}: ${describeError(result.error)}`,
+        );
+        return;
     }
   }
 

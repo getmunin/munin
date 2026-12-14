@@ -9,31 +9,31 @@ import {
   BridgeConversationReader,
   type BridgeConversationContext,
 } from '../operator-bridge/bridge-conversation-reader.ts';
+import { BridgeApprovalReader } from '../operator-bridge/bridge-approval-reader.ts';
+import { deriveEntryTitle } from '../cms/cms.service.ts';
+import type { FieldDef } from '../cms/cms.fields.ts';
+import { describePlatform, isSocialPlatform } from '../social/social-platform.ts';
+import { notificationStep, type ApprovalSubjectRef } from '../operator-bridge/bridge-approvals.ts';
 import { SlackApiClient, SlackApiError } from './slack-api.client.ts';
 import { slackAvatarFilename } from './slack-avatars.controller.ts';
 import { decryptSecretValue } from './slack.service.ts';
 import {
   approvalBlocks,
+  approvalCardText,
   approvalResolvedLine,
   assignedText,
-  cmsDraftApprovalText,
   cmsEntryPublishedText,
   journeyNoticeText,
   cmsGroupParentText,
-  encodeApprovalValue,
   escalationAlertText,
   handoverRequestedText,
   handoverResolvedText,
-  kbCandidateApprovalText,
-  mergeProposalApprovalText,
   messageBodyText,
   messageText,
   outreachCampaignParentMovedText,
   outreachCampaignParentText,
-  outreachProposalApprovalText,
   parentStateLine,
   releasedText,
-  socialDraftApprovalText,
   socialSetParentText,
   speakerIdentity,
   statusChangedText,
@@ -41,7 +41,6 @@ import {
   threadParentBlocks,
   threadParentText,
   type ApprovalOutcome,
-  type ApprovalResolution,
   type SlackBlock,
   withOrgLabel,
 } from './slack-projection.ts';
@@ -50,21 +49,8 @@ import {
   SLACK_ANNOUNCEMENT_SUBJECT_TYPES,
   approvalSubjectRef,
   reviewListUrl,
-  reviewUrl,
   subjectTypeOf,
 } from './slack.constants.ts';
-import { draftFingerprint } from '../outreach/proposal-fingerprint.ts';
-import { mergeFingerprint } from '../crm/merge-fingerprint.ts';
-import { socialDraftFingerprint } from '../social/social-fingerprint.ts';
-import { countWordsInBody, deriveEntryTitle } from '../cms/cms.service.ts';
-import type { FieldDef } from '../cms/cms.fields.ts';
-import {
-  describePlatform,
-  isSocialPlatform,
-  measureBody,
-  postsAsPage,
-  shareUrlFor,
-} from '../social/social-platform.ts';
 
 const POLL_INTERVAL_MS = parseEnvInt({ name: 'MUNIN_SLACK_POLL_MS', default: 5000 });
 const MAX_ATTEMPTS = 5;
@@ -101,12 +87,14 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     parseEnvDisableFlag('MUNIN_SLACK_WORKER_DISABLED') || process.env.NODE_ENV === 'test';
 
   private readonly reader: BridgeConversationReader;
+  private readonly approvals: BridgeApprovalReader;
 
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(SlackApiClient) private readonly api: SlackApiClient,
   ) {
     this.reader = new BridgeConversationReader(db);
+    this.approvals = new BridgeApprovalReader(db, this.reader);
   }
 
   onModuleInit(): void {
@@ -497,18 +485,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async journeyLabel(orgId: string, evidence: Record<string, unknown>): Promise<string | null> {
-    const journeyId = typeof evidence.journeyId === 'string' ? evidence.journeyId : null;
-    if (!journeyId) return null;
-    const [journey] = await this.db
-      .select({ name: schema.journeys.name })
-      .from(schema.journeys)
-      .where(and(eq(schema.journeys.orgId, orgId), eq(schema.journeys.id, journeyId)))
-      .limit(1);
-    const node = typeof evidence.nodeId === 'string' ? ` · ${evidence.nodeId}` : '';
-    return `${journey?.name ?? 'Journey'}${node}`;
-  }
-
   private async translationGroupLink(
     integrationId: string,
     translationGroupId: string,
@@ -560,11 +536,15 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       )
       .limit(1);
 
-    const outcome = approvalOutcomeFor(row.eventType);
-    if (outcome) {
-      if (!link) return;
-      if (link.resolvedAt && subject.subjectType !== 'cms_draft_entry') return;
-      const rendering = await this.renderApproval(integration.orgId, subject, payload, actorId, outcome);
+    const step = notificationStep({
+      eventType: row.eventType,
+      subjectType: subject.subjectType,
+      card: link ?? null,
+    });
+    if (step.kind === 'ignore') return;
+
+    if (step.kind === 'resolve' && link) {
+      const rendering = await this.renderApproval(integration.orgId, subject, payload, actorId, step.outcome);
       await this.updateCard(integration, link, token, rendering);
       await this.db
         .update(schema.slackNotificationLinks)
@@ -575,7 +555,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     }
 
     const rendering = await this.renderApproval(integration.orgId, subject, payload, actorId, null);
-    if (link) {
+    if (step.kind === 'refresh' && link) {
       await this.updateCard(integration, link, token, rendering);
       if (rendering.resolved !== Boolean(link.resolvedAt)) {
         await this.db
@@ -586,9 +566,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       }
       return;
     }
-    if (row.eventType === 'outreach.proposal.updated') return;
-    if (row.eventType === 'social.post_draft.revised') return;
-    if (row.eventType === 'cms.entry.updated') return;
 
     let threadTs: string | undefined;
     let channel = route.slackChannelId;
@@ -988,7 +965,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       .orderBy(asc(schema.slackNotificationLinks.createdAt));
 
     for (const card of stranded) {
-      const subject = { subjectType: 'cms_draft_entry', subjectId: card.subjectId };
+      const subject: ApprovalSubjectRef = { subjectType: 'cms_draft_entry', subjectId: card.subjectId };
       const rendering = await this.renderApproval(integration.orgId, subject, {}, null, null);
       const posted = await this.api.postMessage({
         token,
@@ -1067,7 +1044,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
       angles: siblings.map((row) => row.variantLabel),
       postedVariantLabel: posted?.variantLabel ?? null,
       postedByName: posted
-        ? await this.decidedByName(posted.decidedByActorType, posted.decidedByActorId)
+        ? await this.approvals.decidedByName(posted.decidedByActorType, posted.decidedByActorId)
         : null,
     };
   }
@@ -1166,251 +1143,21 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
 
   private async renderApproval(
     orgId: string,
-    subject: { subjectType: string; subjectId: string },
+    subject: ApprovalSubjectRef,
     payload: Record<string, unknown>,
     actorId: string | null,
     outcome: ApprovalOutcome | null,
   ): Promise<{ text: string; blocks: SlackBlock[]; resolved: boolean }> {
-    const dashboardUrl = reviewUrl(orgId, subject.subjectId);
-    const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-
-    let text: string;
-    let approveLabel: string | null;
-    let resolution: ApprovalResolution | null;
-    let fingerprint: string | null = null;
-
-    if (subject.subjectType === 'crm_merge_proposal') {
-      const [proposal] = await this.db
-        .select()
-        .from(schema.crmMergeProposals)
-        .where(eq(schema.crmMergeProposals.id, subject.subjectId))
-        .limit(1);
-      if (!proposal && !outcome) throw new TerminalDeliveryError('subject_missing');
-      const contactAId = proposal?.contactAId ?? str(payload.contactAId);
-      const contactBId = proposal?.contactBId ?? str(payload.contactBId);
-      const keeperId = proposal?.recommendedKeeperId ?? str(payload.recommendedKeeperId);
-      const labelA = contactAId ? await this.contactLabel(contactAId) : 'unknown contact';
-      const labelB = contactBId ? await this.contactLabel(contactBId) : 'unknown contact';
-      text = mergeProposalApprovalText({
-        contactALabel: labelA,
-        contactBLabel: labelB,
-        keeperLabel: keeperId === contactBId ? labelB : labelA,
-        confidence: proposal?.confidence ?? str(payload.confidence) ?? 'unknown',
-        dashboardUrl,
-      });
-      fingerprint = proposal ? mergeFingerprint(proposal) : null;
-      approveLabel = 'Apply merge';
-      const status = proposal?.status ?? str(payload.status);
-      const derived: ApprovalOutcome | null =
-        outcome ?? (status === 'applied' ? 'applied' : status === 'dismissed' ? 'dismissed' : null);
-      resolution = derived
-        ? {
-            outcome: derived,
-            decidedByName: await this.decidedByName(
-              proposal?.decidedByActorType ?? null,
-              proposal?.decidedByActorId ?? null,
-            ),
-          }
-        : null;
-    } else if (subject.subjectType === 'outreach_proposal') {
-      const [proposal] = await this.db
-        .select()
-        .from(schema.outreachProposals)
-        .where(eq(schema.outreachProposals.id, subject.subjectId))
-        .limit(1);
-      if (!proposal && !outcome) throw new TerminalDeliveryError('subject_missing');
-      const [campaign] = proposal?.campaignId
-        ? await this.db
-            .select({ name: schema.outreachCampaigns.name })
-            .from(schema.outreachCampaigns)
-            .where(eq(schema.outreachCampaigns.id, proposal.campaignId))
-            .limit(1)
-        : [];
-      text = outreachProposalApprovalText({
-        journeyLabel: proposal?.kind === 'journey' ? await this.journeyLabel(proposal.orgId, proposal.evidence) : null,
-        kind: proposal?.kind ?? 'draft',
-        campaignName: campaign?.name ?? 'a campaign',
-        contactLabel: proposal
-          ? await this.contactLabel(proposal.contactId)
-          : 'unknown contact',
-        draftSubject: proposal?.draftSubject ?? null,
-        draftBody: proposal?.draftBody ?? '',
-        dashboardUrl,
-      });
-      fingerprint = proposal ? draftFingerprint(proposal) : null;
-      approveLabel = 'Approve & send';
-      const derived: ApprovalOutcome | null =
-        outcome ??
-        (proposal?.status === 'sent'
-          ? 'sent'
-          : proposal?.status === 'dismissed'
-            ? 'dismissed'
-            : proposal?.status === 'withdrawn'
-              ? 'withdrawn'
-              : null);
-      resolution = derived
-        ? {
-            outcome: derived,
-            decidedByName: await this.decidedByName(
-              proposal?.decidedByActorType ?? null,
-              proposal?.decidedByActorId ?? null,
-            ),
-          }
-        : null;
-    } else if (subject.subjectType === 'cms_draft_entry') {
-      const [row] = await this.db
-        .select({ entry: schema.cmsEntries, collection: schema.cmsCollections })
-        .from(schema.cmsEntries)
-        .innerJoin(
-          schema.cmsCollections,
-          eq(schema.cmsCollections.id, schema.cmsEntries.collectionId),
-        )
-        .where(eq(schema.cmsEntries.id, subject.subjectId))
-        .limit(1);
-      if (!row && !outcome) throw new TerminalDeliveryError('subject_missing');
-      const data = row?.entry.data ?? {};
-      const derived = row
-        ? deriveEntryTitle(row.collection.fields as FieldDef[], data)
-        : { title: null, fieldName: null };
-      text = cmsDraftApprovalText({
-        title: derived.title ?? row?.entry.slug ?? str(payload.slug) ?? 'an entry',
-        collectionName: row?.collection.name ?? str(payload.collectionSlug) ?? 'a collection',
-        locale: row?.entry.locale ?? str(payload.locale),
-        slug: row?.entry.slug ?? str(payload.slug) ?? '',
-        wordCount: countWordsInBody(data),
-        pending: row?.entry.status === 'draft',
-        liveUrl: str(payload.url),
-        dashboardUrl,
-      });
-      fingerprint = row ? String(row.entry.version) : null;
-      approveLabel = row?.entry.status === 'draft' ? 'Publish' : null;
-      const derivedOutcome: ApprovalOutcome | null =
-        row?.entry.status === 'published'
-          ? 'entry_published'
-          : row?.entry.status === 'archived'
-            ? 'archived'
-            : row?.entry.status === 'scheduled'
-              ? 'scheduled'
-              : row
-                ? null
-                : outcome;
-      resolution = derivedOutcome
-        ? {
-            outcome: derivedOutcome,
-            decidedByName: row?.entry.updatedByType === 'user' && row.entry.updatedById
-              ? await this.reader.userName(row.entry.updatedById)
-              : actorId
-                ? await this.reader.userName(actorId)
-                : null,
-          }
-        : null;
-    } else if (subject.subjectType === 'social_post_draft') {
-      const [draft] = await this.db
-        .select()
-        .from(schema.socialPostDrafts)
-        .where(eq(schema.socialPostDrafts.id, subject.subjectId))
-        .limit(1);
-      if (!draft && !outcome) throw new TerminalDeliveryError('subject_missing');
-      const rawPlatform = draft?.platform ?? str(payload.platform) ?? '';
-      const descriptor = isSocialPlatform(rawPlatform) ? describePlatform(rawPlatform) : null;
-      const measured = descriptor
-        ? measureBody(descriptor.platform, draft?.body ?? '', draft?.linkUrl ?? null)
-        : null;
-      text = socialDraftApprovalText({
-        platformName: descriptor?.displayName ?? 'Social',
-        postsAsPage: descriptor ? postsAsPage(descriptor.platform) : false,
-        variantLabel: draft?.variantLabel ?? str(payload.variantLabel),
-        body: draft?.body ?? '',
-        shareUrl: draft ? shareUrlFor(draft) : null,
-        bodyChars: measured?.countedChars ?? 0,
-        maxBodyChars: measured?.maxBodyChars ?? 0,
-        dashboardUrl,
-      });
-      fingerprint = draft ? socialDraftFingerprint(draft) : null;
-      approveLabel =
-        descriptor?.canPublish && draft?.status === 'pending'
-          ? `Publish to ${descriptor.displayName}`
-          : null;
-      const derived: ApprovalOutcome | null =
-        draft?.status === 'published'
-          ? 'posted'
-          : draft?.status === 'published_externally'
-            ? 'posted_externally'
-            : draft?.status === 'dismissed'
-              ? 'dismissed'
-              : draft?.status === 'failed'
-                ? 'publish_failed'
-                : outcome;
-      resolution = derived
-        ? {
-            outcome: derived,
-            decidedByName: await this.decidedByName(
-              draft?.decidedByActorType ?? null,
-              draft?.decidedByActorId ?? null,
-            ),
-          }
-        : null;
-    } else {
-      const [doc] = await this.db
-        .select()
-        .from(schema.kbDocuments)
-        .where(eq(schema.kbDocuments.id, subject.subjectId))
-        .limit(1);
-      if (!doc && !outcome) throw new TerminalDeliveryError('subject_missing');
-      const tags = doc?.tags ?? [];
-      const targetTag = tags.find((t) => t.startsWith('target:'))?.slice('target:'.length) ?? null;
-      const sourceTag = tags.find((t) => t.startsWith('source:'))?.slice('source:'.length) ?? null;
-      const revisesTag =
-        tags.find((t) => t.startsWith('revises:'))?.slice('revises:'.length) ?? null;
-      const target =
-        targetTag ?? str(payload.proposedTargetSpaceSlug) ?? str(payload.targetSpaceSlug);
-      const revisesTitle = revisesTag ? await this.documentTitle(revisesTag) : null;
-      text = kbCandidateApprovalText({
-        title: doc?.title ?? str(payload.title) ?? 'Untitled draft',
-        proposedTargetSpaceSlug: target,
-        sourceConversationId: sourceTag ?? str(payload.sourceConversationId),
-        revisesDocumentTitle: revisesTitle,
-        dashboardUrl,
-      });
-      fingerprint = doc ? String(doc.version) : null;
-      approveLabel = revisesTag ? null : target ? `Publish to ${target}` : null;
-      resolution = outcome
-        ? { outcome, decidedByName: actorId ? await this.reader.userName(actorId) : null }
-        : null;
-    }
-
-    const value = encodeApprovalValue(
-      subject.subjectType as Parameters<typeof encodeApprovalValue>[0],
-      subject.subjectId,
-      fingerprint,
-    );
+    const view = await this.approvals.read({ orgId, subject, payload, actorId, outcome });
+    if (!view) throw new TerminalDeliveryError('subject_missing');
+    const text = approvalCardText(view);
     return {
-      text: resolution
-        ? `${text}\n${approvalResolvedLine(resolution.outcome, resolution.decidedByName)}`
+      text: view.resolution
+        ? `${text}\n${approvalResolvedLine(view.resolution.outcome, view.resolution.decidedByName)}`
         : text,
-      blocks: approvalBlocks(text, value, { approveLabel }, resolution),
-      resolved: resolution !== null,
+      blocks: approvalBlocks(text, view.value, { approveLabel: view.approveLabel }, view.resolution),
+      resolved: view.resolution !== null,
     };
-  }
-
-  private async contactLabel(contactId: string): Promise<string> {
-    const [contact] = await this.db
-      .select({ name: schema.crmContacts.name, email: schema.crmContacts.email })
-      .from(schema.crmContacts)
-      .where(eq(schema.crmContacts.id, contactId))
-      .limit(1);
-    if (!contact) return 'unknown contact';
-    if (contact.name && contact.email) return `${contact.name} (${contact.email})`;
-    return contact.name ?? contact.email ?? 'unknown contact';
-  }
-
-  private async decidedByName(
-    actorType: string | null,
-    decidedByActorId: string | null,
-  ): Promise<string | null> {
-    if (!decidedByActorId) return null;
-    if (actorType === 'user') return await this.reader.userName(decidedByActorId);
-    return 'the AI agent';
   }
 
   private async ensureLink(
@@ -1528,15 +1275,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async documentTitle(documentId: string): Promise<string> {
-    const [doc] = await this.db
-      .select({ title: schema.kbDocuments.title })
-      .from(schema.kbDocuments)
-      .where(eq(schema.kbDocuments.id, documentId))
-      .limit(1);
-    return doc?.title ?? documentId;
-  }
-
   private async finish(row: DeliveryRow, error: string | null): Promise<void> {
     await this.db
       .update(schema.slackDeliveries)
@@ -1566,38 +1304,6 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
         deliveredAt: final ? new Date() : null,
       })
       .where(eq(schema.slackDeliveries.id, row.id));
-  }
-}
-
-function approvalOutcomeFor(eventType: string): ApprovalOutcome | null {
-  switch (eventType) {
-    case 'crm.merge_proposal.applied':
-      return 'applied';
-    case 'outreach.proposal.sent':
-      return 'sent';
-    case 'kb.curation_candidate.published':
-      return 'published';
-    case 'social.post_draft.published':
-      return 'posted';
-    case 'social.post_draft.failed':
-      return 'publish_failed';
-    case 'cms.entry.published':
-      return 'entry_published';
-    case 'cms.entry.scheduled':
-      return 'scheduled';
-    case 'cms.entry.archived':
-      return 'archived';
-    case 'cms.entry.deleted':
-      return 'dismissed';
-    case 'crm.merge_proposal.dismissed':
-    case 'outreach.proposal.dismissed':
-    case 'kb.curation_candidate.dismissed':
-    case 'social.post_draft.dismissed':
-      return 'dismissed';
-    case 'outreach.proposal.withdrawn':
-      return 'withdrawn';
-    default:
-      return null;
   }
 }
 

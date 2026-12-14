@@ -76,6 +76,8 @@ Optional source-channel routing — mirror conversations from one Munin conversa
 
 Every route needs its own Teams channel. Use standard channels; private and shared channels are not supported yet.
 
+To undo a route, call `teams_remove_route` with its `id` from `teams_get_status`. Removing the `escalations` route sends handover alerts back to the default channel; removing a source-channel override sends that channel's conversations back to the default. The default route itself cannot be removed — repoint it with `teams_set_routing`, or disconnect with `teams_disconnect`. Threads already posted stay where they are.
+
 ## Step 4 — verify
 
 Call `teams_send_test_message` — it posts a hello message to the default channel. Then confirm `teams_get_status` shows `connected: true` and the routes you expect. New conversation activity appears within a few seconds (the mirror worker polls its queue every 5 seconds).

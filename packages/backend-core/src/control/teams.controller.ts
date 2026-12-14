@@ -4,6 +4,8 @@ import {
   Delete,
   Get,
   HttpCode,
+  Param,
+  ParseUUIDPipe,
   Post,
   Put,
   UseGuards,
@@ -89,6 +91,13 @@ export class TeamsController {
       purpose: input.purpose,
       convChannelId: input.convChannelId ?? undefined,
     });
+  }
+
+  @Delete('routing/:routeId')
+  removeRoute(
+    @Param('routeId', ParseUUIDPipe) routeId: string,
+  ): Promise<{ removed: true; id: string; purpose: string }> {
+    return this.teams.removeRoute({ routeId });
   }
 
   @Post('test')

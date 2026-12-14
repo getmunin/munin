@@ -41,6 +41,13 @@ const SetRoutingInputSchema = z.object({
     .describe(
       'Optional source-channel override: conversations arriving on this Munin conversation channel (see conv_list_channels) mirror into the given Teams channel instead of the default',
     ),
+  mentionAadObjectIds: z
+    .array(z.string().uuid())
+    .max(10)
+    .optional()
+    .describe(
+      "Escalations route only: Entra object ids of the people to @mention on every handover alert (each must be a member of the channel's team). Omit to keep the route's current mentions; pass [] to clear them.",
+    ),
 });
 
 const LinkUserInput = z.object({
@@ -123,7 +130,7 @@ export class TeamsAdminTools {
     name: 'teams_set_routing',
     title: 'Teams: Set channel routing',
     description:
-      "Point conversation mirroring at a Teams channel. purpose 'default' receives every conversation as a thread; purpose 'escalations' receives handover alerts; convChannelId scopes a route to one source conversation channel. Calling again with the same purpose or convChannelId replaces that route. Every route needs its own Teams channel, and the channel must be in a team the bot is installed in.",
+      "Point conversation mirroring at a Teams channel. purpose 'default' receives every conversation as a thread; purpose 'escalations' receives handover alerts, optionally @mentioning chosen people (mentionAadObjectIds); convChannelId scopes a route to one source conversation channel. Calling again with the same purpose or convChannelId replaces that route. Every route needs its own Teams channel, and the channel must be in a team the bot is installed in.",
     audiences: ['admin'],
     scopes: ['teams:write'],
     input: SetRoutingInputSchema,

@@ -42,6 +42,13 @@ export interface TeamsRouteDto {
   teamId: string | null;
   purpose: string;
   convChannelId: string | null;
+  mentions: TeamsRouteMention[];
+}
+
+export interface TeamsRouteMention {
+  id: string;
+  aadObjectId: string;
+  name: string;
 }
 
 export interface TeamsInstalledTeamDto {
@@ -89,6 +96,7 @@ export interface SetTeamsRoutingInput {
   teamsChannelId: string;
   purpose?: TeamsRoutePurpose;
   convChannelId?: string | null;
+  mentionAadObjectIds?: string[];
 }
 
 export async function encryptTeamsSecret(db: Db | Tx, plaintext: string): Promise<string> {
@@ -130,6 +138,7 @@ function toRouteDto(row: RouteRow, teams: InstalledTeamRow[]): TeamsRouteDto {
     teamId: teams.find((t) => t.id === row.installedTeamId)?.teamId ?? null,
     purpose: row.purpose,
     convChannelId: row.convChannelId,
+    mentions: row.mentions,
   };
 }
 
@@ -371,6 +380,11 @@ export class TeamsService implements CredentialTargetHandler {
         `teams_invalid_routing: ${purpose} cannot be scoped to a source channel — omit convChannelId`,
       );
     }
+    if (input.mentionAadObjectIds?.length && purpose !== 'escalations') {
+      throw new BadRequestException(
+        'teams_invalid_routing: mentions only apply to the escalations route — set purpose "escalations"',
+      );
+    }
     const integration = await this.requireIntegration();
     const creds = await this.requireCredentials(integration);
 
@@ -412,11 +426,17 @@ export class TeamsService implements CredentialTargetHandler {
       );
     }
 
+    const mentions =
+      input.mentionAadObjectIds === undefined
+        ? (existing?.mentions ?? [])
+        : await this.resolveMentions(creds, match.team, match.channel.id, input.mentionAadObjectIds);
+
     const values = {
       installedTeamId: match.team.id,
       teamsChannelId: match.channel.id,
       teamsChannelName: match.channel.name,
       convChannelId,
+      mentions,
       updatedAt: new Date(),
     };
     let row: RouteRow | undefined;
@@ -665,6 +685,35 @@ export class TeamsService implements CredentialTargetHandler {
       .from(schema.teamsChannelRoutes)
       .where(eq(schema.teamsChannelRoutes.integrationId, integrationId));
     return { teams, routes };
+  }
+
+  private async resolveMentions(
+    creds: TeamsBotCredentials,
+    team: InstalledTeamRow,
+    channelId: string,
+    aadObjectIds: string[],
+  ): Promise<TeamsRouteMention[]> {
+    const mentions: TeamsRouteMention[] = [];
+    for (const raw of new Set(aadObjectIds.map((id) => id.trim().toLowerCase()))) {
+      let member;
+      try {
+        member = await this.api.getMember({ creds, serviceUrl: team.serviceUrl, conversationId: channelId, memberId: raw });
+      } catch (err) {
+        if (err instanceof TeamsApiError && (err.status === 404 || err.status === 400)) {
+          throw new BadRequestException(
+            `teams_mention_not_found: ${raw} is not a member of team ${team.teamName ?? team.teamId} — use the person's Entra object id`,
+          );
+        }
+        if (err instanceof TeamsApiError) {
+          throw new BadRequestException(
+            `teams_api_error: could not look up ${raw} — ${describeTeamsError(err)}`,
+          );
+        }
+        throw err;
+      }
+      mentions.push({ id: member.id, aadObjectId: member.aadObjectId ?? raw, name: member.name ?? raw });
+    }
+    return mentions;
   }
 
   private async teamChannels(

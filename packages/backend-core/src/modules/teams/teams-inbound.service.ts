@@ -6,12 +6,20 @@ import { ActorIdentity, describeError, withContext, type RequestContext } from '
 import { DB } from '../../common/db/db.module.ts';
 import { ConvService } from '../conv/conv.service.ts';
 import { TeamsApiClient, type TeamsBotCredentials } from './teams-api.client.ts';
-import { activityTenantId, activityThreadRef, type TeamsInboundActivity } from './teams-activity.ts';
+import {
+  activityTenantId,
+  activityThreadRef,
+  mentionedMemberIds,
+  type TeamsInboundActivity,
+} from './teams-activity.ts';
 import { teamsHtmlToMarkdown } from './teams-html-inbound.ts';
 import {
   ATTACHMENTS_NOT_SENT_HTML,
+  ASSIGN_FAILED_HTML,
+  ASSIGNEE_NOT_LINKED_HTML,
   replyNotLinkedHtml,
   attachmentsDroppedHtml,
+  htmlActivity,
   mentionActivity,
 } from './teams-projection.ts';
 import { TeamsUserMappingService } from './teams-user-mapping.service.ts';
@@ -23,6 +31,7 @@ import {
 } from './teams.constants.ts';
 
 const INTERNAL_NOTE_PREFIX = '!';
+const ASSIGN_COMMAND_RE = /^!assign\s+(me|@\S.*)$/i;
 const TEXT_ATTACHMENT_TYPES = new Set(['text/html', 'text/plain']);
 
 type IntegrationRow = typeof schema.teamsIntegrations.$inferSelect;
@@ -37,6 +46,7 @@ export interface ConvMessageSender {
     authorId: string;
     claim: boolean;
   }): Promise<{ id: string }>;
+  assignConversation(input: { id: string; assigneeUserId: string | null }): Promise<unknown>;
 }
 
 @Injectable()
@@ -304,6 +314,20 @@ export class TeamsInboundService {
       return;
     }
 
+    const assignMatch = ASSIGN_COMMAND_RE.exec(text);
+    if (assignMatch) {
+      await this.handleAssignCommand({
+        integration,
+        creds,
+        link,
+        activity,
+        actorUserId: userId,
+        assignSelf: assignMatch[1]!.toLowerCase() === 'me',
+        notify,
+      });
+      return;
+    }
+
     const internal = text.startsWith(INTERNAL_NOTE_PREFIX);
     const body = internal ? text.slice(INTERNAL_NOTE_PREFIX.length).trim() : text;
     if (body.length === 0) return;
@@ -345,6 +369,80 @@ export class TeamsInboundService {
     if (fileCount > 0) await notify(attachmentsDroppedHtml(fileCount));
   }
 
+  private async handleAssignCommand(input: {
+    integration: IntegrationRow;
+    creds: TeamsBotCredentials;
+    link: LinkRow;
+    activity: TeamsInboundActivity;
+    actorUserId: string;
+    assignSelf: boolean;
+    notify: (html: string) => Promise<void>;
+  }): Promise<void> {
+    const { integration, creds, link, activity, actorUserId, notify } = input;
+    let assigneeUserId: string | null = actorUserId;
+    if (!input.assignSelf) {
+      const [memberId] = mentionedMemberIds(activity);
+      assigneeUserId = memberId ? await this.resolveMentioned(integration, creds, activity, memberId) : null;
+      if (!assigneeUserId) {
+        await notify(ASSIGNEE_NOT_LINKED_HTML);
+        return;
+      }
+    }
+
+    const actor = new ActorIdentity(
+      'user',
+      actorUserId,
+      integration.orgId,
+      ['*'],
+      ['admin'],
+      undefined,
+      undefined,
+      undefined,
+      actorUserId,
+    );
+    try {
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.bypass_rls', 'on', true)`);
+        const ctx: RequestContext = { db: tx, actor, correlationId: randomUUID() };
+        await withContext(ctx, () =>
+          this.conv.assignConversation({ id: link.conversationId, assigneeUserId }),
+        );
+      });
+    } catch (err) {
+      this.logger.warn(`!assign failed for ${link.conversationId}: ${describeError(err)}`);
+      await notify(ASSIGN_FAILED_HTML);
+    }
+  }
+
+  private async resolveMentioned(
+    integration: IntegrationRow,
+    creds: TeamsBotCredentials,
+    activity: TeamsInboundActivity,
+    memberId: string,
+  ): Promise<string | null> {
+    let aadObjectId: string | null;
+    try {
+      const member = await this.api.getMember({
+        creds,
+        serviceUrl: activity.serviceUrl,
+        conversationId: activity.conversation.id,
+        memberId,
+      });
+      aadObjectId = member.aadObjectId;
+    } catch (err) {
+      this.logger.warn(`teams mention lookup failed for ${memberId}: ${describeError(err)}`);
+      return null;
+    }
+    if (!aadObjectId) return null;
+    return await this.mapping.resolveMuninUser({
+      integration,
+      creds,
+      serviceUrl: activity.serviceUrl,
+      conversationId: activity.conversation.id,
+      sender: { id: memberId, aadObjectId },
+    });
+  }
+
   private async notify(input: {
     creds: TeamsBotCredentials;
     link: LinkRow;
@@ -352,11 +450,24 @@ export class TeamsInboundService {
     html: string;
   }): Promise<void> {
     const sender = input.activity.from!;
+    const conversationId = threadConversationId(input.link.teamsChannelId, input.link.rootActivityId);
+    try {
+      await this.api.sendTargeted({
+        creds: input.creds,
+        serviceUrl: input.link.serviceUrl,
+        conversationId,
+        recipient: { id: sender.id, ...(sender.name ? { name: sender.name } : {}) },
+        activity: htmlActivity(input.html),
+      });
+      return;
+    } catch (err) {
+      this.logger.warn(`teams targeted notice failed, posting it in the thread: ${describeError(err)}`);
+    }
     try {
       await this.api.sendToConversation({
         creds: input.creds,
         serviceUrl: input.link.serviceUrl,
-        conversationId: threadConversationId(input.link.teamsChannelId, input.link.rootActivityId),
+        conversationId,
         activity: mentionActivity({
           memberId: sender.id,
           memberName: sender.name ?? 'there',

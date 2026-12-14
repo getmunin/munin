@@ -180,6 +180,25 @@ export class TeamsApiClient {
     return { activityId };
   }
 
+  async sendTargeted(input: {
+    creds: TeamsBotCredentials;
+    serviceUrl: string;
+    conversationId: string;
+    recipient: { id: string; name?: string };
+    activity: TeamsActivity;
+  }): Promise<{ activityId: string }> {
+    const data = await this.request({
+      creds: input.creds,
+      method: 'POST',
+      url: `${this.base(input.serviceUrl)}v3/conversations/${encodeURIComponent(input.conversationId)}/activities?isTargetedActivity=true`,
+      rateKey: this.rateKey(input.serviceUrl, input.conversationId),
+      body: { ...input.activity, recipient: input.recipient },
+    });
+    const activityId = typeof data.id === 'string' ? data.id : null;
+    if (!activityId) throw new TeamsApiError(502, 'missing_activity_id');
+    return { activityId };
+  }
+
   async updateActivity(input: {
     creds: TeamsBotCredentials;
     serviceUrl: string;

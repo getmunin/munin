@@ -213,24 +213,38 @@ export function mentionActivity(input: {
   memberName: string;
   html: string;
 }): TeamsActivity {
-  const tag = `<at>${escapeTeamsHtml(input.memberName)}</at>`;
+  return mentionsActivity([{ id: input.memberId, name: input.memberName }], input.html);
+}
+
+export function mentionsActivity(
+  members: ReadonlyArray<{ id: string; name: string }>,
+  html: string,
+): TeamsActivity {
+  if (members.length === 0) return htmlActivity(html);
+  const tags = members.map((m) => `<at>${escapeTeamsHtml(m.name)}</at>`);
   return {
     type: 'message',
     textFormat: 'xml',
-    text: `${tag} ${input.html}`,
-    entities: [
-      {
-        type: 'mention',
-        text: tag,
-        mentioned: { id: input.memberId, name: input.memberName },
-      },
-    ],
+    text: `${tags.join(' ')} ${html}`,
+    entities: members.map((m, i) => ({
+      type: 'mention',
+      text: tags[i]!,
+      mentioned: { id: m.id, name: m.name },
+    })),
   };
 }
 
 export function replyNotLinkedHtml(aadObjectId: string): string {
   return `⛔ Your reply was <b>not sent to the customer</b> — your Teams account is not linked to a member of this Munin org. Ask an admin to invite you with your work email, or to link your Entra object id <code>${escapeTeamsHtml(aadObjectId)}</code> to your Munin account. You can also reply from the Munin dashboard.`;
 }
+
+export const ASSIGNEE_NOT_LINKED_HTML =
+  '⛔ Could not assign — that person is not linked to a Munin member. @mention someone whose Teams account matches a member email, or link them with teams_link_user. <code>!assign me</code> assigns the conversation to you.';
+
+export const ASSIGN_USAGE_HTML =
+  '⛔ Could not assign — @mention a teammate after <code>!assign</code>, or write <code>!assign me</code> to take the conversation yourself.';
+
+export const ASSIGN_FAILED_HTML ='⛔ Could not assign — try from the Munin dashboard.';
 
 export const ATTACHMENTS_NOT_SENT_HTML =
   '⛔ Attachments are not forwarded to customers yet — your file was <b>not sent</b>. Add the content as text, or send it from the dashboard.';

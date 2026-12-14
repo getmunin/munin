@@ -50,6 +50,20 @@ export const TeamsActivitySchema = z
       .max(50)
       .optional(),
     value: z.unknown().optional(),
+    entities: z
+      .array(
+        z
+          .object({
+            type: z.string().max(64),
+            mentioned: z
+              .object({ id: z.string().min(1).max(256), name: z.string().max(256).optional() })
+              .passthrough()
+              .optional(),
+          })
+          .passthrough(),
+      )
+      .max(100)
+      .optional(),
   })
   .passthrough();
 
@@ -77,4 +91,14 @@ export function activityThreadRef(activity: TeamsInboundActivity): {
     rootActivityId:
       activity.channelData?.replyChain?.id ?? parsed.rootActivityId ?? activity.replyToId ?? null,
   };
+}
+
+export function mentionedMemberIds(activity: TeamsInboundActivity): string[] {
+  const botId = activity.recipient?.id;
+  const ids: string[] = [];
+  for (const entity of activity.entities ?? []) {
+    const id = entity.type === 'mention' ? entity.mentioned?.id : undefined;
+    if (id && id !== botId && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
 }

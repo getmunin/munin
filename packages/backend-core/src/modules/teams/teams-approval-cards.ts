@@ -2,10 +2,12 @@ import type { ApprovalView } from '../operator-bridge/bridge-approval-reader.ts'
 import type {
   ApprovalOutcome,
   CmsDraftApprovalSnapshot,
+  CmsGroupParentSnapshot,
   KbCandidateApprovalSnapshot,
   MergeProposalApprovalSnapshot,
   OutreachProposalApprovalSnapshot,
   SocialDraftApprovalSnapshot,
+  SocialSetParentSnapshot,
 } from '../operator-bridge/bridge-approvals.ts';
 import type { TeamsActivity } from './teams-api.client.ts';
 import { ADAPTIVE_CARD_TYPE, escapeCardText } from './teams-projection.ts';
@@ -279,4 +281,91 @@ export function approvalCardActivity(view: ApprovalView): TeamsActivity {
     summary: approvalCardSummary(view),
     attachments: [{ contentType: ADAPTIVE_CARD_TYPE, content: approvalCard(view) }],
   };
+}
+
+function parentActivity(lines: { headline: string; detail: string | null }, reviewUrl: string | null): TeamsActivity {
+  const card = {
+    type: 'AdaptiveCard',
+    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+    version: '1.5',
+    body: compact([headline(lines.headline), lines.detail ? note(lines.detail) : null]),
+    actions: reviewUrl ? [{ type: 'Action.OpenUrl', title: 'Review in Munin', url: reviewUrl }] : [],
+  };
+  return {
+    type: 'message',
+    summary: lines.headline,
+    attachments: [{ contentType: ADAPTIVE_CARD_TYPE, content: card }],
+  };
+}
+
+export function outreachParentActivity(name: string, pendingCount: number, reviewUrl: string): TeamsActivity {
+  if (pendingCount === 0) {
+    return parentActivity({ headline: `✅ All outreach drafts handled — ${name}`, detail: null }, reviewUrl);
+  }
+  const noun = pendingCount === 1 ? 'draft' : 'drafts';
+  return parentActivity(
+    { headline: `📤 Outreach drafts awaiting approval — ${name}`, detail: `${pendingCount} ${noun} pending` },
+    reviewUrl,
+  );
+}
+
+export function outreachParentMovedActivity(name: string): TeamsActivity {
+  return parentActivity(
+    { headline: `📤 Outreach drafts — ${name}`, detail: 'Continued in a newer post below.' },
+    null,
+  );
+}
+
+export function cmsGroupParentActivity(snap: CmsGroupParentSnapshot): TeamsActivity {
+  if (snap.pendingLocales.length === 0) {
+    return parentActivity(
+      { headline: `✅ All ${snap.localeCount} locales handled — ${snap.title}`, detail: null },
+      snap.dashboardUrl,
+    );
+  }
+  return parentActivity(
+    {
+      headline: `📄 ${snap.title} — ${snap.localeCount} locales awaiting review`,
+      detail: `${snap.pendingLocales.join(' · ')} pending`,
+    },
+    snap.dashboardUrl,
+  );
+}
+
+export function socialSetParentActivity(snap: SocialSetParentSnapshot): TeamsActivity {
+  const platform = snap.platformName;
+  const angles = snap.angles.filter(isAngle);
+  if (snap.postedVariantLabel) {
+    const by = snap.postedByName ? ` by ${snap.postedByName}` : '';
+    const head = `✅ ${platform} post published — variant ${snap.postedVariantLabel}${by}`;
+    if (snap.pendingCount === 0) {
+      const rest = snap.variantCount - 1;
+      const noun = rest === 1 ? 'variant was' : 'variants were';
+      return parentActivity({ headline: head, detail: `The other ${rest} ${noun} dismissed.` }, snap.dashboardUrl);
+    }
+    const others = snap.pendingCount === 1 ? 'variant is' : 'variants are';
+    return parentActivity(
+      {
+        headline: head,
+        detail: `⚠️ ${snap.pendingCount} other ${others} still open — dismiss what you are not using, or it can go out twice.`,
+      },
+      snap.dashboardUrl,
+    );
+  }
+  if (snap.pendingCount === 0) {
+    return parentActivity({ headline: `✅ All variants handled — ${platform} post`, detail: null }, snap.dashboardUrl);
+  }
+  return parentActivity(
+    {
+      headline:
+        angles.length === snap.variantCount
+          ? `📝 ${platform} post — ${snap.variantCount} angles awaiting review`
+          : `📝 ${platform} post — ${snap.variantCount} variants awaiting review`,
+      detail:
+        angles.length > 0
+          ? `${angles.join(' · ')} — publish one, dismiss the rest`
+          : `Publish one, dismiss the rest · ${snap.pendingCount} pending`,
+    },
+    snap.dashboardUrl,
+  );
 }

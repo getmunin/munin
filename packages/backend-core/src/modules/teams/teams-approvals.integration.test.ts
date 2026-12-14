@@ -47,13 +47,20 @@ interface CardAction {
 }
 
 interface Card {
-  body: Array<{ type: string; text?: string; facts?: Array<{ title: string; value: string }> }>;
+  body: Array<{
+    type: string;
+    text?: string;
+    facts?: Array<{ title: string; value: string }>;
+    items?: Array<{ text?: string }>;
+  }>;
   actions: CardAction[];
 }
 
 class FakeTeamsApi extends TeamsApiClient {
   threads: Array<{ channelId: string; activity: TeamsActivity; activityId: string }> = [];
   updates: Array<{ conversationId: string; activityId: string; activity: TeamsActivity }> = [];
+  replies: Array<{ conversationId: string; activity: TeamsActivity; activityId: string }> = [];
+  deleted: Array<{ conversationId: string; activityId: string }> = [];
   members = new Map<string, Partial<TeamsMember>>();
   failNextThreads = 0;
   missingOnUpdate = false;
@@ -74,10 +81,35 @@ class FakeTeamsApi extends TeamsApiClient {
       this.failNextThreads -= 1;
       return Promise.reject(new TeamsApiError(503, 'ServiceUnavailable'));
     }
-    this.counter += 1;
-    const activityId = `17100000000${String(this.counter).padStart(2, '0')}`;
+    const activityId = this.nextId();
     this.threads.push({ channelId: input.channelId, activity: input.activity, activityId });
     return Promise.resolve({ conversationId: `${input.channelId};messageid=${activityId}`, activityId });
+  }
+
+  override sendToConversation(input: {
+    creds: TeamsBotCredentials;
+    serviceUrl: string;
+    conversationId: string;
+    activity: TeamsActivity;
+  }) {
+    const activityId = this.nextId();
+    this.replies.push({ conversationId: input.conversationId, activity: input.activity, activityId });
+    return Promise.resolve({ activityId });
+  }
+
+  override deleteActivity(input: {
+    creds: TeamsBotCredentials;
+    serviceUrl: string;
+    conversationId: string;
+    activityId: string;
+  }) {
+    this.deleted.push({ conversationId: input.conversationId, activityId: input.activityId });
+    return Promise.resolve();
+  }
+
+  private nextId(): string {
+    this.counter += 1;
+    return `17100000000${String(this.counter).padStart(2, '0')}`;
   }
 
   override updateActivity(input: {
@@ -126,7 +158,11 @@ function titles(card: Card): string[] {
 
 function cardText(card: Card): string {
   return card.body
-    .flatMap((b) => [b.text ?? '', ...(b.facts ?? []).map((f) => `${f.title}: ${f.value}`)])
+    .flatMap((b) => [
+      b.text ?? '',
+      ...(b.facts ?? []).map((f) => `${f.title}: ${f.value}`),
+      ...(b.items ?? []).map((i) => i.text ?? ''),
+    ])
     .join('\n');
 }
 
@@ -141,6 +177,8 @@ function cardText(card: Card): string {
   let contactAId: string;
   let contactBId: string;
   let spaceId: string;
+  let campaignId: string;
+  let collectionId: string;
   let actor: ActorIdentity;
   let dispatcher: WebhookDispatcher;
   let api: FakeTeamsApi;
@@ -168,6 +206,41 @@ function cardText(card: Card): string {
       .values({ orgId, name: 'Curation inbox', slug: 'curation-inbox' })
       .returning();
     spaceId = space!.id;
+
+    const [channel] = await db
+      .insert(schema.convChannels)
+      .values({ orgId, type: 'email', vendor: 'smtp', name: 'Outbound' })
+      .returning();
+    const [segment] = await db
+      .insert(schema.crmSegments)
+      .values({ orgId, name: 'Prospects', createdByActorType: 'agent', createdByActorId: 'agt_teams_approvals' })
+      .returning();
+    const [campaign] = await db
+      .insert(schema.outreachCampaigns)
+      .values({
+        orgId,
+        name: 'Spring launch',
+        brief: 'Announce the launch',
+        segmentId: segment!.id,
+        channelId: channel!.id,
+        createdByActorType: 'agent',
+        createdByActorId: 'agt_teams_approvals',
+      })
+      .returning();
+    campaignId = campaign!.id;
+    const [collection] = await db
+      .insert(schema.cmsCollections)
+      .values({
+        orgId,
+        name: 'Blog',
+        slug: 'blog',
+        fields: [
+          { name: 'title', type: 'text', required: true },
+          { name: 'body', type: 'markdown' },
+        ],
+      })
+      .returning();
+    collectionId = collection!.id;
   });
 
   afterAll(async () => {
@@ -182,6 +255,9 @@ function cardText(card: Card): string {
     await db.execute(sql`SELECT set_config('app.bypass_rls', 'on', false)`);
     await db.delete(schema.teamsIntegrations).where(eq(schema.teamsIntegrations.orgId, orgId));
     await db.execute(sql`DELETE FROM crm_merge_proposals WHERE org_id = ${orgId}`);
+    await db.execute(sql`DELETE FROM outreach_proposals WHERE org_id = ${orgId}`);
+    await db.execute(sql`DELETE FROM social_post_drafts WHERE org_id = ${orgId}`);
+    await db.execute(sql`DELETE FROM cms_entries WHERE org_id = ${orgId}`);
     await db.execute(sql`DELETE FROM crm_contacts WHERE org_id = ${orgId}`);
     await db.execute(sql`DELETE FROM kb_documents WHERE org_id = ${orgId}`);
     await db.execute(sql`DELETE FROM events WHERE org_id = ${orgId}`);
@@ -290,6 +366,64 @@ function cardText(card: Card): string {
       })
       .returning();
     return doc!.id;
+  }
+
+  async function seedOutreachProposal(contactId = contactAId): Promise<string> {
+    const [proposal] = await db
+      .insert(schema.outreachProposals)
+      .values({
+        orgId,
+        campaignId,
+        contactId,
+        kind: 'initial',
+        draftSubject: 'Hello from Munin',
+        draftBody: 'We just launched — want a demo?',
+        proposedByActorType: 'agent',
+        proposedByActorId: 'agt_teams_approvals',
+      })
+      .returning();
+    return proposal!.id;
+  }
+
+  async function seedSocialDraft(setId: string, variantLabel: string): Promise<string> {
+    const [draft] = await db
+      .insert(schema.socialPostDrafts)
+      .values({
+        orgId,
+        platform: 'linkedin',
+        setId,
+        variantLabel,
+        body: 'Agentic support, explained in three minutes.',
+        proposedByActorType: 'agent',
+        proposedByActorId: 'agt_teams_approvals',
+      })
+      .returning();
+    return draft!.id;
+  }
+
+  async function seedCmsDraft(translationGroupId: string, locale: string): Promise<string> {
+    const [entry] = await db
+      .insert(schema.cmsEntries)
+      .values({
+        orgId,
+        collectionId,
+        slug: `agentic-support-${randomUUID().slice(0, 8)}`,
+        locale,
+        translationGroupId,
+        status: 'draft',
+        data: { title: 'Agentic support', body: 'Three minutes on why it works.' },
+        contentHash: 'hash',
+        createdByType: 'agent',
+        createdById: 'agt_teams_approvals',
+        updatedByType: 'agent',
+        updatedById: 'agt_teams_approvals',
+      })
+      .returning();
+    return entry!.id;
+  }
+
+  function cmsCreated(entryId: string, locale: string): Promise<string> {
+    return emit('cms.entry.created', { entryId, collectionSlug: 'blog', locale, status: 'draft', version: 1 });
   }
 
   async function notificationLink(subjectType: string, subjectId: string) {
@@ -540,6 +674,144 @@ function cardText(card: Card): string {
     expect(titles(cardOf(api.threads[0]!.activity))).toEqual(['Publish to support-faq', 'Dismiss']);
     expect(titles(cardOf(api.threads[1]!.activity))).toEqual(['Dismiss']);
     expect(cardText(cardOf(api.threads[1]!.activity))).toContain('No target space proposed');
+  });
+
+  describe('grouping under a parent post', () => {
+    it('threads outreach drafts under a campaign parent, then marks it handled once sent', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      const proposalId = await seedOutreachProposal();
+
+      await emit('outreach.proposal.created', { proposalId });
+      await worker.tick();
+
+      expect(api.threads).toHaveLength(1);
+      const parent = api.threads[0]!;
+      expect(cardText(cardOf(parent.activity))).toContain('Outreach drafts awaiting approval — Spring launch');
+      expect(api.replies).toHaveLength(1);
+      const reply = api.replies[0]!;
+      expect(reply.conversationId).toBe(`${DEFAULT_CHANNEL};messageid=${parent.activityId}`);
+      expect(cardText(cardOf(reply.activity))).toContain('We just launched — want a demo?');
+      expect(titles(cardOf(reply.activity))).toEqual(['Approve & send', 'Dismiss']);
+      expect(cardText(cardOf(api.updates[0]!.activity))).toContain('1 draft pending');
+
+      const card = await notificationLink('outreach_proposal', proposalId);
+      expect(card?.rootActivityId).toBe(parent.activityId);
+      expect(card?.activityId).toBe(reply.activityId);
+
+      await db
+        .update(schema.outreachProposals)
+        .set({ status: 'sent', decidedByActorType: 'user', decidedByActorId: memberUserId, decidedAt: new Date() })
+        .where(eq(schema.outreachProposals.id, proposalId));
+      await emit('outreach.proposal.sent', { proposalId });
+      await worker.tick();
+
+      const [cardUpdate, parentUpdate] = api.updates.slice(1);
+      expect(cardUpdate!.activityId).toBe(reply.activityId);
+      expect(cardUpdate!.conversationId).toBe(`${DEFAULT_CHANNEL};messageid=${parent.activityId}`);
+      expect(cardText(cardOf(cardUpdate!.activity))).toContain('Approved — email sent by Kari Nordmann');
+      expect(parentUpdate!.activityId).toBe(parent.activityId);
+      expect(cardText(cardOf(parentUpdate!.activity))).toContain('All outreach drafts handled — Spring launch');
+      expect((await notificationLink('outreach_campaign', campaignId))?.resolvedAt).not.toBeNull();
+    });
+
+    it('reuses the campaign parent for further drafts the same day', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      await emit('outreach.proposal.created', { proposalId: await seedOutreachProposal(contactAId) });
+      await emit('outreach.proposal.created', { proposalId: await seedOutreachProposal(contactBId) });
+      await worker.tick();
+
+      expect(api.threads).toHaveLength(1);
+      expect(api.replies).toHaveLength(2);
+      expect(cardText(cardOf(api.updates.at(-1)!.activity))).toContain('2 drafts pending');
+    });
+
+    it('starts a fresh parent on a new day and points the old one at it', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      await emit('outreach.proposal.created', { proposalId: await seedOutreachProposal(contactAId) });
+      await worker.tick();
+      const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
+      await db
+        .update(schema.teamsNotificationLinks)
+        .set({ createdAt: yesterday })
+        .where(eq(schema.teamsNotificationLinks.subjectType, 'outreach_campaign'));
+
+      await emit('outreach.proposal.created', { proposalId: await seedOutreachProposal(contactBId) });
+      await worker.tick();
+
+      expect(api.threads).toHaveLength(2);
+      const moved = api.updates.find((u) => u.activityId === api.threads[0]!.activityId && cardText(cardOf(u.activity)).includes('Continued in a newer post'));
+      expect(moved).toBeDefined();
+      expect(api.replies[1]!.conversationId).toBe(`${DEFAULT_CHANNEL};messageid=${api.threads[1]!.activityId}`);
+      expect((await notificationLink('outreach_campaign', campaignId))?.rootActivityId).toBe(api.threads[1]!.activityId);
+    });
+
+    it('threads the variants of one social set, and leaves a set of one standalone', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      const a = await seedSocialDraft('spd_set_multi', 'practitioner');
+      const b = await seedSocialDraft('spd_set_multi', 'data');
+      const alone = await seedSocialDraft('spd_set_alone', 'single');
+
+      for (const draftId of [a, b, alone]) {
+        await emit('social.post_draft.proposed', { draftId, platform: 'linkedin' });
+      }
+      await worker.tick();
+
+      expect(api.threads).toHaveLength(2);
+      const parent = api.threads[0]!;
+      expect(cardText(cardOf(parent.activity))).toContain('LinkedIn post — 2 angles awaiting review');
+      expect(api.replies.map((r) => r.conversationId)).toEqual([
+        `${DEFAULT_CHANNEL};messageid=${parent.activityId}`,
+        `${DEFAULT_CHANNEL};messageid=${parent.activityId}`,
+      ]);
+      expect(cardText(cardOf(api.threads[1]!.activity))).toContain('LinkedIn post awaiting review');
+      const standalone = await notificationLink('social_post_draft', alone);
+      expect(standalone?.rootActivityId).toBe(standalone?.activityId);
+    });
+
+    it('moves a locale card that posted alone into the thread once a sibling arrives', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      const group = 'cmg_teams_agentic_support';
+      const nb = await seedCmsDraft(group, 'nb');
+      await cmsCreated(nb, 'nb');
+      await worker.tick();
+      expect(api.threads).toHaveLength(1);
+      const stranded = api.threads[0]!;
+
+      const en = await seedCmsDraft(group, 'en');
+      await cmsCreated(en, 'en');
+      await worker.tick();
+
+      const parent = api.threads[1]!;
+      expect(cardText(cardOf(parent.activity))).toContain('2 locales awaiting review');
+      const inThread = `${DEFAULT_CHANNEL};messageid=${parent.activityId}`;
+      expect(api.replies.map((r) => r.conversationId)).toEqual([inThread, inThread]);
+      expect(api.deleted).toEqual([
+        { conversationId: `${DEFAULT_CHANNEL};messageid=${stranded.activityId}`, activityId: stranded.activityId },
+      ]);
+      const moved = await notificationLink('cms_draft_entry', nb);
+      expect(moved?.rootActivityId).toBe(parent.activityId);
+      expect(moved?.activityId).toBe(api.replies[0]!.activityId);
+    });
+
+    it('closes the locale parent once every locale is decided', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      const group = 'cmg_teams_closing';
+      const nb = await seedCmsDraft(group, 'nb');
+      const en = await seedCmsDraft(group, 'en');
+      await cmsCreated(nb, 'nb');
+      await cmsCreated(en, 'en');
+      await worker.tick();
+
+      await db.update(schema.cmsEntries).set({ status: 'archived' }).where(eq(schema.cmsEntries.translationGroupId, group));
+      await emit('cms.entry.archived', { entryId: nb, collectionSlug: 'blog', locale: 'nb', status: 'archived', version: 2 });
+      await emit('cms.entry.archived', { entryId: en, collectionSlug: 'blog', locale: 'en', status: 'archived', version: 2 });
+      await worker.tick();
+
+      const parentId = api.threads[0]!.activityId;
+      const lastParentUpdate = api.updates.filter((u) => u.activityId === parentId).at(-1)!;
+      expect(cardText(cardOf(lastParentUpdate.activity))).toContain('All 2 locales handled');
+      expect((await notificationLink('cms_draft_group', group))?.resolvedAt).not.toBeNull();
+    });
   });
 
   describe('card clicks', () => {

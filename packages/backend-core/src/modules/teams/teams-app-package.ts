@@ -34,6 +34,7 @@ export function buildTeamsManifest(input: { appId: string; orgName: string | nul
         supportsFiles: false,
       },
     ],
+    supportsChannelFeatures: 'tier1',
     validDomains: [apiHost],
     webApplicationInfo: { id: input.appId, resource: `api://botid-${input.appId}` },
     authorization: {

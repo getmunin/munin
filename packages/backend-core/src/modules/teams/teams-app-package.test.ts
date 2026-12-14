@@ -54,6 +54,12 @@ describe('buildTeamsManifest', () => {
     };
     expect(manifest.name.full).toHaveLength(100);
   });
+
+  it('declares tier1 channel support, which Teams requires to upload a v1.25 app', () => {
+    const manifest = buildTeamsManifest({ appId: APP_ID, orgName: null });
+    expect(manifest['supportsChannelFeatures']).toBe('tier1');
+    expect(manifest).not.toHaveProperty('supportedChannelTypes');
+  });
 });
 
 describe('buildTeamsAppPackage', () => {

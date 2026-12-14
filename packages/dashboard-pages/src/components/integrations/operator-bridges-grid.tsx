@@ -28,12 +28,17 @@ import {
 import { NativeSelect } from '../native-select';
 import { dialogLabelClass } from '../../lib/dialog-style';
 import { TeamsBridgeCard, type TeamsStatusDto } from './teams-bridge-card';
+import { PurposeChannelRows, purposeLabelKey, type ExtraPurpose } from './route-purposes';
+import { duplicatePurpose, initialPurposeChannels, routingChanges } from './route-purposes-plan';
+
+const SLACK_EXTRA_PURPOSES: readonly ExtraPurpose[] = ['escalations', 'approvals', 'content'];
 
 interface SlackRouteDto {
   id: string;
   slackChannelId: string;
   slackChannelName: string | null;
   purpose: string;
+  convChannelId?: string | null;
   mention: string | null;
   sharedChannel: boolean;
 }
@@ -255,8 +260,19 @@ function SlackConfigureDialog({
   const t = useTranslations('integrations.slack');
   const tCommon = useTranslations('common');
   const translate = useTranslateError();
-  const defaultRoute = status.integration?.routes.find((r) => r.purpose === 'default');
+  const tRouting = useTranslations('integrations.operatorBridges.routing');
+  const routes = status.integration?.routes ?? [];
+  const purposeRoutes = routes.map((r) => ({
+    id: r.id,
+    purpose: r.purpose,
+    channelId: r.slackChannelId,
+    convChannelId: r.convChannelId,
+  }));
+  const defaultRoute = routes.find((r) => r.purpose === 'default' && !r.convChannelId);
   const [channelId, setChannelId] = useState(defaultRoute?.slackChannelId ?? '');
+  const [extra, setExtra] = useState<Record<string, string>>(() =>
+    initialPurposeChannels(purposeRoutes, SLACK_EXTRA_PURPOSES),
+  );
   const [channels, setChannels] = useState<SlackChannelOption[] | null>(null);
   const [channelsFailed, setChannelsFailed] = useState(false);
   const [botMissing, setBotMissing] = useState(false);
@@ -294,15 +310,39 @@ function SlackConfigureDialog({
   }
 
   function saveRouting() {
+    const next = { default: channelId.trim(), ...extra };
+    const duplicate = duplicatePurpose(next, ['default', ...SLACK_EXTRA_PURPOSES]);
+    const duplicateLabel = duplicate ? purposeLabelKey(duplicate) : null;
+    if (duplicateLabel) {
+      setError(tRouting('duplicateChannel', { purpose: tRouting(duplicateLabel) }));
+      return;
+    }
     void run(async () => {
-      const route = await api<SlackRouteDto & { botInChannel: boolean }>('/v1/slack/routing', {
-        method: 'PUT',
-        body: JSON.stringify({ slackChannelId: channelId.trim() }),
-      });
+      let botInEveryChannel = true;
+      let shared = false;
+      for (const change of routingChanges(purposeRoutes, next)) {
+        if (change.kind === 'remove') {
+          await api(`/v1/slack/routing/${change.routeId}`, { method: 'DELETE' });
+          continue;
+        }
+        const existing = routes.find((r) => r.purpose === change.purpose && !r.convChannelId);
+        const route = await api<SlackRouteDto & { botInChannel: boolean }>('/v1/slack/routing', {
+          method: 'PUT',
+          body: JSON.stringify({
+            slackChannelId: change.channelId,
+            ...(change.purpose === 'default' ? {} : { purpose: change.purpose }),
+            ...(existing?.mention ? { mention: existing.mention } : {}),
+          }),
+        });
+        if (!route.botInChannel) botInEveryChannel = false;
+        if (change.purpose === 'default') {
+          shared = route.sharedChannel;
+          setSharedChannelId(route.sharedChannel ? route.slackChannelId : null);
+        }
+      }
       onChanged();
-      setSharedChannelId(route.sharedChannel ? route.slackChannelId : null);
-      if (route.botInChannel) {
-        if (route.sharedChannel) notify.info(t('sharedChannel'));
+      if (botInEveryChannel) {
+        if (shared) notify.info(t('sharedChannel'));
         onClose();
         return;
       }
@@ -356,6 +396,16 @@ function SlackConfigureDialog({
               </>
             )}
           </div>
+          {channels !== null && !channelsFailed && channels.length > 0 && (
+            <PurposeChannelRows
+              idPrefix="slackRoute"
+              purposes={SLACK_EXTRA_PURPOSES}
+              values={extra}
+              options={channels.map((c) => ({ id: c.id, label: `#${c.name ?? c.id}` }))}
+              disabled={busy}
+              onChange={(purpose, value) => setExtra((prev) => ({ ...prev, [purpose]: value }))}
+            />
+          )}
           {sharedChannelId !== null && sharedChannelId === channelId.trim() && (
             <p className="text-[14.5px] text-warning">{t('sharedChannel')}</p>
           )}

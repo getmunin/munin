@@ -105,6 +105,8 @@ Optional source-channel routing — mirror conversations from one Munin conversa
 
 Every route needs its own Slack channel (an escalations route pointing at the default channel is redundant — just leave it unset).
 
+To undo a route, call `slack_remove_route` with its `id` from `slack_get_status`. The purpose then falls back as described above — escalations to the default channel, approvals to escalations then default, content to default — and a removed source-channel override sends that channel's conversations back to the default. The default route itself cannot be removed — repoint it with `slack_set_routing`, or disconnect with `slack_disconnect`. Threads and cards already posted stay where they are.
+
 ### Sharing a channel between orgs
 
 Two Munin orgs connected to the same Slack workspace can route into one channel — a team that handles support for several brands can keep a single `#support`. Each org still owns its own messages: a thread belongs to the org whose conversation started it, buttons act in that org, and replies are attributed against that org's members. Sharing changes nothing about who can do what; it only puts several orgs' traffic side by side.

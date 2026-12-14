@@ -933,6 +933,30 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('removes a non-default route so escalations fall back to the default channel', async () => {
+      const escalations = await run(() =>
+        service().setRouting({ teamsChannelId: ESCALATION_CHANNEL_ID, purpose: 'escalations' }),
+      );
+      const removed = await run(() => service().removeRoute({ routeId: escalations.id }));
+      expect(removed).toEqual({ removed: true, id: escalations.id, purpose: 'escalations' });
+      const status = await run(() => service().status());
+      expect(status.integration?.routes.map((r) => r.purpose)).not.toContain('escalations');
+    });
+
+    it('refuses to remove the default route', async () => {
+      const status = await run(() => service().status());
+      const defaultRoute = status.integration!.routes.find((r) => r.purpose === 'default')!;
+      await expect(run(() => service().removeRoute({ routeId: defaultRoute.id }))).rejects.toThrow(
+        /teams_invalid_routing: the default route cannot be removed/,
+      );
+    });
+
+    it('reports an unknown route id as not found', async () => {
+      await expect(
+        run(() => service().removeRoute({ routeId: '00000000-0000-0000-0000-000000000000' })),
+      ).rejects.toThrow(/teams_route_not_found/);
+    });
+
     it('posts a test message to the default channel', async () => {
       const result = await run(() => service().sendTest());
       expect(result).toMatchObject({ ok: true, teamsChannelId: CHANNEL_ID });

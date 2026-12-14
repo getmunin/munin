@@ -18,6 +18,10 @@ const CreateConnectionInput = z.object({
     .describe('The Microsoft Entra tenant ID (a GUID) the bot is registered in — the organisation that uses Teams'),
 });
 
+const RemoveRouteInput = z.object({
+  routeId: z.string().uuid().describe('Route id from teams_get_status (integration.routes[].id)'),
+});
+
 const SetRoutingInputSchema = z.object({
   teamsChannelId: z
     .string()
@@ -128,6 +132,21 @@ export class TeamsAdminTools {
   })
   setRouting(args: z.infer<typeof SetRoutingInputSchema>) {
     return this.teams.setRouting(args);
+  }
+
+  @McpTool({
+    name: 'teams_remove_route',
+    title: 'Teams: Remove a route',
+    description:
+      "Remove one Teams channel route by id (the routes listed by teams_get_status). Use it to stop a purpose such as escalations from having its own channel — it then falls back as described in teams_set_routing — or to drop a per-source-channel override. The org's default route cannot be removed; repoint it with teams_set_routing instead. Existing threads stay where they are.",
+    audiences: ['admin'],
+    scopes: ['teams:write'],
+    input: RemoveRouteInput,
+    readOnlyHint: false,
+    destructiveHint: true,
+  })
+  removeRoute(args: z.infer<typeof RemoveRouteInput>) {
+    return this.teams.removeRoute(args);
   }
 
   @McpTool({

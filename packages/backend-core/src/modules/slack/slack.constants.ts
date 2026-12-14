@@ -1,5 +1,9 @@
-import type { ApprovalSubjectType } from './slack-projection.ts';
 import { dashboardUrl, readWebBaseUrl } from '../../common/web-url.ts';
+import {
+  approvalSubjectRef,
+  reviewListUrl,
+  reviewUrl,
+} from '../operator-bridge/bridge-approvals.ts';
 import {
   MIRRORED_CONVERSATION_EVENT_TYPES,
   conversationUrl,
@@ -67,36 +71,6 @@ export function announcementSubjectRef(
   return id ? { subjectType: 'cms_entry', subjectId: id } : null;
 }
 
-export function approvalSubjectRef(
-  eventType: string,
-  payload: Record<string, unknown>,
-): { subjectType: ApprovalSubjectType; subjectId: string } | null {
-  const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
-  if (eventType.startsWith('crm.merge_proposal.')) {
-    const id = str(payload.id);
-    return id ? { subjectType: 'crm_merge_proposal', subjectId: id } : null;
-  }
-  if (eventType.startsWith('outreach.proposal.')) {
-    const id = str(payload.proposalId);
-    return id ? { subjectType: 'outreach_proposal', subjectId: id } : null;
-  }
-  if (eventType.startsWith('kb.curation_candidate.')) {
-    const id = str(payload.candidateDocumentId);
-    return id ? { subjectType: 'kb_curation_candidate', subjectId: id } : null;
-  }
-  if (eventType.startsWith('social.post_draft.')) {
-    const id = str(payload.draftId);
-    return id ? { subjectType: 'social_post_draft', subjectId: id } : null;
-  }
-  if (eventType.startsWith('cms.entry.')) {
-    if (eventType === 'cms.entry.created' && payload.status !== 'draft') return null;
-    if (eventType === 'cms.entry.published' && payload.previousStatus === 'published') return null;
-    const id = str(payload.entryId);
-    return id ? { subjectType: 'cms_draft_entry', subjectId: id } : null;
-  }
-  return null;
-}
-
 export const SLACK_BOT_SCOPES = [
   'chat:write',
   'chat:write.customize',
@@ -122,12 +96,4 @@ export function readSlackSigningSecret(): string | null {
   return process.env.SLACK_SIGNING_SECRET || null;
 }
 
-export { conversationUrl, dashboardUrl, readWebBaseUrl };
-
-export function reviewUrl(orgId: string, subjectId: string): string {
-  return dashboardUrl(orgId, `/review/${encodeURIComponent(subjectId)}`);
-}
-
-export function reviewListUrl(orgId: string): string {
-  return dashboardUrl(orgId, '/review');
-}
+export { approvalSubjectRef, conversationUrl, dashboardUrl, readWebBaseUrl, reviewListUrl, reviewUrl };

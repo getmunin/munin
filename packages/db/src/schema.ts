@@ -2725,6 +2725,7 @@ export const pushDevices = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    platform: varchar('platform', { length: 16 }).notNull().default('ios'),
     token: text('token').notNull(),
     environment: varchar('environment', { length: 16 }).notNull(),
     kinds: text('kinds').array().notNull(),

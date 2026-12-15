@@ -7,8 +7,9 @@ import {
   APPROVALS_QUIET_SECONDS,
   DEVICE_STALE_AFTER_DAYS,
   PUSH_APPROVAL_EVENT_TYPES,
-  readApnsConfig,
+  configuredPlatforms,
   type PushKind,
+  type PushPlatform,
 } from './push.constants.ts';
 
 interface Notice {
@@ -21,10 +22,12 @@ interface Notice {
 export class PushEventSink implements EventSink {
   async onEvent(event: EmittedEvent): Promise<void> {
     if (event.payload.autoReply === true || event.payload.autoApproved === true) return;
-    if (!isPushEvent(event) || !readApnsConfig()) return;
+    if (!isPushEvent(event)) return;
+    const platforms = configuredPlatforms();
+    if (platforms.length === 0) return;
     const notice = await this.noticeFor(event);
     if (!notice) return;
-    const devices = await this.devicesFor(event, notice);
+    const devices = await this.devicesFor(event, notice, platforms);
     if (devices.length === 0) return;
 
     const subjectKey = notice.conversationId ?? notice.kind;
@@ -93,7 +96,11 @@ export class PushEventSink implements EventSink {
     return claim?.userId ?? null;
   }
 
-  private async devicesFor(event: EmittedEvent, notice: Notice): Promise<{ id: string }[]> {
+  private async devicesFor(
+    event: EmittedEvent,
+    notice: Notice,
+    platforms: PushPlatform[],
+  ): Promise<{ id: string }[]> {
     const rows = await getCurrentContext()
       .db.select({ id: schema.pushDevices.id, userId: schema.pushDevices.userId })
       .from(schema.pushDevices)
@@ -108,6 +115,7 @@ export class PushEventSink implements EventSink {
         and(
           eq(schema.pushDevices.orgId, event.orgId),
           inArray(schema.orgMembers.role, ['owner', 'admin']),
+          inArray(schema.pushDevices.platform, platforms),
           arrayContains(schema.pushDevices.kinds, [notice.kind]),
           gt(
             schema.pushDevices.lastSeenAt,

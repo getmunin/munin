@@ -3,17 +3,24 @@ import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
 import { AdmitMcpToken, AuthGuard } from '../../common/auth/auth.guard.ts';
 import { TenancyInterceptor } from '../../common/tenancy/tenancy.interceptor.ts';
-import { PUSH_ENVIRONMENTS, PUSH_KINDS } from './push.constants.ts';
+import { PUSH_ENVIRONMENTS, PUSH_KINDS, PUSH_PLATFORMS } from './push.constants.ts';
 import { PushService, type PushRegistration } from './push.service.ts';
 
-const deviceToken = z.string().regex(/^[0-9a-fA-F]{64,200}$/);
+const APNS_TOKEN = /^[0-9a-fA-F]{64,200}$/;
+const deviceToken = z.string().regex(/^[0-9A-Za-z_:-]{20,1024}$/);
 
 class RegisterPushDeviceDto extends createZodDto(
-  z.object({
-    token: deviceToken,
-    environment: z.enum(PUSH_ENVIRONMENTS),
-    kinds: z.array(z.enum(PUSH_KINDS)).min(1).max(PUSH_KINDS.length),
-  }),
+  z
+    .object({
+      platform: z.enum(PUSH_PLATFORMS).default('ios'),
+      token: deviceToken,
+      environment: z.enum(PUSH_ENVIRONMENTS).default('production'),
+      kinds: z.array(z.enum(PUSH_KINDS)).min(1).max(PUSH_KINDS.length),
+    })
+    .refine(({ platform, token }) => platform !== 'ios' || APNS_TOKEN.test(token), {
+      path: ['token'],
+      message: 'not an APNs device token',
+    }),
 ) {}
 
 class UnregisterPushDeviceDto extends createZodDto(z.object({ token: deviceToken })) {}

@@ -17201,11 +17201,20 @@
       "RegisterPushDeviceDto": {
         "type": "object",
         "properties": {
+          "platform": {
+            "default": "ios",
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
           "token": {
             "type": "string",
-            "pattern": "^[0-9a-fA-F]{64,200}$"
+            "pattern": "^[0-9A-Za-z_:-]{20,1024}$"
           },
           "environment": {
+            "default": "production",
             "type": "string",
             "enum": [
               "production",
@@ -17229,7 +17238,6 @@
         },
         "required": [
           "token",
-          "environment",
           "kinds"
         ]
       },
@@ -17238,7 +17246,7 @@
         "properties": {
           "token": {
             "type": "string",
-            "pattern": "^[0-9a-fA-F]{64,200}$"
+            "pattern": "^[0-9A-Za-z_:-]{20,1024}$"
           }
         },
         "required": [

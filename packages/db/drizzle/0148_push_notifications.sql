@@ -1,4 +1,4 @@
--- Push notifications to the iOS app. push_devices holds one row per phone and
+-- Push notifications to the iOS and Android apps. push_devices holds one row per phone and
 -- org, refreshed every time the app opens. push_deliveries is the queue: the
 -- partial unique index keeps at most one waiting notification per phone and
 -- subject, so a burst of messages or proposals becomes a single notification.
@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS "push_devices" (
 	"id" text PRIMARY KEY NOT NULL,
 	"org_id" text NOT NULL REFERENCES "orgs"("id") ON DELETE cascade,
 	"user_id" text NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+	"platform" varchar(16) DEFAULT 'ios' NOT NULL,
 	"token" text NOT NULL,
 	"environment" varchar(16) NOT NULL,
 	"kinds" text[] NOT NULL,

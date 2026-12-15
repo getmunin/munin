@@ -1,7 +1,12 @@
 import { sign } from 'node:crypto';
 import { connect, type ClientHttp2Session } from 'node:http2';
 import { Injectable } from '@nestjs/common';
-import { readApnsConfig, type ApnsConfig, type PushEnvironment } from './push.constants.ts';
+import {
+  readApnsConfig,
+  type ApnsConfig,
+  type PushEnvironment,
+  type PushResult,
+} from './push.constants.ts';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const PROVIDER_TOKEN_TTL_MS = 45 * 60_000;
@@ -14,12 +19,6 @@ export interface ApnsMessage {
   payload: Record<string, unknown>;
 }
 
-export type ApnsResult =
-  | { outcome: 'sent' }
-  | { outcome: 'gone'; reason: string }
-  | { outcome: 'rejected'; reason: string }
-  | { outcome: 'retry'; reason: string };
-
 const GONE_REASONS: ReadonlySet<string> = new Set([
   'BadDeviceToken',
   'Unregistered',
@@ -27,7 +26,7 @@ const GONE_REASONS: ReadonlySet<string> = new Set([
   'DeviceTokenNotForTopic',
 ]);
 
-export function classifyApnsResponse(status: number, reason: string): ApnsResult {
+export function classifyApnsResponse(status: number, reason: string): PushResult {
   if (status === 200) return { outcome: 'sent' };
   if (status === 410 || GONE_REASONS.has(reason)) return { outcome: 'gone', reason };
   if (status === 403 || status === 429 || status >= 500) return { outcome: 'retry', reason };
@@ -38,7 +37,7 @@ export function classifyApnsResponse(status: number, reason: string): ApnsResult
 export class ApnsClient {
   private providerToken: { value: string; keyId: string; issuedAt: number } | null = null;
 
-  async send(messages: readonly ApnsMessage[]): Promise<ApnsResult[]> {
+  async send(messages: readonly ApnsMessage[]): Promise<PushResult[]> {
     const config = readApnsConfig();
     if (!config) return messages.map(() => ({ outcome: 'retry', reason: 'apns_not_configured' }));
     const sessions = new Map<PushEnvironment, ClientHttp2Session>();
@@ -74,7 +73,7 @@ export class ApnsClient {
     session: ClientHttp2Session,
     message: ApnsMessage,
     config: ApnsConfig,
-  ): Promise<ApnsResult> {
+  ): Promise<PushResult> {
     const authorization = `bearer ${this.token(config)}`;
     return new Promise((resolve, reject) => {
       const request = session.request({

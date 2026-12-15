@@ -1,11 +1,13 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { generateKeyPairSync, randomBytes, randomUUID, verify } from 'node:crypto';
 import { createServer, type Http2Server } from 'node:http2';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { eq, sql } from 'drizzle-orm';
 import { ActorIdentity, WebhookDispatcher, withContext } from '@getmunin/core';
 import { createDb, runMigrations, schema } from '@getmunin/db';
 import { ApnsClient } from './apns.client.ts';
+import { FcmClient } from './fcm.client.ts';
 import { PushEventSink } from './push-event.sink.ts';
 import { PushService } from './push.service.ts';
 import { MAX_PUSH_ATTEMPTS, PushWorker } from './push.worker.ts';
@@ -30,13 +32,35 @@ class LocalApns extends ApnsClient {
   }
 }
 
+interface ReceivedByGoogle {
+  path: string;
+  authorization: string;
+  message: { token: string; data: Record<string, string>; android: Record<string, string> };
+}
+
+class LocalFcm extends FcmClient {
+  url = '';
+  protected override origin(): string {
+    return this.url;
+  }
+  protected override tokenUrl(): string {
+    return `${this.url}/token`;
+  }
+}
+
 (TEST_URL ? describe : describe.skip)('push notifications', () => {
   const keys = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const googleKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const apns = new LocalApns();
+  const fcm = new LocalFcm();
   const service = new PushService();
   let db: ReturnType<typeof createDb>;
   let appDb: ReturnType<typeof createDb>;
   let server: Http2Server;
+  let google: Server;
+  const assertions: string[] = [];
+  let receivedByGoogle: ReceivedByGoogle[] = [];
+  let googleAnswer: { status: number; error?: object } = { status: 200 };
   let received: Received[] = [];
   let answer: { status: number; reason?: string } = { status: 200 };
   let dispatcher: WebhookDispatcher;
@@ -47,10 +71,27 @@ class LocalApns extends ApnsClient {
   let kari: string;
   let nextDisplayId = 1;
 
-  const env = ['MUNIN_APNS_TEAM_ID', 'MUNIN_APNS_KEY_ID', 'MUNIN_APNS_PRIVATE_KEY'] as const;
+  const env = [
+    'MUNIN_APNS_TEAM_ID',
+    'MUNIN_APNS_KEY_ID',
+    'MUNIN_APNS_PRIVATE_KEY',
+    'MUNIN_FCM_PROJECT_ID',
+    'MUNIN_FCM_CLIENT_EMAIL',
+    'MUNIN_FCM_PRIVATE_KEY',
+  ] as const;
   const token = (): string => randomBytes(32).toString('hex');
   const member = (userId: string, org = orgId): ActorIdentity =>
-    new ActorIdentity('user', userId, org, ['mcp:admin'], ['admin'], undefined, undefined, undefined, userId);
+    new ActorIdentity(
+      'user',
+      userId,
+      org,
+      ['mcp:admin'],
+      ['admin'],
+      undefined,
+      undefined,
+      undefined,
+      userId,
+    );
 
   async function as<T>(actor: ActorIdentity, run: () => Promise<T>): Promise<T> {
     return await appDb.transaction(async (tx) => {
@@ -85,7 +126,20 @@ class LocalApns extends ApnsClient {
   }
 
   const register = (userId: string, deviceToken: string, kinds = ALL) =>
-    as(member(userId), () => service.register({ token: deviceToken, environment: 'sandbox', kinds }));
+    as(member(userId), () =>
+      service.register({ platform: 'ios', token: deviceToken, environment: 'sandbox', kinds }),
+    );
+  const androidToken = (): string =>
+    `${randomBytes(11).toString('base64url')}:APA91b${randomBytes(90).toString('base64url')}`;
+  const registerAndroid = (userId: string, deviceToken: string) =>
+    as(member(userId), () =>
+      service.register({
+        platform: 'android',
+        token: deviceToken,
+        environment: 'production',
+        kinds: ALL,
+      }),
+    );
   const queued = () =>
     db.select().from(schema.pushDeliveries).where(eq(schema.pushDeliveries.orgId, orgId));
   const makeDue = () =>
@@ -117,14 +171,37 @@ class LocalApns extends ApnsClient {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     apns.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    google = createHttpServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        response.setHeader('content-type', 'application/json');
+        if (request.url === '/token') {
+          assertions.push(new URLSearchParams(body).get('assertion') ?? '');
+          response.end(JSON.stringify({ access_token: `g${assertions.length}`, expires_in: 3600 }));
+          return;
+        }
+        receivedByGoogle.push({
+          path: String(request.url),
+          authorization: String(request.headers.authorization),
+          message: (JSON.parse(body) as ReceivedByGoogle).message,
+        });
+        response.statusCode = googleAnswer.status;
+        response.end(JSON.stringify({ error: googleAnswer.error }));
+      });
+    });
+    await new Promise<void>((resolve) => google.listen(0, '127.0.0.1', resolve));
+    fcm.url = `http://127.0.0.1:${(google.address() as AddressInfo).port}`;
     dispatcher = new WebhookDispatcher();
     dispatcher.registerSink(new PushEventSink());
-    worker = new PushWorker(db, apns);
+    worker = new PushWorker(db, apns, fcm);
   });
 
   afterAll(async () => {
     for (const name of env) delete process.env[name];
     await new Promise((resolve) => server.close(resolve));
+    google.closeAllConnections();
+    await new Promise((resolve) => google.close(resolve));
   });
 
   afterEach(async () => {
@@ -138,8 +215,16 @@ class LocalApns extends ApnsClient {
       .export({ type: 'pkcs8', format: 'pem' })
       .toString()
       .replaceAll('\n', '\\n');
+    process.env.MUNIN_FCM_PROJECT_ID = 'munin-test';
+    process.env.MUNIN_FCM_CLIENT_EMAIL = 'push@munin-test.example.com';
+    process.env.MUNIN_FCM_PRIVATE_KEY = googleKeys.privateKey
+      .export({ type: 'pkcs8', format: 'pem' })
+      .toString()
+      .replaceAll('\n', '\\n');
     received = [];
+    receivedByGoogle = [];
     answer = { status: 200 };
+    googleAnswer = { status: 200 };
     const [org] = await db.insert(schema.orgs).values({ name: 'Acme' }).returning();
     orgId = org!.id;
     const [channel] = await db
@@ -218,9 +303,17 @@ class LocalApns extends ApnsClient {
   it('does not notify people about what they did themselves', async () => {
     await register(ola, token());
     const conv = await conversation({ assigneeUserId: ola });
-    await emit('conversation.assigned', { conversationId: conv.id, assigneeUserId: ola }, member(ola));
+    await emit(
+      'conversation.assigned',
+      { conversationId: conv.id, assigneeUserId: ola },
+      member(ola),
+    );
     expect(await queued()).toHaveLength(0);
-    await emit('conversation.assigned', { conversationId: conv.id, assigneeUserId: ola }, member(kari));
+    await emit(
+      'conversation.assigned',
+      { conversationId: conv.id, assigneeUserId: ola },
+      member(kari),
+    );
     expect(await queued()).toHaveLength(1);
   });
 
@@ -245,7 +338,10 @@ class LocalApns extends ApnsClient {
     expect(await worker.tick()).toEqual({ sent: 0, failed: 0 });
     await makeDue();
     expect(await worker.tick()).toEqual({ sent: 1, failed: 0 });
-    expect(received[0]!.body.aps.alert).toMatchObject({ 'loc-key': 'push.approvals', 'loc-args': [] });
+    expect(received[0]!.body.aps.alert).toMatchObject({
+      'loc-key': 'push.approvals',
+      'loc-args': [],
+    });
 
     await emit('kb.curation_candidate.proposed', { candidateDocumentId: 'd1' });
     const waiting = (await queued()).find((row) => row.finishedAt === null);
@@ -308,7 +404,12 @@ class LocalApns extends ApnsClient {
 
   it('refuses agents and hides phones from other orgs', async () => {
     const agent = new ActorIdentity('admin_agent', 'agt_x', orgId, ['*'], ['admin']);
-    const input = { token: token(), environment: 'sandbox' as const, kinds: ALL };
+    const input = {
+      platform: 'ios' as const,
+      token: token(),
+      environment: 'sandbox' as const,
+      kinds: ALL,
+    };
     await expect(as(agent, () => service.register(input))).rejects.toThrow('push_forbidden');
     await register(ola, input.token);
     const [other] = await db.insert(schema.orgs).values({ name: 'Globex' }).returning();
@@ -320,11 +421,111 @@ class LocalApns extends ApnsClient {
     expect(seen).toHaveLength(0);
   });
 
-  it('queues nothing when the deployment has no Apple key', async () => {
+  it('queues nothing when the deployment has no keys', async () => {
     delete process.env.MUNIN_APNS_PRIVATE_KEY;
+    delete process.env.MUNIN_FCM_PRIVATE_KEY;
     expect(await register(ola, token())).toEqual({ registered: true, available: false });
     const conv = await conversation({ needsHumanAttention: true });
     await emit('conversation.handover_requested', { conversationId: conv.id });
     expect(await queued()).toHaveLength(0);
+  });
+
+  it('sends to an Android phone through Google, with data only and its token untouched', async () => {
+    const [phone, iphone] = [androidToken(), token()];
+    expect(await registerAndroid(ola, phone)).toEqual({ registered: true, available: true });
+    await register(kari, iphone);
+    const conv = await conversation({ needsHumanAttention: true, subject: 'Private subject' });
+    await emit('conversation.handover_requested', { conversationId: conv.id, reason: 'Secret' });
+    expect(await worker.tick()).toEqual({ sent: 2, failed: 0 });
+    expect(tokensHit()).toEqual([iphone]);
+    expect(receivedByGoogle).toEqual([
+      {
+        path: '/v1/projects/munin-test/messages:send',
+        authorization: `Bearer g${assertions.length}`,
+        message: {
+          token: phone,
+          data: {
+            orgId,
+            orgName: 'Acme',
+            kind: 'handover',
+            conversationId: conv.id,
+            displayId: String(conv.displayId),
+          },
+          android: { priority: 'HIGH', ttl: '86400s' },
+        },
+      },
+    ]);
+
+    const [header, claims, signature] = assertions.at(-1)!.split('.');
+    expect(JSON.parse(Buffer.from(claims!, 'base64url').toString())).toMatchObject({
+      iss: 'push@munin-test.example.com',
+      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      aud: `${fcm.url}/token`,
+    });
+    expect(
+      verify(
+        'sha256',
+        Buffer.from(`${header}.${claims}`),
+        googleKeys.publicKey,
+        Buffer.from(signature!, 'base64url'),
+      ),
+    ).toBe(true);
+  });
+
+  it('reuses the Google access token until Google rejects it', async () => {
+    await registerAndroid(ola, androidToken());
+    const conv = await conversation({ needsHumanAttention: true });
+    await emit('conversation.handover_requested', { conversationId: conv.id });
+    googleAnswer = { status: 401, error: { status: 'UNAUTHENTICATED' } };
+    await worker.tick();
+    const before = assertions.length;
+    googleAnswer = { status: 200 };
+    await makeDue();
+    expect(await worker.tick()).toEqual({ sent: 1, failed: 0 });
+    expect(assertions).toHaveLength(before + 1);
+    await emit('conversation.message.received', { conversationId: conv.id });
+    expect(await worker.tick()).toEqual({ sent: 1, failed: 0 });
+    expect(assertions).toHaveLength(before + 1);
+  });
+
+  it('forgets an Android phone Google says is gone, and lets its user remove it', async () => {
+    await registerAndroid(ola, androidToken());
+    const conv = await conversation({ needsHumanAttention: true });
+    await emit('conversation.handover_requested', { conversationId: conv.id });
+    googleAnswer = {
+      status: 404,
+      error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] },
+    };
+    await worker.tick();
+    const devices = () =>
+      db.select().from(schema.pushDevices).where(eq(schema.pushDevices.orgId, orgId));
+    expect(await devices()).toHaveLength(0);
+
+    const phone = androidToken();
+    await registerAndroid(ola, phone);
+    expect(await devices()).toMatchObject([{ platform: 'android', token: phone }]);
+    await as(member(ola), () => service.unregister(phone));
+    expect(await devices()).toHaveLength(0);
+  });
+
+  it('keeps Android phones when the Firebase project itself is not found', async () => {
+    await registerAndroid(ola, androidToken());
+    const conv = await conversation({ needsHumanAttention: true });
+    await emit('conversation.handover_requested', { conversationId: conv.id });
+    googleAnswer = { status: 404, error: { status: 'NOT_FOUND' } };
+    expect(await worker.tick()).toEqual({ sent: 0, failed: 1 });
+    expect(await queued()).toMatchObject([{ error: 'NOT_FOUND', finishedAt: null }]);
+  });
+
+  it('queues only for the platforms that have a key', async () => {
+    delete process.env.MUNIN_FCM_PRIVATE_KEY;
+    expect(await registerAndroid(ola, androidToken())).toEqual({
+      registered: true,
+      available: false,
+    });
+    await register(kari, token());
+    const conv = await conversation({ needsHumanAttention: true });
+    await emit('conversation.handover_requested', { conversationId: conv.id });
+    expect(await queued()).toHaveLength(1);
   });
 });

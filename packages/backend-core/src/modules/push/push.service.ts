@@ -2,9 +2,15 @@ import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/com
 import { and, eq, sql } from 'drizzle-orm';
 import { schema } from '@getmunin/db';
 import { getCurrentContext } from '@getmunin/core';
-import { readApnsConfig, type PushEnvironment, type PushKind } from './push.constants.ts';
+import {
+  configuredPlatforms,
+  type PushEnvironment,
+  type PushKind,
+  type PushPlatform,
+} from './push.constants.ts';
 
 const MAX_DEVICES_PER_MEMBER = 20;
+const HEX_TOKEN = /^[0-9a-fA-F]+$/;
 
 export interface PushRegistration {
   registered: true;
@@ -14,13 +20,14 @@ export interface PushRegistration {
 @Injectable()
 export class PushService {
   async register(input: {
+    platform: PushPlatform;
     token: string;
     environment: PushEnvironment;
     kinds: PushKind[];
   }): Promise<PushRegistration> {
     const ctx = getCurrentContext();
     const { orgId, userId } = this.member();
-    const token = input.token.toLowerCase();
+    const token = normalizeToken(input.token);
     const existing = await ctx.db
       .select({ token: schema.pushDevices.token })
       .from(schema.pushDevices)
@@ -32,6 +39,7 @@ export class PushService {
     }
     const values = {
       userId,
+      platform: input.platform,
       environment: input.environment,
       kinds: [...new Set(input.kinds)],
     };
@@ -42,7 +50,7 @@ export class PushService {
         target: [schema.pushDevices.orgId, schema.pushDevices.token],
         set: { ...values, lastSeenAt: sql`now()` },
       });
-    return { registered: true, available: readApnsConfig() !== null };
+    return { registered: true, available: configuredPlatforms().includes(input.platform) };
   }
 
   async unregister(token: string): Promise<{ registered: false }> {
@@ -54,7 +62,7 @@ export class PushService {
         and(
           eq(schema.pushDevices.orgId, orgId),
           eq(schema.pushDevices.userId, userId),
-          eq(schema.pushDevices.token, token.toLowerCase()),
+          eq(schema.pushDevices.token, normalizeToken(token)),
         ),
       );
     return { registered: false };
@@ -67,4 +75,8 @@ export class PushService {
     }
     return { orgId: actor.orgId, userId: actor.userId ?? actor.id };
   }
+}
+
+function normalizeToken(token: string): string {
+  return HEX_TOKEN.test(token) ? token.toLowerCase() : token;
 }

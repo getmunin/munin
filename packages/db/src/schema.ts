@@ -2715,6 +2715,62 @@ export const alertNotifications = pgTable(
   }),
 );
 
+export const pushDevices = pgTable(
+  'push_devices',
+  {
+    id: id('pdv'),
+    orgId: text('org_id')
+      .notNull()
+      .references((): AnyPgColumn => orgs.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    token: text('token').notNull(),
+    environment: varchar('environment', { length: 16 }).notNull(),
+    kinds: text('kinds').array().notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+  },
+  (t) => ({
+    tokenUq: uniqueIndex('push_devices_org_token_uq').on(t.orgId, t.token),
+    userIdx: index('push_devices_user_idx').on(t.userId),
+  }),
+);
+
+export const pushDeliveries = pgTable(
+  'push_deliveries',
+  {
+    id: id('pdl'),
+    orgId: text('org_id')
+      .notNull()
+      .references((): AnyPgColumn => orgs.id, { onDelete: 'cascade' }),
+    deviceId: text('device_id')
+      .notNull()
+      .references(() => pushDevices.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 16 }).notNull(),
+    conversationId: text('conversation_id').references(() => convConversations.id, {
+      onDelete: 'cascade',
+    }),
+    subjectKey: text('subject_key').notNull(),
+    attempt: integer('attempt').notNull().default(0),
+    error: text('error'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt,
+  },
+  (t) => ({
+    pendingUq: uniqueIndex('push_deliveries_pending_uq')
+      .on(t.deviceId, t.subjectKey)
+      .where(sql`finished_at IS NULL`),
+    dueIdx: index('push_deliveries_due_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`finished_at IS NULL`),
+    finishedIdx: index('push_deliveries_finished_idx').on(t.finishedAt),
+    orgIdx: index('push_deliveries_org_idx').on(t.orgId),
+    conversationIdx: index('push_deliveries_conversation_idx').on(t.conversationId),
+  }),
+);
+
 export const socialPostDrafts = pgTable(
   'social_post_drafts',
   {

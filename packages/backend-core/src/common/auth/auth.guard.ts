@@ -42,6 +42,10 @@ import { readSessionCookie } from '../../auth/auth-cookies.ts';
 export const ALLOW_ANONYMOUS = 'munin:allow-anonymous';
 export const AllowAnonymous = () => SetMetadata(ALLOW_ANONYMOUS, true);
 
+export const ADMIT_MCP_TOKEN = 'munin:admit-mcp-token';
+export const AdmitMcpToken = (): MethodDecorator & ClassDecorator =>
+  SetMetadata(ADMIT_MCP_TOKEN, true);
+
 export interface PublicControllerOpts {
   throttle?: boolean;
 }
@@ -142,6 +146,15 @@ export class AuthGuard implements CanActivate {
 
     if (credential.audience) {
       if (!isMcpRequest(request)) {
+        const admitted = this.reflector.getAllAndOverride<boolean>(ADMIT_MCP_TOKEN, [
+          context.getHandler(),
+          context.getClass(),
+        ]);
+        if (admitted && audienceIsMainMcp(credential)) {
+          request.credential = credential;
+          this.echoServingOrg(context, credential);
+          return true;
+        }
         throw new UnauthorizedException(
           'token was issued for the MCP resource and cannot be used on this endpoint',
         );
@@ -203,6 +216,13 @@ export class AuthGuard implements CanActivate {
       .getResponse<{ setHeader?: (n: string, v: string) => void }>();
     res.setHeader?.('WWW-Authenticate', `Bearer resource_metadata="${metadata}"`);
   }
+}
+
+function audienceIsMainMcp({ audience, actor }: ResolvedCredential): boolean {
+  if (!audience) return false;
+  if (isSameResourceIdentifier(mcpResourceUrl(), audience)) return true;
+  const scoped = actor.orgId ? orgScopedResourceUrl('/mcp', actor.orgId) : null;
+  return scoped !== null && isSameResourceIdentifier(scoped, audience);
 }
 
 function readRequestedOrgId(request: AuthenticatedRequest): string | null {

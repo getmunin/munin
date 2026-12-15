@@ -26,6 +26,7 @@ import { RealtimeModule } from './realtime/realtime.module.ts';
 import { OAuthModule } from './oauth/oauth.module.ts';
 import { SystemAlertsModule } from './modules/system-alerts/system-alerts.module.ts';
 import { SlackModule } from './modules/slack/slack.module.ts';
+import { PushModule } from './modules/push/push.module.ts';
 import { CredentialHandoffModule } from './modules/credential-handoff/credential-handoff.module.ts';
 import { ConnectorsModule } from './modules/connectors/connectors.module.ts';
 import { CommerceModule } from './modules/commerce/commerce.module.ts';
@@ -55,6 +56,7 @@ export const BACKEND_FEATURE_MODULES = [
   OAuthModule,
   SystemAlertsModule,
   SlackModule,
+  PushModule,
   CredentialHandoffModule,
   ConnectorsModule,
   CommerceModule,

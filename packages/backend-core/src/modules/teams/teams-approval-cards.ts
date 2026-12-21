@@ -2,7 +2,9 @@ import type { ApprovalView } from '../operator-bridge/bridge-approval-reader.ts'
 import type {
   ApprovalOutcome,
   CmsDraftApprovalSnapshot,
+  CmsEntryPublishedSnapshot,
   CmsGroupParentSnapshot,
+  JourneyNoticeSnapshot,
   KbCandidateApprovalSnapshot,
   MergeProposalApprovalSnapshot,
   OutreachProposalApprovalSnapshot,
@@ -283,13 +285,17 @@ export function approvalCardActivity(view: ApprovalView): TeamsActivity {
   };
 }
 
-function parentActivity(lines: { headline: string; detail: string | null }, reviewUrl: string | null): TeamsActivity {
+function parentActivity(
+  lines: { headline: string; detail: string | null },
+  reviewUrl: string | null,
+  linkTitle = 'Review in Munin',
+): TeamsActivity {
   const card = {
     type: 'AdaptiveCard',
     $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
     version: '1.5',
     body: compact([headline(lines.headline), lines.detail ? note(lines.detail) : null]),
-    actions: reviewUrl ? [{ type: 'Action.OpenUrl', title: 'Review in Munin', url: reviewUrl }] : [],
+    actions: reviewUrl ? [{ type: 'Action.OpenUrl', title: linkTitle, url: reviewUrl }] : [],
   };
   return {
     type: 'message',
@@ -367,5 +373,39 @@ export function socialSetParentActivity(snap: SocialSetParentSnapshot): TeamsAct
           : `Publish one, dismiss the rest · ${snap.pendingCount} pending`,
     },
     snap.dashboardUrl,
+  );
+}
+
+const GUARDRAIL_METRIC_LABEL: Record<string, string> = {
+  bounce: 'bounce rate',
+  unsubscribe: 'unsubscribe rate',
+  failed_step: 'failed-step rate',
+};
+
+export function journeyNoticeActivity(snap: JourneyNoticeSnapshot): TeamsActivity {
+  if (snap.approvalTitle) {
+    return parentActivity(
+      { headline: `✋ Journey approval needed — ${snap.journeyName}`, detail: snap.approvalTitle },
+      snap.dashboardUrl,
+      'Decide in Munin',
+    );
+  }
+  const where = snap.nodeId ? `step ${snap.nodeId} of ${snap.journeyName}` : snap.journeyName;
+  const metric = snap.metric ? (GUARDRAIL_METRIC_LABEL[snap.metric] ?? snap.metric) : 'a guardrail';
+  return parentActivity(
+    {
+      headline: `🛑 Journey paused by its guardrails — ${where}`,
+      detail: `${metric} reached ${snap.rate ?? '?'}%. Nothing more is sent from it until someone resumes it.`,
+    },
+    snap.dashboardUrl,
+  );
+}
+
+export function cmsEntryPublishedActivity(snap: CmsEntryPublishedSnapshot): TeamsActivity {
+  const meta = [snap.collectionSlug, snap.locale].filter((v): v is string => !!v);
+  return parentActivity(
+    { headline: `🚀 Published — ${snap.title}`, detail: meta.length > 0 ? meta.join(' · ') : null },
+    httpUrl(snap.url),
+    'Read it live',
   );
 }

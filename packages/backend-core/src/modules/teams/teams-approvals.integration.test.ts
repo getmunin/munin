@@ -36,6 +36,7 @@ const TEAM_ID = '19:team-general';
 const DEFAULT_CHANNEL = '19:support-channel';
 const ESCALATION_CHANNEL = '19:escalations-channel';
 const APPROVAL_CHANNEL = '19:approvals-channel';
+const CONTENT_CHANNEL = '19:content-channel';
 const OPERATOR_AAD_ID = 'ffffffff-0000-0000-0000-000000000001';
 
 interface CardAction {
@@ -179,6 +180,7 @@ function cardText(card: Card): string {
   let spaceId: string;
   let campaignId: string;
   let collectionId: string;
+  let journeyId: string;
   let actor: ActorIdentity;
   let dispatcher: WebhookDispatcher;
   let api: FakeTeamsApi;
@@ -241,6 +243,17 @@ function cardText(card: Card): string {
       })
       .returning();
     collectionId = collection!.id;
+    const [journey] = await db
+      .insert(schema.journeys)
+      .values({
+        orgId,
+        name: 'Trial onboarding',
+        status: 'live',
+        createdByActorType: 'agent',
+        createdByActorId: 'agt_teams_approvals',
+      })
+      .returning();
+    journeyId = journey!.id;
   });
 
   afterAll(async () => {
@@ -811,6 +824,133 @@ function cardText(card: Card): string {
       const lastParentUpdate = api.updates.filter((u) => u.activityId === parentId).at(-1)!;
       expect(cardText(cardOf(lastParentUpdate.activity))).toContain('All 2 locales handled');
       expect((await notificationLink('cms_draft_group', group))?.resolvedAt).not.toBeNull();
+    });
+  });
+
+  describe('content and journey notices', () => {
+    function published(entryId: string, over: Record<string, unknown> = {}): Promise<string> {
+      return emit('cms.entry.published', {
+        entryId,
+        collectionSlug: 'blog',
+        slug: 'spring-menu',
+        locale: 'nb',
+        status: 'published',
+        version: 3,
+        previousStatus: 'draft',
+        title: 'Spring menu is here',
+        url: 'https://www.example.com/nb/blog/spring-menu',
+        ...over,
+      });
+    }
+
+    function links(card: Card): Array<{ title: string; url?: string }> {
+      return card.actions.map((a) => ({ title: a.title, url: a.url }));
+    }
+
+    it('announces a guardrail pause in the content channel with the metric and a journey link', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      await addRoute('content', CONTENT_CHANNEL);
+
+      await emit('journey.node.paused', { journeyId, nodeId: 'welcome', reason: 'guardrail', metric: 'bounce', rate: 12.5 });
+      expect((await deliveries()).map((d) => d.subjectKey)).toEqual([`journey_notice:${journeyId}.welcome`]);
+      await worker.tick();
+
+      expect(api.threads).toHaveLength(1);
+      expect(api.threads[0]!.channelId).toBe(CONTENT_CHANNEL);
+      const card = cardOf(api.threads[0]!.activity);
+      expect(cardText(card)).toContain('Journey paused by its guardrails — step welcome of Trial onboarding');
+      expect(cardText(card)).toContain('bounce rate reached 12.5%');
+      expect(verbs(card)).toEqual([]);
+      expect(card.actions[0]!.url).toContain(`/dashboard/journeys/${journeyId}`);
+    });
+
+    it('falls back to the default channel when no content channel is routed', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      await emit('journey.paused', { journeyId, reason: 'guardrail', metric: 'unsubscribe', rate: 3 });
+      await worker.tick();
+
+      expect(api.threads[0]!.channelId).toBe(DEFAULT_CHANNEL);
+      expect(cardText(cardOf(api.threads[0]!.activity))).toContain('Journey paused by its guardrails — Trial onboarding');
+    });
+
+    it('stays quiet about a pause a person made', async () => {
+      await emit('journey.paused', { journeyId, from: 'live', to: 'paused', reason: 'manual' });
+      await emit('journey.node.paused', { journeyId, nodeId: 'welcome', reason: 'manual' });
+
+      expect(await deliveries()).toHaveLength(0);
+    });
+
+    it('announces a journey approval request with a decide link and no buttons', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      await emit('journey.approval.requested', {
+        approvalId: 'japr_teams_1',
+        journeyId,
+        nodeId: 'sign-off',
+        title: 'Approve the discount offer',
+      });
+      await worker.tick();
+
+      const card = cardOf(api.threads[0]!.activity);
+      expect(cardText(card)).toContain('Journey approval needed — Trial onboarding');
+      expect(cardText(card)).toContain('Approve the discount offer');
+      expect(links(card).map((l) => l.title)).toEqual(['Decide in Munin']);
+      expect(links(card)[0]!.url).toContain(`/journeys/${journeyId}`);
+    });
+
+    it('announces a publish with the live link, and threads the next locale of the article under it', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      await addRoute('content', CONTENT_CHANNEL);
+      const group = `cmg_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
+
+      await published(`cme_${randomUUID().slice(0, 8)}`, { translationGroupId: group });
+      await worker.tick();
+      await published(`cme_${randomUUID().slice(0, 8)}`, { translationGroupId: group, locale: 'en' });
+      await worker.tick();
+
+      expect(api.threads).toHaveLength(1);
+      const first = api.threads[0]!;
+      expect(first.channelId).toBe(CONTENT_CHANNEL);
+      const card = cardOf(first.activity);
+      expect(cardText(card)).toContain('Published — Spring menu is here');
+      expect(cardText(card)).toContain('blog · nb');
+      expect(links(card)).toEqual([{ title: 'Read it live', url: 'https://www.example.com/nb/blog/spring-menu' }]);
+      expect(api.replies).toHaveLength(1);
+      expect(api.replies[0]!.conversationId).toBe(`${CONTENT_CHANNEL};messageid=${first.activityId}`);
+    });
+
+    it('does not announce a republish', async () => {
+      await published(`cme_${randomUUID().slice(0, 8)}`, { previousStatus: 'published' });
+      expect(await deliveries()).toHaveLength(0);
+    });
+
+    it('says it once when the draft card and the announcement land in the same channel', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      const entryId = await seedCmsDraft(`cmg_${randomUUID().slice(0, 8)}`, 'nb');
+      await cmsCreated(entryId, 'nb');
+      await worker.tick();
+      await db.update(schema.cmsEntries).set({ status: 'published' }).where(eq(schema.cmsEntries.id, entryId));
+
+      await published(entryId);
+      await worker.tick();
+
+      expect(api.threads).toHaveLength(1);
+      expect(cardText(cardOf(api.updates.at(-1)!.activity))).toContain('Published');
+      expect(verbs(cardOf(api.updates.at(-1)!.activity))).toEqual([]);
+    });
+
+    it('resolves the draft card in the approvals channel and announces in the content channel', async () => {
+      const worker = new TeamsBridgeWorker(db, api);
+      await addRoute('content', CONTENT_CHANNEL);
+      const entryId = await seedCmsDraft(`cmg_${randomUUID().slice(0, 8)}`, 'nb');
+      await cmsCreated(entryId, 'nb');
+      await worker.tick();
+      await db.update(schema.cmsEntries).set({ status: 'published' }).where(eq(schema.cmsEntries.id, entryId));
+
+      await published(entryId);
+      await worker.tick();
+
+      expect(api.threads.map((t) => t.channelId)).toEqual([DEFAULT_CHANNEL, CONTENT_CHANNEL]);
+      expect(verbs(cardOf(api.updates.at(-1)!.activity))).toEqual([]);
     });
   });
 

@@ -3,11 +3,14 @@ import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 import { schema, type Db } from '@getmunin/db';
 import { describeError, parseEnvDisableFlag, parseEnvInt } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
+import { dashboardUrl } from '../../common/web-url.ts';
 import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
 import { BridgeApprovalReader } from '../operator-bridge/bridge-approval-reader.ts';
 import {
+  ANNOUNCEMENT_SUBJECT_TYPES,
   approvalSubjectRef,
   notificationStep,
+  subjectTypeOf,
   type ApprovalSubjectRef,
 } from '../operator-bridge/bridge-approvals.ts';
 import {
@@ -21,7 +24,11 @@ import {
   type TeamsActivity,
   type TeamsBotCredentials,
 } from './teams-api.client.ts';
-import { approvalCardActivity } from './teams-approval-cards.ts';
+import {
+  approvalCardActivity,
+  cmsEntryPublishedActivity,
+  journeyNoticeActivity,
+} from './teams-approval-cards.ts';
 import { TeamsApprovalParents } from './teams-approval-parents.ts';
 import {
   assignedHtml,
@@ -212,7 +219,12 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
 
   private async handleEvent(input: DeliveryInput): Promise<void> {
     const { row, payload, routes, teams, creds } = input;
-    if (row.subjectKey) return await this.handleNotification(input);
+    const subjectType = subjectTypeOf(row.subjectKey);
+    if (subjectType) {
+      return ANNOUNCEMENT_SUBJECT_TYPES.includes(subjectType)
+        ? await this.handleAnnouncement(input)
+        : await this.handleNotification(input);
+    }
     if (!row.conversationId) return;
     const context = await this.reader.loadConversation(row.conversationId);
     if (!context) throw new TerminalDeliveryError('conversation_missing');
@@ -290,22 +302,12 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
     const subject = approvalSubjectRef(row.eventType, payload);
     if (!subject) throw new TerminalDeliveryError('subject_ref_missing');
 
-    const [card] = await this.db
-      .select()
-      .from(schema.teamsNotificationLinks)
-      .where(
-        and(
-          eq(schema.teamsNotificationLinks.integrationId, integration.id),
-          eq(schema.teamsNotificationLinks.subjectType, subject.subjectType),
-          eq(schema.teamsNotificationLinks.subjectId, subject.subjectId),
-        ),
-      )
-      .limit(1);
+    const card = await this.notificationLink(integration.id, subject.subjectType, subject.subjectId);
 
     const step = notificationStep({
       eventType: row.eventType,
       subjectType: subject.subjectType,
-      card: card ?? null,
+      card,
     });
     if (step.kind === 'ignore') return;
 
@@ -377,6 +379,119 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
       })
       .onConflictDoNothing();
     await this.parents.refresh(integration, subject, creds);
+  }
+
+  private async handleAnnouncement(input: DeliveryInput): Promise<void> {
+    const { integration, payload, creds, routes, teams } = input;
+    const route =
+      routes.find((r) => r.purpose === 'content' && !r.convChannelId) ??
+      routes.find((r) => r.purpose === 'default' && !r.convChannelId);
+    if (!route) throw new TerminalDeliveryError('no_route');
+    const target = this.target(route, teams);
+    const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
+    const postTopLevel = (activity: TeamsActivity) =>
+      this.api.createChannelThread({
+        creds,
+        serviceUrl: target.team.serviceUrl,
+        channelId: route.teamsChannelId,
+        tenantId: target.team.tenantId,
+        activity,
+      });
+
+    const journeyId = str(payload.journeyId);
+    if (journeyId) {
+      const [journey] = await this.db
+        .select({ name: schema.journeys.name })
+        .from(schema.journeys)
+        .where(and(eq(schema.journeys.orgId, integration.orgId), eq(schema.journeys.id, journeyId)))
+        .limit(1);
+      await postTopLevel(
+        journeyNoticeActivity({
+          journeyName: journey?.name ?? 'a journey',
+          nodeId: str(payload.nodeId),
+          metric: str(payload.metric),
+          rate: typeof payload.rate === 'number' ? payload.rate : null,
+          approvalTitle: str(payload.approvalId) ? (str(payload.title) ?? 'A step needs approval') : null,
+          dashboardUrl: dashboardUrl(integration.orgId, `/journeys/${journeyId}`),
+        }),
+      );
+      return;
+    }
+
+    const entryId = str(payload.entryId);
+    if (entryId) {
+      const card = await this.notificationLink(integration.id, 'cms_draft_entry', entryId);
+      if (card?.teamsChannelId === route.teamsChannelId) return;
+    }
+    const activity = cmsEntryPublishedActivity({
+      title: str(payload.title) ?? str(payload.slug) ?? 'an entry',
+      collectionSlug: str(payload.collectionSlug),
+      locale: str(payload.locale),
+      url: str(payload.url),
+    });
+    const groupId = str(payload.translationGroupId);
+    const sibling = groupId
+      ? await this.notificationLink(integration.id, 'cms_translation_group', groupId)
+      : null;
+    if (
+      sibling &&
+      sibling.teamsChannelId === route.teamsChannelId &&
+      sibling.createdAt.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)
+    ) {
+      await this.api.sendToConversation({
+        creds,
+        serviceUrl: sibling.serviceUrl,
+        conversationId: threadConversationId(sibling.teamsChannelId, sibling.rootActivityId),
+        activity,
+      });
+      return;
+    }
+    const posted = await postTopLevel(activity);
+    if (!groupId) return;
+    const placement = {
+      teamsChannelId: route.teamsChannelId,
+      rootActivityId: posted.activityId,
+      activityId: posted.activityId,
+      serviceUrl: target.team.serviceUrl,
+      createdAt: new Date(),
+    };
+    await this.db
+      .insert(schema.teamsNotificationLinks)
+      .values({
+        orgId: integration.orgId,
+        integrationId: integration.id,
+        subjectType: 'cms_translation_group',
+        subjectId: groupId,
+        ...placement,
+      })
+      .onConflictDoUpdate({
+        target: [
+          schema.teamsNotificationLinks.integrationId,
+          schema.teamsNotificationLinks.subjectType,
+          schema.teamsNotificationLinks.subjectId,
+        ],
+        set: placement,
+      });
+  }
+
+  private async notificationLink(
+    integrationId: string,
+    subjectType: string,
+    subjectId: string,
+  ): Promise<NotificationLinkRow | null> {
+    const links = schema.teamsNotificationLinks;
+    const [link] = await this.db
+      .select()
+      .from(links)
+      .where(
+        and(
+          eq(links.integrationId, integrationId),
+          eq(links.subjectType, subjectType),
+          eq(links.subjectId, subjectId),
+        ),
+      )
+      .limit(1);
+    return link ?? null;
   }
 
   private async renderCard(orgId: string, subject: ApprovalSubjectRef): Promise<TeamsActivity | null> {

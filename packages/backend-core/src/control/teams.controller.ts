@@ -41,7 +41,7 @@ class CreateTeamsConnectionBody extends createZodDto(
 class SetTeamsRoutingBody extends createZodDto(
   z.object({
     teamsChannelId: z.string().min(1).max(256),
-    purpose: z.enum(['default', 'escalations', 'approvals']).optional(),
+    purpose: z.enum(['default', 'escalations', 'approvals', 'content']).optional(),
     convChannelId: z.string().max(64).nullish(),
     mentionAadObjectIds: z.array(z.string().uuid()).max(10).optional(),
   }),

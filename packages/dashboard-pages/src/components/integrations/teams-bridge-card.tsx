@@ -15,7 +15,7 @@ import { CopyField, DialogEyebrow, PortalLink, SetupStep } from './setup-dialog-
 import { PurposeChannelRows, purposeLabelKey, type ExtraPurpose } from './route-purposes';
 import { duplicatePurpose, initialPurposeChannels, routingChanges } from './route-purposes-plan';
 
-const TEAMS_EXTRA_PURPOSES: readonly ExtraPurpose[] = ['escalations', 'approvals'];
+const TEAMS_EXTRA_PURPOSES: readonly ExtraPurpose[] = ['escalations', 'approvals', 'content'];
 
 const TEAMS_BOT_PORTAL = 'https://dev.teams.microsoft.com/bots';
 const ENTRA_OVERVIEW = 'https://entra.microsoft.com/';

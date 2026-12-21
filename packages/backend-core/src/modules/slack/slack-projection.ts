@@ -23,6 +23,7 @@ import {
   type SocialDraftApprovalSnapshot,
   type SocialSetParentSnapshot,
 } from '../operator-bridge/bridge-approvals.ts';
+import type { ApprovalView } from '../operator-bridge/bridge-approval-reader.ts';
 
 export { encodeApprovalValue, escapeSlackText, markdownToMrkdwn, parseApprovalValue, parseMessageAttachments };
 export type { AuthorKind, ConversationSnapshot, MessageAttachment, MessageSnapshot, ParentState };
@@ -772,6 +773,21 @@ export function approvalResolvedLine(
       return `:no_entry_sign: *Dismissed*${by}`;
     case 'withdrawn':
       return `:leftwards_arrow_with_hook: *Withdrawn by the agent*${by}`;
+  }
+}
+
+export function approvalCardText(view: ApprovalView): string {
+  switch (view.subjectType) {
+    case 'crm_merge_proposal':
+      return mergeProposalApprovalText(view.snapshot);
+    case 'outreach_proposal':
+      return outreachProposalApprovalText(view.snapshot);
+    case 'cms_draft_entry':
+      return cmsDraftApprovalText(view.snapshot);
+    case 'social_post_draft':
+      return socialDraftApprovalText(view.snapshot);
+    case 'kb_curation_candidate':
+      return kbCandidateApprovalText(view.snapshot);
   }
 }
 

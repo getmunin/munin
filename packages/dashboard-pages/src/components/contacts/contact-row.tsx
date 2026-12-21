@@ -28,11 +28,13 @@ export function ContactRow({
   const sub = contactSubline(contact);
   const flag = rowReachFlag(contact.reach);
   const time = rowTime(sort, contact);
+  const hasSub = Boolean(sub.title || sub.company || sub.fallback);
   return (
     <li>
       <div
         className={cn(
-          'relative grid grid-cols-[36px_minmax(0,1fr)_auto] items-start gap-3.5 border-b border-rule-soft px-5 py-3.5 transition-colors duration-fast ease-munin dark:border-rule-on-dark',
+          'relative grid grid-cols-[36px_minmax(0,1fr)_auto] gap-3.5 border-b border-rule-soft px-5 py-3.5 transition-colors duration-fast ease-munin dark:border-rule-on-dark',
+          hasSub ? 'items-start' : 'items-center',
           active ? 'bg-cobalt-tint dark:bg-cobalt/15' : 'hover:bg-ink/[0.04] dark:hover:bg-white/[0.04]',
         )}
       >
@@ -51,28 +53,30 @@ export function ContactRow({
           >
             {label ?? t('unnamed')}
           </button>
-          <span
-            title={[sub.title, sub.company, sub.fallback].filter(Boolean).join(' · ') || undefined}
-            className="flex min-w-0 items-center gap-1 truncate text-[14.5px] text-ink-mute dark:text-foreground/50"
-          >
-            {sub.title ? (
-              <span className={cn('truncate', sub.company ? 'max-w-[60%] shrink-0' : null)}>{sub.title}</span>
-            ) : null}
-            {sub.title && sub.company ? <span aria-hidden>·</span> : null}
-            {sub.company && contact.companyId ? (
-              <button
-                type="button"
-                onClick={() => onCompany(contact.companyId!)}
-                title={t('showCompany', { company: sub.company })}
-                className="relative z-10 truncate rounded-sm text-left underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-foreground"
-              >
-                {sub.company}
-              </button>
-            ) : sub.company ? (
-              <span className="truncate">{sub.company}</span>
-            ) : null}
-            {sub.fallback ? <span className="truncate">{sub.fallback}</span> : null}
-          </span>
+          {hasSub ? (
+            <span
+              title={[sub.title, sub.company, sub.fallback].filter(Boolean).join(' · ') || undefined}
+              className="flex min-w-0 items-center gap-1 truncate text-[14.5px] text-ink-mute dark:text-foreground/50"
+            >
+              {sub.title ? (
+                <span className={cn('truncate', sub.company ? 'max-w-[60%] shrink-0' : null)}>{sub.title}</span>
+              ) : null}
+              {sub.title && sub.company ? <span aria-hidden>·</span> : null}
+              {sub.company && contact.companyId ? (
+                <button
+                  type="button"
+                  onClick={() => onCompany(contact.companyId!)}
+                  title={t('showCompany', { company: sub.company })}
+                  className="relative z-10 truncate rounded-sm text-left underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-foreground"
+                >
+                  {sub.company}
+                </button>
+              ) : sub.company ? (
+                <span className="truncate">{sub.company}</span>
+              ) : null}
+              {sub.fallback ? <span className="truncate">{sub.fallback}</span> : null}
+            </span>
+          ) : null}
         </span>
         <span className="flex min-w-[56px] flex-col items-end gap-1.5">
           <RowTime>

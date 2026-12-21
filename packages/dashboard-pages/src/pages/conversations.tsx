@@ -296,6 +296,7 @@ export function ConversationsPage({ selectedId = null }: { selectedId?: string |
                     ? t('emptySearchBody')
                     : t('emptyBody')
               }
+              tone={queue.filtersActive || search ? 'quiet' : 'welcome'}
             />
           ) : null}
           {resultsMode && sections.results.length > 0 ? (

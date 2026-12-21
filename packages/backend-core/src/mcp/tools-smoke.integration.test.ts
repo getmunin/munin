@@ -33,6 +33,7 @@ const EXPECTED_BY_MODULE: Record<string, RegExp> = {
   webhooks: /^webhooks_/,
   slack: /^slack_/,
   journeys: /^journeys_/,
+  teams: /^teams_/,
 };
 
 const MIN_EXPECTED_PER_MODULE: Record<string, number> = {
@@ -52,6 +53,7 @@ const MIN_EXPECTED_PER_MODULE: Record<string, number> = {
   webhooks: 7,
   slack: 5,
   journeys: 39,
+  teams: 8,
 };
 
 (skipReason ? describe.skip : describe)('MCP tools smoke: registry shape across all modules', () => {
@@ -153,6 +155,7 @@ const MIN_EXPECTED_PER_MODULE: Record<string, number> = {
         system: 'System ',
         webhooks: 'Webhooks:',
         slack: 'Slack:',
+        teams: 'Teams:',
       };
       const tools = await admin.listTools();
       for (const t of tools) {

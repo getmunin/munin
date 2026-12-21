@@ -86,7 +86,7 @@ export class GreetSupersededError extends Error {
   readonly code = 'greet_superseded';
   constructor(public readonly conversationId: string) {
     super(
-      `greet_superseded: the end user already wrote or started a voice call in conversation ${conversationId}, so the opening greeting is no longer posted`,
+      `greet_superseded: conversation ${conversationId} already has a greeting, a message from the end user or a voice call, so the opening greeting is no longer posted`,
     );
   }
 }
@@ -1649,19 +1649,33 @@ export class ConvService {
 
     const isGreeting = isPublicAgentReply && input.greeting === true;
 
+    if (isPublicAgentReply && (isGreeting || input.sinceMessageId)) {
+      await ctx.db
+        .select({ id: schema.convConversations.id })
+        .from(schema.convConversations)
+        .where(eq(schema.convConversations.id, input.conversationId))
+        .for('update');
+    }
+
     if (isGreeting) {
       if (conv.metadata.voiceRequestedAt) throw new GreetSupersededError(input.conversationId);
-      const endUserRows = await ctx.db
+      const blockingRows = await ctx.db
         .select({ id: schema.convMessages.id })
         .from(schema.convMessages)
         .where(
           and(
             eq(schema.convMessages.conversationId, input.conversationId),
-            eq(schema.convMessages.authorType, 'end_user'),
+            or(
+              eq(schema.convMessages.authorType, 'end_user'),
+              and(
+                eq(schema.convMessages.authorType, 'agent'),
+                sql`${schema.convMessages.metadata} ->> 'kind' = 'greeting'`,
+              ),
+            ),
           ),
         )
         .limit(1);
-      if (endUserRows[0]) throw new GreetSupersededError(input.conversationId);
+      if (blockingRows[0]) throw new GreetSupersededError(input.conversationId);
     }
 
     if (isPublicAgentReply && input.sinceMessageId) {

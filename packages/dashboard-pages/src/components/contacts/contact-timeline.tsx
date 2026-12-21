@@ -201,12 +201,18 @@ function TimelineEvent({ item, awaitingTeam }: { item: TimelineEntry; awaitingTe
     );
   }
 
+  const titleOnly = meta.length === 0 && !flag && !body;
   return (
-    <li className="relative grid grid-cols-[32px_minmax(0,1fr)_auto] items-start gap-x-3.5 py-2.5">
+    <li
+      className={cn(
+        'relative grid grid-cols-[32px_minmax(0,1fr)_auto] gap-x-3.5 py-2.5',
+        titleOnly ? 'items-center' : 'items-start',
+      )}
+    >
       <span className="relative z-10 flex" title={t(`actor.${actor}`)}>
         <EventIcon item={item} actor={actor} />
       </span>
-      <div className="min-w-0 pt-1">
+      <div className={cn('min-w-0', !titleOnly && 'pt-1')}>
         <p className="text-base font-medium leading-snug text-ink dark:text-foreground">
           <span className="sr-only">{t(`actor.${actor}`)}: </span>
           {titleNode}

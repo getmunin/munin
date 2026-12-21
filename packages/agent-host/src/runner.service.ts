@@ -76,6 +76,7 @@ import type { AgentConfigRepository, AgentConfigRow } from './config.repository.
 import { AgentModelsService } from './models.service.ts';
 import { runWithServiceContext } from './service-context.ts';
 import { ReplicaLockManager } from './replica-lock.ts';
+import { RunnerSlots } from './runner-slots.ts';
 import { runWebImportJob } from './web-import.handler.ts';
 import { AgentHealthService } from './agent-health.service.ts';
 import { createMeteringProvider } from './usage-metering.ts';
@@ -232,7 +233,10 @@ export class AgentHostRunner
   implements OnApplicationBootstrap, OnModuleDestroy, MessageTranslator
 {
   private readonly logger = new Logger(AgentHostRunner.name);
-  private readonly runners = new Map<string, PerConfigRunner>();
+  private readonly runners = new RunnerSlots<PerConfigRunner>((id, runner) =>
+    this.stopRunner(id, runner),
+  );
+  private reconcileInFlight: Promise<void> | null = null;
   private readonly failedSpawns = new Map<string, { error: string; loggedAt: number }>();
   private reconcileTimer: NodeJS.Timeout | null = null;
   private stopped = false;
@@ -272,7 +276,7 @@ export class AgentHostRunner
   }
 
   async translateText(input: TranslateTextInput): Promise<string> {
-    const runner = [...this.runners.values()].find((r) => r.orgId === input.orgId);
+    const runner = this.runners.values().find((r) => r.orgId === input.orgId);
     if (!runner) throw new Error(`no agent runner is serving organization ${input.orgId}`);
     return runner.translate(input);
   }
@@ -292,22 +296,32 @@ export class AgentHostRunner
       clearInterval(this.reconcileTimer);
       this.reconcileTimer = null;
     }
-    await Promise.all(
-      [...this.runners.values()].map(async (r) => {
-        r.realtime.unsubscribe();
-        await r.handler.stop();
-        await r.curatorWorker.stop();
-        await r.sweeper.stop();
-        await r.adminMcp.close().catch((err: unknown) => {
-          this.logger.warn(`adminMcp.close() on shutdown failed: ${describe(err)}`);
-        });
-      }),
-    );
-    this.runners.clear();
+    await this.reconcileInFlight?.catch(() => undefined);
+    await this.runners.clear();
     if (this.lockManager) await this.lockManager.stop();
   }
 
-  private async reconcile(): Promise<void> {
+  private async stopRunner(id: string, runner: PerConfigRunner): Promise<void> {
+    try {
+      runner.realtime.unsubscribe();
+      await runner.handler.stop();
+      await runner.curatorWorker.stop();
+      await runner.sweeper.stop();
+      await runner.adminMcp.close();
+    } catch (err) {
+      this.logger.warn(`${id}: runner teardown failed: ${describe(err)}`);
+    }
+  }
+
+  private reconcile(): Promise<void> {
+    if (this.reconcileInFlight) return this.reconcileInFlight;
+    this.reconcileInFlight = this.reconcileOnce().finally(() => {
+      this.reconcileInFlight = null;
+    });
+    return this.reconcileInFlight;
+  }
+
+  private async reconcileOnce(): Promise<void> {
     if (this.stopped) return;
     let provisionedIds: string[];
     try {
@@ -321,27 +335,19 @@ export class AgentHostRunner
 
     const desired = new Set(provisionedIds);
 
-    for (const [id, runner] of this.runners) {
-      if (!desired.has(id)) {
-        this.logger.log(`stopping runner for ${id}`);
-        runner.realtime.unsubscribe();
-        await runner.handler.stop();
-        await runner.curatorWorker.stop();
-        await runner.sweeper.stop();
-        await runner.adminMcp.close().catch((err: unknown) => {
-          this.logger.warn(`${id}: adminMcp.close() on stop failed: ${describe(err)}`);
-        });
-        this.runners.delete(id);
-        if (this.lockManager) await this.lockManager.release(id);
-      }
+    for (const id of this.runners.ids()) {
+      if (desired.has(id)) continue;
+      this.logger.log(`stopping runner for ${id}`);
+      await this.runners.remove(id);
+      if (this.lockManager) await this.lockManager.release(id);
     }
 
     for (const id of provisionedIds) {
+      if (this.stopped) return;
       if (this.runners.has(id)) continue;
       try {
-        const runner = await this.spawnRunner(id);
+        const runner = await this.runners.ensure(id, () => this.spawnRunner(id));
         if (runner) {
-          this.runners.set(id, runner);
           this.failedSpawns.delete(id);
           this.logger.log(`started runner for ${id}`);
         }
@@ -375,30 +381,14 @@ export class AgentHostRunner
     }
     this.respawnInFlight.add(id);
     try {
-      const existing = this.runners.get(id);
-      if (existing) {
-        this.logger.log(`respawn: stopping runner for ${id}`);
-        try {
-          existing.realtime.unsubscribe();
-          await existing.handler.stop();
-          await existing.curatorWorker.stop();
-          await existing.sweeper.stop();
-          await existing.adminMcp.close();
-        } catch (err) {
-          this.logger.warn(`respawn: teardown failed for ${id}: ${describe(err)}`);
-        }
-        this.runners.delete(id);
+      this.logger.log(`respawn: restarting runner for ${id}`);
+      const runner = await this.runners.replace(id, () => this.spawnRunner(id));
+      if (runner) {
+        this.failedSpawns.delete(id);
+        this.logger.log(`respawn: started runner for ${id}`);
       }
-      try {
-        const runner = await this.spawnRunner(id);
-        if (runner) {
-          this.runners.set(id, runner);
-          this.failedSpawns.delete(id);
-          this.logger.log(`respawn: started runner for ${id}`);
-        }
-      } catch (err) {
-        this.recordSpawnFailure(id, describe(err));
-      }
+    } catch (err) {
+      this.recordSpawnFailure(id, describe(err));
     } finally {
       this.respawnInFlight.delete(id);
       if (this.respawnPending.delete(id) && !this.stopped) {
@@ -494,7 +484,12 @@ export class AgentHostRunner
       providerBaseUrl,
       providerApiKey,
       model: fastModel,
-      supportsVision: await this.models.supportsVisionFor(fastModel),
+      supportsVision: await runWithServiceContext(
+        this.db,
+        id,
+        () => this.models.supportsVisionFor(fastModel),
+        { orgId },
+      ),
       maxToolIterations: config.maxToolIterations,
       maxHistoryChars: config.maxHistoryChars,
       debounceMs: config.debounceMs,

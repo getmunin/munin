@@ -2163,7 +2163,6 @@
       },
       "breakdown": {
         "back": "Usage",
-        "eyebrowSection": "Monitoring",
         "periodLabel": "Period",
         "periods": {
           "month": "This month",

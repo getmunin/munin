@@ -1,5 +1,23 @@
 # @getmunin/agent-host
 
+## 5.62.0
+
+### Minor Changes
+
+- 3d6459c: Background jobs now account for the tokens their failed attempts used. A skill pass that fails partway through reports the tokens it had already spent, the runner sends them with the failure, and `POST /v1/curator/jobs/:id/fail` accepts an optional `totalTokens`. A new `curator_jobs.spent_tokens` column adds up every attempt, failed and successful, while `last_total_tokens` keeps meaning the successful attempt. The migration backfills `spent_tokens` from `last_total_tokens`.
+
+  The AI-tokens usage page ranks jobs by `spent_tokens`, so a job that failed before succeeding, or never succeeded, shows its full cost instead of leaving it under "Not attributed".
+
+### Patch Changes
+
+- Updated dependencies [3d6459c]
+- Updated dependencies [3d6459c]
+  - @getmunin/agent-runtime@5.62.0
+  - @getmunin/backend-core@5.62.0
+  - @getmunin/db@5.62.0
+  - @getmunin/core@5.62.0
+  - @getmunin/types@5.62.0
+
 ## 5.61.1
 
 ### Patch Changes

@@ -404,7 +404,11 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                 {!listLoaded ? (
                   <ConsoleRowsSkeleton rows={3} />
                 ) : scheduled.length === 0 ? (
-                  <ConsoleListEmpty title={t('emptyScheduledTitle')} body={t('emptyScheduledBody')} />
+                  <ConsoleListEmpty
+                    tone="welcome"
+                    title={t('emptyScheduledTitle')}
+                    body={t('emptyScheduledBody')}
+                  />
                 ) : (
                   scheduled.map((item) => (
                     <ReviewScheduledRow
@@ -426,6 +430,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                   <ConsoleRowsSkeleton rows={3} />
                 ) : recentDecisions.length === 0 ? (
                   <ConsoleListEmpty
+                    tone="welcome"
                     title={t('emptyDecidedTitle')}
                     body={t('emptyDecidedBody')}
                   />

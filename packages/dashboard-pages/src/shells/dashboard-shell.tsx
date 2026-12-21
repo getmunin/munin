@@ -90,7 +90,7 @@ function ConsoleDashboardShell({
   const content = (
     <SetupStateProvider enabled={signedIn}>
       {ready ? (
-        <div className="group flex h-dvh flex-col bg-background">
+        <div className="flex h-dvh flex-col bg-background">
           <SystemAlertsBanner />
           <div className="min-h-0 flex-1">
             <ConsoleShell

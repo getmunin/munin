@@ -1,5 +1,69 @@
 # @getmunin/db
 
+## 5.63.0
+
+### Minor Changes
+
+- 4d4105d: Push notifications for the Munin iOS and Android apps. A signed-in owner or admin registers a phone with `POST /v1/push/devices`, choosing which kinds to receive: a conversation that needs a person, a customer message in a conversation they handle, a conversation assigned to them, and proposals waiting for approval.
+
+  - The notification says which organization and conversation number it concerns. It never carries a customer's name or message, because it passes through Apple or Google.
+  - Conversation notifications go to the person who handles the conversation, or to every admin when nobody does. People are not notified about what they did themselves.
+  - Proposals are gathered into one notification, at most one every half hour per phone.
+  - The two device routes accept the app's MCP token through the new `@AdmitMcpToken()` marker. Every other `/v1` route still rejects it.
+  - Set `MUNIN_APNS_TEAM_ID`, `MUNIN_APNS_KEY_ID` and `MUNIN_APNS_PRIVATE_KEY` to turn it on for iPhones, and `MUNIN_FCM_PROJECT_ID`, `MUNIN_FCM_CLIENT_EMAIL` and `MUNIN_FCM_PRIVATE_KEY` for Android phones. Nothing is queued or sent to a platform without its key.
+
+- a976e66: Approval cards in Microsoft Teams. CRM merge proposals, outreach and journey drafts, KB curation candidates, social post drafts and CMS drafts now post as Adaptive Cards with approve and dismiss buttons. The buttons decide the item as the teammate who clicked, through the same executor Slack uses, so the fingerprint, voice/SMS and linked-account rules match. A card updates in place when its item is revised or decided, wherever that happens, and then names who decided it.
+
+  `teams_set_routing` and the dashboard Teams card accept a new `approvals` route purpose. Cards go to that channel, then to the escalations channel, then to the default one. Cards are not yet grouped under campaign, post-set or translation parents, and content announcements are still Slack-only.
+
+  Migration `0151_teams_approval_cards` adds `teams_deliveries.subject_key`, so approval deliveries queue in order per item the way conversation deliveries queue per conversation. It also adds `teams_notification_links`, which records where each card was posted.
+
+  The approval event list (`APPROVAL_EVENT_TYPES`) and `subjectTypeOf` move to `operator-bridge/bridge-approvals.ts`. `slack.constants.ts` still re-exports both.
+
+- a5724ff: Three Teams bridge features that Slack already had:
+  - **Escalation mentions.** The escalations route can @mention chosen people on every handover alert. `teams_set_routing` takes `mentionAadObjectIds`, and each id must belong to someone in the channel's team. Migration `0150_teams_route_mentions` adds `teams_channel_routes.mentions`, which holds each person's member id and display name.
+  - **`!assign` from a thread.** `!assign me` or `!assign @Name` assigns the conversation, as long as the named teammate is linked to a Munin member. A bare `!assign`, or one that only mentions the bot, gets a private usage hint instead of being filed as an internal note.
+  - **Private notices.** The notices the bot sends a single operator now go out as a Teams targeted message, visible only to that person. If Teams refuses the targeted message, the bot falls back to the earlier @mention in the thread.
+- c47ee86: Microsoft Teams operator bridge. Conversations mirror into a Teams channel as threads, the way the Slack bridge works. Each conversation gets a root card with a live status line and _Take over_ / _Release_ / _Close_ / _Reopen_ buttons. Customer messages, AI replies, teammate replies and internal notes post as thread replies. Status and assignment changes post as thread notes. Handover requests also raise an alert in an optional escalations channel. A thread reply goes to the customer over the conversation's original channel, sent as the teammate whose Teams account matches an org member. A reply starting with `!` stays an internal note. The thread a reply belongs to is read from `channelData.replyChain.id`, which Teams sends on every thread reply; parsing the `;messageid=` suffix of the conversation id is only a fallback, since Microsoft discourages relying on that format. Card buttons act as that same teammate.
+
+  Every org brings its own bot. Azure has not allowed new multi-tenant bots since 31 July 2025, so one shared Munin bot cannot post into every customer's tenant. Instead an org registers a single-tenant bot and connects it with `teams_create_connection`; the Teams Developer Portal works without an Azure subscription. The client secret is entered through the existing credential handoff and checked against Microsoft before it is stored. Munin generates the Teams app package (manifest v1.25 plus icons) with the bot id filled in. The manifest declares `supportsChannelFeatures: "tier1"`, without which Teams refuses to upload a v1.25 app; the bot qualifies because nothing it delivers depends on channel membership. The package requests the `ChannelMessage.Read.Group` resource-specific permission, which lets plain thread replies reach Munin without @mentioning the bot.
+
+  - **MCP tools** (`teams:read` / `teams:write` scopes): `teams_get_status`, `teams_create_connection`, `teams_request_credentials`, `teams_list_channels`, `teams_set_routing`, `teams_send_test_message`, `teams_list_user_links`, `teams_link_user`, `teams_unlink_user`, `teams_disconnect`.
+  - **Skill**: `skill://teams/connect-teams` walks through bot registration, installing the app package, and routing.
+  - **Control plane** under `/v1/teams`, including `GET /v1/teams/app-package`. The public Bot Framework messaging endpoint is `POST /v1/teams/messages`.
+  - **Dashboard**: a Microsoft Teams card on the Integrations page, next to Slack. Each card shows its own loading error, so a Teams failure no longer hides the Slack card. Connecting uses the same two-step dialog as Facebook and LinkedIn:
+    - numbered steps for registering the bot in the Developer Portal, with the messaging endpoint to copy;
+    - then the bot ID, tenant ID and client secret in one form.
+
+    A wrong secret leaves no half-connected bot behind. A second dialog walks through downloading the app package, adding it to a team, and picking the default channel. The step, eyebrow and copy-field pieces of the Facebook/LinkedIn dialog moved into a shared `setup-dialog-kit.tsx`.
+
+  Security:
+  - Inbound activities are authenticated by the Bot Connector JWT, not a shared secret:
+    - the signature is checked against Microsoft's published keys, and the key must be endorsed for `msteams`;
+    - the issuer is checked;
+    - the audience must be a connected bot, which is also how the org is resolved;
+    - the token's `serviceurl` claim must match the activity.
+  - An activity whose tenant is missing or differs from the bot's tenant is dropped.
+  - A bot id only routes traffic once its secret has been verified. The unique index on `teams_integrations.app_id` is partial, covering only rows with a stored secret, so another org cannot squat on a bot id it doesn't own.
+  - A sender is linked to an org member by email or UPN only when Teams reports the bot's own tenant, a non-guest role and the same Entra object id. Everyone else gets a notice with their object id, which an admin can pass to `teams_link_user`.
+
+  Delivery:
+  - Outbound calls only go to allow-listed Bot Connector hosts.
+  - Sends are paced per channel to stay inside Teams' rate limits, including the 8-per-2-seconds window. A throttled delivery is rescheduled without spending one of its retries.
+  - A blocked or removed bot fails its delivery immediately. So does a message Teams rejects as too large; messages are cut by escaped byte length to stay well under the 100 KB limit.
+  - Widget conversations nobody has engaged with yet are held back until someone does, as on Slack. A voice message still being transcribed shows as pending.
+  - Card clicks are answered within Teams' invoke deadline even when the action is slow.
+  - A team the bot never saw installed is recorded from the first activity that names it.
+
+  Not in this release: approval cards, CMS content announcements, attachments, and private or shared channels.
+
+  Migration `0149_teams_operator_bridge` adds the `teams_*` tables, with RLS policies in `teams.sql`.
+
+### Patch Changes
+
+- Updated dependencies [c47ee86]
+  - @getmunin/types@5.63.0
+
 ## 5.62.0
 
 ### Minor Changes

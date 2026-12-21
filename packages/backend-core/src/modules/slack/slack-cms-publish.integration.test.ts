@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { sql, eq } from 'drizzle-orm';
 import { ActorIdentity, WebhookDispatcher, withContext, type RequestContext } from '@getmunin/core';
 import { createDb, runMigrations, schema } from '@getmunin/db';
-import { SlackApiClient } from './slack-api.client.ts';
+import { SlackApiClient, SlackApiError } from './slack-api.client.ts';
 import { SlackBridgeWorker } from './slack-bridge.worker.ts';
 import { SlackEventSink } from './slack-event-sink.ts';
 import { encryptSecretValue } from './slack.service.ts';
@@ -15,6 +15,7 @@ const skipReason = TEST_URL
 
 class FakeSlackApi extends SlackApiClient {
   posted: { channel: string; text: string; threadTs?: string; ts: string }[] = [];
+  notInChannel = new Set<string>();
   private counter = 0;
 
   override postMessage(input: {
@@ -23,6 +24,7 @@ class FakeSlackApi extends SlackApiClient {
     text: string;
     threadTs?: string;
   }): Promise<{ ts: string; channel: string }> {
+    if (this.notInChannel.has(input.channel)) throw new SlackApiError('not_in_channel');
     this.counter += 1;
     const ts = `${Math.floor(Date.now() / 1000)}.${String(this.counter).padStart(6, '0')}`;
     this.posted.push({
@@ -166,6 +168,30 @@ class FakeSlackApi extends SlackApiClient {
     await worker.tick();
 
     expect(api.posted.map((p) => p.channel)).toEqual(['C_CONTENT']);
+  });
+
+  it('fails the announcement terminally, with no retry, when the bot is not in the routed channel', async () => {
+    const api = new FakeSlackApi();
+    api.notInChannel.add('C_DEFAULT');
+    const worker = new SlackBridgeWorker(db, api);
+    const payload = publishedPayload();
+
+    await emit(payload);
+    await worker.tick();
+
+    expect(api.posted).toHaveLength(0);
+    const announcement = (await deliveries()).find(
+      (r) => r.subjectKey === `cms_entry:${payload.entryId as string}`,
+    );
+    expect(announcement!.error).toBe('bot_not_in_channel');
+    expect(announcement!.attempt).toBe(1);
+    expect(announcement!.nextAttemptAt).toBeNull();
+    expect(announcement!.deliveredAt).not.toBeNull();
+    const groupLinks = await db
+      .select()
+      .from(schema.slackNotificationLinks)
+      .where(eq(schema.slackNotificationLinks.integrationId, integrationId));
+    expect(groupLinks).toHaveLength(0);
   });
 
   it('announces without a link when the collection has no live URL template', async () => {

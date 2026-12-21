@@ -1,5 +1,20 @@
 # @getmunin/docs-pages
 
+## 5.63.0
+
+### Patch Changes
+
+- Updated dependencies [3577e3f]
+- Updated dependencies [f3cec3e]
+- Updated dependencies [db37327]
+- Updated dependencies [4d4105d]
+- Updated dependencies [abfd6de]
+- Updated dependencies [a976e66]
+- Updated dependencies [a5724ff]
+- Updated dependencies [c47ee86]
+  - @getmunin/backend-core@5.63.0
+  - @getmunin/types@5.63.0
+
 ## 5.62.0
 
 ### Patch Changes

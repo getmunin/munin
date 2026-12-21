@@ -1,5 +1,13 @@
 # @getmunin/agent-runtime
 
+## 5.63.0
+
+### Patch Changes
+
+- Updated dependencies [c47ee86]
+  - @getmunin/types@5.63.0
+  - @getmunin/core@5.63.0
+
 ## 5.62.0
 
 ### Minor Changes

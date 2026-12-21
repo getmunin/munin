@@ -1,5 +1,16 @@
 # @getmunin/core
 
+## 5.63.0
+
+### Patch Changes
+
+- Updated dependencies [4d4105d]
+- Updated dependencies [a976e66]
+- Updated dependencies [a5724ff]
+- Updated dependencies [c47ee86]
+  - @getmunin/db@5.63.0
+  - @getmunin/types@5.63.0
+
 ## 5.62.0
 
 ### Patch Changes

@@ -1,5 +1,61 @@
 # @getmunin/dashboard-pages
 
+## 5.63.0
+
+### Minor Changes
+
+- db37327: Operator bridges can now remove a single channel route. `teams_remove_route` and `slack_remove_route` (and `DELETE /v1/{teams,slack}/routing/:routeId`) drop one route by id, so a purpose falls back to its default channel or a source-channel override goes away; the org's default route cannot be removed and is repointed instead. The Slack and Teams configure dialogs in the dashboard now set a channel per routing purpose — handover alerts for both, plus approval cards and publish announcements for Slack — and clear one back to its fallback. `PUT /v1/slack/routing` accepts the `approvals` and `content` purposes the MCP tool already took.
+- c47ee86: Microsoft Teams operator bridge. Conversations mirror into a Teams channel as threads, the way the Slack bridge works. Each conversation gets a root card with a live status line and _Take over_ / _Release_ / _Close_ / _Reopen_ buttons. Customer messages, AI replies, teammate replies and internal notes post as thread replies. Status and assignment changes post as thread notes. Handover requests also raise an alert in an optional escalations channel. A thread reply goes to the customer over the conversation's original channel, sent as the teammate whose Teams account matches an org member. A reply starting with `!` stays an internal note. The thread a reply belongs to is read from `channelData.replyChain.id`, which Teams sends on every thread reply; parsing the `;messageid=` suffix of the conversation id is only a fallback, since Microsoft discourages relying on that format. Card buttons act as that same teammate.
+
+  Every org brings its own bot. Azure has not allowed new multi-tenant bots since 31 July 2025, so one shared Munin bot cannot post into every customer's tenant. Instead an org registers a single-tenant bot and connects it with `teams_create_connection`; the Teams Developer Portal works without an Azure subscription. The client secret is entered through the existing credential handoff and checked against Microsoft before it is stored. Munin generates the Teams app package (manifest v1.25 plus icons) with the bot id filled in. The manifest declares `supportsChannelFeatures: "tier1"`, without which Teams refuses to upload a v1.25 app; the bot qualifies because nothing it delivers depends on channel membership. The package requests the `ChannelMessage.Read.Group` resource-specific permission, which lets plain thread replies reach Munin without @mentioning the bot.
+
+  - **MCP tools** (`teams:read` / `teams:write` scopes): `teams_get_status`, `teams_create_connection`, `teams_request_credentials`, `teams_list_channels`, `teams_set_routing`, `teams_send_test_message`, `teams_list_user_links`, `teams_link_user`, `teams_unlink_user`, `teams_disconnect`.
+  - **Skill**: `skill://teams/connect-teams` walks through bot registration, installing the app package, and routing.
+  - **Control plane** under `/v1/teams`, including `GET /v1/teams/app-package`. The public Bot Framework messaging endpoint is `POST /v1/teams/messages`.
+  - **Dashboard**: a Microsoft Teams card on the Integrations page, next to Slack. Each card shows its own loading error, so a Teams failure no longer hides the Slack card. Connecting uses the same two-step dialog as Facebook and LinkedIn:
+    - numbered steps for registering the bot in the Developer Portal, with the messaging endpoint to copy;
+    - then the bot ID, tenant ID and client secret in one form.
+
+    A wrong secret leaves no half-connected bot behind. A second dialog walks through downloading the app package, adding it to a team, and picking the default channel. The step, eyebrow and copy-field pieces of the Facebook/LinkedIn dialog moved into a shared `setup-dialog-kit.tsx`.
+
+  Security:
+  - Inbound activities are authenticated by the Bot Connector JWT, not a shared secret:
+    - the signature is checked against Microsoft's published keys, and the key must be endorsed for `msteams`;
+    - the issuer is checked;
+    - the audience must be a connected bot, which is also how the org is resolved;
+    - the token's `serviceurl` claim must match the activity.
+  - An activity whose tenant is missing or differs from the bot's tenant is dropped.
+  - A bot id only routes traffic once its secret has been verified. The unique index on `teams_integrations.app_id` is partial, covering only rows with a stored secret, so another org cannot squat on a bot id it doesn't own.
+  - A sender is linked to an org member by email or UPN only when Teams reports the bot's own tenant, a non-guest role and the same Entra object id. Everyone else gets a notice with their object id, which an admin can pass to `teams_link_user`.
+
+  Delivery:
+  - Outbound calls only go to allow-listed Bot Connector hosts.
+  - Sends are paced per channel to stay inside Teams' rate limits, including the 8-per-2-seconds window. A throttled delivery is rescheduled without spending one of its retries.
+  - A blocked or removed bot fails its delivery immediately. So does a message Teams rejects as too large; messages are cut by escaped byte length to stay well under the 100 KB limit.
+  - Widget conversations nobody has engaged with yet are held back until someone does, as on Slack. A voice message still being transcribed shows as pending.
+  - Card clicks are answered within Teams' invoke deadline even when the action is slow.
+  - A team the bot never saw installed is recorded from the first activity that names it.
+
+  Not in this release: approval cards, CMS content announcements, attachments, and private or shared channels.
+
+  Migration `0149_teams_operator_bridge` adds the `teams_*` tables, with RLS policies in `teams.sql`.
+
+### Patch Changes
+
+- a81e565: Console polish: the selected pill tab's focus ring is no longer clipped by the scrolling tab strip; every "nothing here yet" list empty state (Review's Scheduled and Decided tabs, an empty inbox) now uses the same large title as the other main pages, with the small title kept for search and filter misses; and list rows without a subtitle (contacts, conversations, review, content, contact timeline) centre their title vertically instead of hugging the top.
+- a976e66: Approval cards in Microsoft Teams. CRM merge proposals, outreach and journey drafts, KB curation candidates, social post drafts and CMS drafts now post as Adaptive Cards with approve and dismiss buttons. The buttons decide the item as the teammate who clicked, through the same executor Slack uses, so the fingerprint, voice/SMS and linked-account rules match. A card updates in place when its item is revised or decided, wherever that happens, and then names who decided it.
+
+  `teams_set_routing` and the dashboard Teams card accept a new `approvals` route purpose. Cards go to that channel, then to the escalations channel, then to the default one. Cards are not yet grouped under campaign, post-set or translation parents, and content announcements are still Slack-only.
+
+  Migration `0151_teams_approval_cards` adds `teams_deliveries.subject_key`, so approval deliveries queue in order per item the way conversation deliveries queue per conversation. It also adds `teams_notification_links`, which records where each card was posted.
+
+  The approval event list (`APPROVAL_EVENT_TYPES`) and `subjectTypeOf` move to `operator-bridge/bridge-approvals.ts`. `slack.constants.ts` still re-exports both.
+
+- 34152d9: The usage detail pages get a visible back link to Usage (arrow and link colour, as on a journey's page) in place of the plain breadcrumb. Hovering the day-by-day chart now highlights only the day under the pointer instead of every day: the dashboard's outer wrapper carried a stray `group` class, which made every `group-hover` style below it fire whenever the pointer was anywhere on the page. Removing it also fixes the same effect on the usage key-figure tiles and the journeys back link.
+- Updated dependencies [c47ee86]
+  - @getmunin/types@5.63.0
+  - @getmunin/ui@5.63.0
+
 ## 5.62.0
 
 ### Minor Changes

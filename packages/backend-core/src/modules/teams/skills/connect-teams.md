@@ -13,7 +13,7 @@ Use this when the operator wants their team to triage Munin conversations from M
 1. The operator registers a bot for their organisation (step 0) and gives you its **App ID** and their **Entra tenant ID**.
 2. Call `teams_create_connection` with both. Give the operator the returned `credentials.url` to enter the bot's client secret, and have them set the bot's messaging endpoint to the returned `messagingEndpoint`.
 3. The operator downloads the Munin app package from the dashboard and adds it to the team (step 2).
-4. Call `teams_list_channels`, ask which channel to use, then `teams_set_routing` with its id. Optionally route an `escalations` channel.
+4. Call `teams_list_channels`, ask which channel to use, then `teams_set_routing` with its id. Optionally route `escalations` and `approvals` channels.
 5. Verify with `teams_send_test_message`, then confirm `teams_get_status` shows `connected: true`.
 
 ## Why every org brings its own bot
@@ -80,9 +80,15 @@ Optional source-channel routing — mirror conversations from one Munin conversa
 { "teamsChannelId": "<id>", "convChannelId": "cch_..." }
 ```
 
+Optional approvals channel — approval cards land here instead of the escalations channel (or, without one, the default channel):
+
+```json
+{ "teamsChannelId": "<id>", "purpose": "approvals" }
+```
+
 Every route needs its own Teams channel. Use standard channels; private and shared channels are not supported yet.
 
-To undo a route, call `teams_remove_route` with its `id` from `teams_get_status`. Removing the `escalations` route sends handover alerts back to the default channel; removing a source-channel override sends that channel's conversations back to the default. The default route itself cannot be removed — repoint it with `teams_set_routing`, or disconnect with `teams_disconnect`. Threads already posted stay where they are.
+To undo a route, call `teams_remove_route` with its `id` from `teams_get_status`. Removing the `escalations` route sends handover alerts back to the default channel, and removing the `approvals` route sends new approval cards to the escalations channel (or the default); removing a source-channel override sends that channel's conversations back to the default. The default route itself cannot be removed — repoint it with `teams_set_routing`, or disconnect with `teams_disconnect`. Threads already posted stay where they are.
 
 ## Step 4 — verify
 
@@ -97,7 +103,16 @@ Call `teams_send_test_message` — it posts a hello message to the default chann
 
 Deleting a mirrored thread's root post in Teams drops the thread link; the conversation starts a fresh thread the next time something happens in it.
 
-Approval cards (merge proposals, outreach drafts, KB candidates, CMS drafts, social posts) and content announcements are Slack-only for now — use `skill://slack/connect-slack` or the dashboard review queue for those.
+## Approval cards
+
+Everything waiting in the review queue also posts as a card in the approvals channel: CRM merge proposals, outreach and journey drafts, KB curation candidates, social post drafts and CMS drafts. Each card shows what is being decided, an approve button labelled for the action (*Apply merge*, *Approve & send*, *Publish to <space or platform>*, *Publish*), *Dismiss*, and *Review in Munin*.
+
+- **Buttons act as the clicking teammate**, under the same account-linking rule as replies. A refused click — an unlinked account, a card clicked from another channel — answers only the clicker and decides nothing.
+- **A button decides what the card showed.** It carries a fingerprint of the draft it rendered; if the agent revised the draft since, the click is refused as out of date and the card refreshes with the new wording.
+- **Cards update in place**: when the item is decided — from Teams, the dashboard or by an agent — the buttons go away and the card says who decided it and how. A revised draft refreshes its card instead of posting a new one.
+- **Voice and SMS outreach is approved in the dashboard**, not from Teams; the card says so when clicked.
+- Some cards only offer *Dismiss*: a KB candidate without a proposed space or one that revises an existing document, and a social draft for a platform Munin cannot post to. Decide those in Munin.
+- Cards post one per item for now; outreach campaigns, social post sets and CMS translations are not yet grouped under a parent post. Content announcements (published CMS entries, journey notices) are still Slack-only.
 
 ## Replying from Teams
 

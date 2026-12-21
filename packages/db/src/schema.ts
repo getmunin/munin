@@ -3355,6 +3355,7 @@ export const teamsDeliveries = pgTable(
     conversationId: text('conversation_id').references(() => convConversations.id, {
       onDelete: 'cascade',
     }),
+    subjectKey: text('subject_key'),
     attempt: integer('attempt').notNull().default(0),
     error: text('error'),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
@@ -3371,7 +3372,42 @@ export const teamsDeliveries = pgTable(
       t.orderSeq,
       t.createdAt,
     ),
+    subjectIdx: index('teams_deliveries_subject_idx').on(
+      t.subjectKey,
+      t.orderAt,
+      t.orderSeq,
+      t.createdAt,
+    ),
     orgIdx: index('teams_deliveries_org_idx').on(t.orgId),
+  }),
+);
+
+export const teamsNotificationLinks = pgTable(
+  'teams_notification_links',
+  {
+    id: id('tnl'),
+    orgId: text('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    integrationId: text('integration_id')
+      .notNull()
+      .references(() => teamsIntegrations.id, { onDelete: 'cascade' }),
+    subjectType: varchar('subject_type', { length: 32 }).notNull(),
+    subjectId: text('subject_id').notNull(),
+    teamsChannelId: text('teams_channel_id').notNull(),
+    rootActivityId: text('root_activity_id').notNull(),
+    activityId: text('activity_id').notNull(),
+    serviceUrl: text('service_url').notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    createdAt,
+  },
+  (t) => ({
+    subjectUq: uniqueIndex('teams_notification_links_subject_uq').on(
+      t.integrationId,
+      t.subjectType,
+      t.subjectId,
+    ),
+    orgIdx: index('teams_notification_links_org_idx').on(t.orgId),
   }),
 );
 
@@ -3601,6 +3637,7 @@ export const allTables = {
   teamsMessageLinks,
   teamsUserLinks,
   teamsDeliveries,
+  teamsNotificationLinks,
   connectorConnections,
   connectorSigningKeys,
 };

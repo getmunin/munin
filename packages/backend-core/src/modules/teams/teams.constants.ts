@@ -1,7 +1,10 @@
 import { readApiBaseUrl } from '@getmunin/core';
+import { APPROVAL_EVENT_TYPES } from '../operator-bridge/bridge-approvals.ts';
 import { MIRRORED_CONVERSATION_EVENT_TYPES } from '../operator-bridge/bridge-events.ts';
 
 export const TEAMS_MIRRORED_EVENT_TYPES: readonly string[] = MIRRORED_CONVERSATION_EVENT_TYPES;
+
+export const TEAMS_APPROVAL_EVENT_TYPES: readonly string[] = APPROVAL_EVENT_TYPES;
 
 export const BOT_FRAMEWORK_OPENID_URL =
   'https://login.botframework.com/v1/.well-known/openidconfiguration';
@@ -48,6 +51,11 @@ export const TEAMS_CONVERSATION_VERBS: readonly string[] = [
   TEAMS_VERB_CLOSE,
   TEAMS_VERB_REOPEN,
 ];
+
+export const TEAMS_VERB_APPROVE = 'munin_approval_approve';
+export const TEAMS_VERB_DISMISS = 'munin_approval_dismiss';
+
+export const TEAMS_APPROVAL_VERBS: readonly string[] = [TEAMS_VERB_APPROVE, TEAMS_VERB_DISMISS];
 
 export const TEAMS_CREDENTIAL_TARGET = 'teams_bot';
 

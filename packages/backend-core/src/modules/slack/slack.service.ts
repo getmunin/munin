@@ -671,6 +671,41 @@ export class SlackService {
     return { channels };
   }
 
+  async removeRoute(input: { routeId: string }): Promise<{ removed: true; id: string; purpose: string }> {
+    const ctx = getCurrentContext();
+    const orgId = ctx.actor!.orgId;
+    const [integration] = await ctx.db
+      .select()
+      .from(schema.slackIntegrations)
+      .where(and(eq(schema.slackIntegrations.orgId, orgId), eq(schema.slackIntegrations.active, true)))
+      .limit(1);
+    if (!integration) {
+      throw new NotFoundException('slack_not_connected: use slack_get_install_url first');
+    }
+    const [route] = await ctx.db
+      .select()
+      .from(schema.slackChannelRoutes)
+      .where(
+        and(
+          eq(schema.slackChannelRoutes.id, input.routeId),
+          eq(schema.slackChannelRoutes.integrationId, integration.id),
+        ),
+      )
+      .limit(1);
+    if (!route) {
+      throw new NotFoundException(
+        `slack_route_not_found: ${input.routeId} is not one of this org's Slack routes (see slack_get_status)`,
+      );
+    }
+    if (route.purpose === 'default' && !route.convChannelId) {
+      throw new BadRequestException(
+        'slack_invalid_routing: the default route cannot be removed — point it at another channel with slack_set_routing, or use slack_disconnect',
+      );
+    }
+    await ctx.db.delete(schema.slackChannelRoutes).where(eq(schema.slackChannelRoutes.id, route.id));
+    return { removed: true, id: route.id, purpose: route.purpose };
+  }
+
   async sendTest(): Promise<{ ok: true; slackChannelId: string; ts: string }> {
     const ctx = getCurrentContext();
     const orgId = ctx.actor!.orgId;

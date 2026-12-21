@@ -3143,7 +3143,17 @@
     },
     "operatorBridges": {
       "title": "Operatørbroer",
-      "subtitle": "Håndter og svar fra medarbeidernes chatteverktøy"
+      "subtitle": "Håndter og svar fra medarbeidernes chatteverktøy",
+      "routing": {
+        "purposesTitle": "Andre kanaler",
+        "purposesHint": "Valgfritt. Et formål uten egen kanal bruker den som vises.",
+        "purposeEscalations": "Varsler om overlevering",
+        "purposeApprovals": "Godkjenningskort",
+        "purposeContent": "Publiseringsvarsler",
+        "fallbackDefault": "Samme som standardkanalen",
+        "fallbackEscalations": "Samme som varsler om overlevering",
+        "duplicateChannel": "Hvert formål trenger sin egen kanal – {purpose} bruker samme kanal som et annet formål."
+      }
     },
     "publishing": {
       "title": "Publiseringskontoer",

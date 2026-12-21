@@ -4,6 +4,8 @@ import {
   Delete,
   Get,
   HttpCode,
+  Param,
+  ParseUUIDPipe,
   Post,
   Put,
   UseGuards,
@@ -27,7 +29,7 @@ import {
 class SetSlackRoutingBody extends createZodDto(
   z.object({
     slackChannelId: z.string().min(1).max(32),
-    purpose: z.enum(['default', 'escalations']).optional(),
+    purpose: z.enum(['default', 'escalations', 'approvals', 'content']).optional(),
     mention: z.string().max(64).nullish(),
     convChannelId: z.string().max(64).nullish(),
   }),
@@ -65,6 +67,13 @@ export class SlackController {
       mention: input.mention ?? undefined,
       convChannelId: input.convChannelId ?? undefined,
     });
+  }
+
+  @Delete('routing/:routeId')
+  removeRoute(
+    @Param('routeId', ParseUUIDPipe) routeId: string,
+  ): Promise<{ removed: true; id: string; purpose: string }> {
+    return this.slack.removeRoute({ routeId });
   }
 
   @Post('test')

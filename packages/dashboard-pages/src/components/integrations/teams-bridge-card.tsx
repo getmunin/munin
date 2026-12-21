@@ -12,6 +12,10 @@ import { IntegrationCard, IntegrationMoreActions, IntegrationStatusPill } from '
 import { NativeSelect } from '../native-select';
 import { dialogLabelClass } from '../../lib/dialog-style';
 import { CopyField, DialogEyebrow, PortalLink, SetupStep } from './setup-dialog-kit';
+import { PurposeChannelRows, purposeLabelKey, type ExtraPurpose } from './route-purposes';
+import { duplicatePurpose, initialPurposeChannels, routingChanges } from './route-purposes-plan';
+
+const TEAMS_EXTRA_PURPOSES: readonly ExtraPurpose[] = ['escalations'];
 
 const TEAMS_BOT_PORTAL = 'https://dev.teams.microsoft.com/bots';
 const ENTRA_OVERVIEW = 'https://entra.microsoft.com/';
@@ -29,6 +33,7 @@ interface TeamsRouteDto {
   teamsChannelName: string | null;
   teamId: string | null;
   purpose: string;
+  convChannelId?: string | null;
 }
 
 export interface TeamsStatusDto {
@@ -400,8 +405,19 @@ function TeamsConfigureDialog({
   const t = useTranslations('integrations.teams');
   const tCommon = useTranslations('common');
   const translate = useTranslateError();
-  const defaultRoute = status.integration?.routes.find((r) => r.purpose === 'default');
+  const tRouting = useTranslations('integrations.operatorBridges.routing');
+  const routes = status.integration?.routes ?? [];
+  const purposeRoutes = routes.map((r) => ({
+    id: r.id,
+    purpose: r.purpose,
+    channelId: r.teamsChannelId,
+    convChannelId: r.convChannelId,
+  }));
+  const defaultRoute = routes.find((r) => r.purpose === 'default' && !r.convChannelId);
   const [channelId, setChannelId] = useState(defaultRoute?.teamsChannelId ?? '');
+  const [extra, setExtra] = useState<Record<string, string>>(() =>
+    initialPurposeChannels(purposeRoutes, TEAMS_EXTRA_PURPOSES),
+  );
   const [channels, setChannels] = useState<TeamsChannelOption[] | null>(null);
   const [channelsError, setChannelsError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -439,11 +455,27 @@ function TeamsConfigureDialog({
   }
 
   function saveRouting() {
+    const next = { default: channelId, ...extra };
+    const duplicate = duplicatePurpose(next, ['default', ...TEAMS_EXTRA_PURPOSES]);
+    const duplicateLabel = duplicate ? purposeLabelKey(duplicate) : null;
+    if (duplicateLabel) {
+      setError(tRouting('duplicateChannel', { purpose: tRouting(duplicateLabel) }));
+      return;
+    }
     void run(async () => {
-      await api<TeamsRouteDto>('/v1/teams/routing', {
-        method: 'PUT',
-        body: JSON.stringify({ teamsChannelId: channelId }),
-      });
+      for (const change of routingChanges(purposeRoutes, next)) {
+        if (change.kind === 'remove') {
+          await api(`/v1/teams/routing/${change.routeId}`, { method: 'DELETE' });
+          continue;
+        }
+        await api<TeamsRouteDto>('/v1/teams/routing', {
+          method: 'PUT',
+          body: JSON.stringify({
+            teamsChannelId: change.channelId,
+            ...(change.purpose === 'default' ? {} : { purpose: change.purpose }),
+          }),
+        });
+      }
       onChanged();
       onClose();
     });
@@ -511,6 +543,18 @@ function TeamsConfigureDialog({
                   </option>
                 ))}
               </NativeSelect>
+            )}
+            {channels !== null && channels.length > 0 && !channelsError && (
+              <div className="mt-4">
+                <PurposeChannelRows
+                  idPrefix="teamsRoute"
+                  purposes={TEAMS_EXTRA_PURPOSES}
+                  values={extra}
+                  options={channels.map((c) => ({ id: c.id, label: `${c.teamName ?? c.teamId} › ${c.name}` }))}
+                  disabled={busy}
+                  onChange={(purpose, value) => setExtra((prev) => ({ ...prev, [purpose]: value }))}
+                />
+              </div>
             )}
           </SetupStep>
         </div>

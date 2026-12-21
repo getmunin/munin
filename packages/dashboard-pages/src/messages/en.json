@@ -3143,7 +3143,17 @@
     },
     "operatorBridges": {
       "title": "Operator bridges",
-      "subtitle": "Triage & reply from your team's chat tools"
+      "subtitle": "Triage & reply from your team's chat tools",
+      "routing": {
+        "purposesTitle": "Other channels",
+        "purposesHint": "Optional. A purpose without its own channel uses the one shown.",
+        "purposeEscalations": "Handover alerts",
+        "purposeApprovals": "Approval cards",
+        "purposeContent": "Publish announcements",
+        "fallbackDefault": "Same as the default channel",
+        "fallbackEscalations": "Same as handover alerts",
+        "duplicateChannel": "Each purpose needs its own channel — {purpose} uses the same channel as another one."
+      }
     },
     "publishing": {
       "title": "Publishing accounts",

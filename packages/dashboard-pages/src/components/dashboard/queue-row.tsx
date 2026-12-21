@@ -40,7 +40,8 @@ export function QueueRow({
           codeWidth === 'icon'
             ? 'grid-cols-[36px_minmax(0,1fr)_auto]'
             : 'grid-cols-[52px_minmax(0,1fr)_auto]',
-          'grid cursor-pointer items-start gap-3.5 border-b border-rule-soft px-5 py-3.5 transition-colors duration-fast ease-munin dark:border-rule-on-dark',
+          meta ? 'items-start' : 'items-center',
+          'grid cursor-pointer gap-3.5 border-b border-rule-soft px-5 py-3.5 transition-colors duration-fast ease-munin dark:border-rule-on-dark',
           active
             ? 'bg-cobalt-tint dark:bg-cobalt/15'
             : 'hover:bg-ink/[0.04] dark:hover:bg-white/[0.04]',

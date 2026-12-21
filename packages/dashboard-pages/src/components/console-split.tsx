@@ -205,7 +205,7 @@ export function ConsolePillTabs<T extends string>({
 
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-rule-soft px-5 pb-3.5 dark:border-rule-on-dark">
-      <div role="tablist" aria-label={label} className="flex min-w-0 gap-1.5 overflow-x-auto">
+      <div role="tablist" aria-label={label} className="-m-1 flex min-w-0 gap-1.5 overflow-x-auto p-1">
         {tabs.map((tab, index) => {
           const selected = tab.value === value;
           return (

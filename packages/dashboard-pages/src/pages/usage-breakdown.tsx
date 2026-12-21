@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { cn } from '@getmunin/ui';
 import { api } from '../api';
 import { Link, usePathname, useRouter } from '../i18n-navigation';
@@ -191,16 +191,20 @@ function BreakdownFrame({
     <SettingsColumn full>
       <SettingsPageHeader
         eyebrow={
-          <>
-            {t('eyebrowSection')} ·{' '}
+          <span className="inline-flex items-center gap-2">
             <Link
               href="/dashboard/settings/usage"
-              className="underline-offset-2 hover:text-ink hover:underline dark:hover:text-foreground"
+              className="group/back inline-flex items-center gap-2.5 text-ink-soft transition-colors duration-fast ease-munin hover:text-cobalt dark:text-foreground/80 dark:hover:text-cobalt-soft"
             >
-              {t('back')}
-            </Link>{' '}
-            · {crumb}
-          </>
+              <ArrowLeft
+                aria-hidden
+                className="relative -top-px size-[15px] transition-transform duration-base ease-munin group-hover/back:-translate-x-0.5"
+              />
+              <span>{t('back')}</span>
+            </Link>
+            <span aria-hidden>·</span>
+            <span>{crumb}</span>
+          </span>
         }
         title={title}
         description={description}

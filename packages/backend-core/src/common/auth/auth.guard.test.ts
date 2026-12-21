@@ -2,7 +2,7 @@ import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrgAccessDeniedError, type ResolvedCredential } from '@getmunin/core';
-import { AuthGuard, type AuthenticatedRequest } from './auth.guard.ts';
+import { AdmitMcpToken, AuthGuard, type AuthenticatedRequest } from './auth.guard.ts';
 import type { McpSurface } from '../../oauth/mcp-surface.ts';
 
 function makeContext(req: AuthenticatedRequest & { url?: string; path?: string }) {
@@ -228,6 +228,28 @@ describe('AuthGuard audience binding', () => {
       path: '/v1/conversations',
     });
     await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  function admittingContext(url: string): ReturnType<typeof makeContext> {
+    const ctx = makeContext({ headers: { authorization: 'Bearer some-oauth-token' }, url, path: url });
+    const handler = (): void => {};
+    AdmitMcpToken()(handler);
+    ctx.getHandler = (() => handler);
+    return ctx;
+  }
+
+  it('accepts an MCP-audience bearer on a /v1 route that opts in with AdmitMcpToken', async () => {
+    const guard = makeGuard({ resolveBearerToken: vi.fn().mockResolvedValue(mcpCred()) });
+    await expect(guard.canActivate(admittingContext('/v1/push/devices'))).resolves.toBe(true);
+  });
+
+  it('still rejects a token for another resource on a route that opts in', async () => {
+    const guard = makeGuard({
+      resolveBearerToken: vi.fn().mockResolvedValue(mcpCred('https://api.example.com/mcp/other')),
+    });
+    await expect(guard.canActivate(admittingContext('/v1/push/devices'))).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 
   it('accepts an MCP-audience bearer on /mcp when audience matches exactly', async () => {

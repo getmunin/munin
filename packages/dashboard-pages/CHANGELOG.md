@@ -1,5 +1,16 @@
 # @getmunin/dashboard-pages
 
+## 5.64.0
+
+### Patch Changes
+
+- 44ad268: Teams now gets the announcements Slack already posts: a first publish of a CMS entry (with _Read it live_ when the collection has a live URL), a journey or step paused by its guardrails, and a journey approval request with a _Decide in Munin_ link. They go to a new `content` route purpose, or to the default channel if there isn't one. `teams_set_routing`, the REST controller and the dashboard Teams card all accept `content`. Later locales of an article published the same day reply under the first announcement. When the entry's draft card is in the same channel, the card shows _Published_ and no separate announcement is posted.
+
+  `ANNOUNCEMENT_EVENT_TYPES`, `ANNOUNCEMENT_SUBJECT_TYPES` and `announcementSubjectRef` move to `operator-bridge/bridge-approvals.ts`. Slack re-exports them unchanged.
+
+- @getmunin/types@5.64.0
+  - @getmunin/ui@5.64.0
+
 ## 5.63.0
 
 ### Minor Changes

@@ -1,5 +1,9 @@
 # @getmunin/analytics-tracker
 
+## 5.64.0
+
+No changes in this release.
+
 ## 5.63.0
 
 No changes in this release.

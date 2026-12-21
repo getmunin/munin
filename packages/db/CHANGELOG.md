@@ -1,5 +1,11 @@
 # @getmunin/db
 
+## 5.64.0
+
+### Patch Changes
+
+- @getmunin/types@5.64.0
+
 ## 5.63.0
 
 ### Minor Changes

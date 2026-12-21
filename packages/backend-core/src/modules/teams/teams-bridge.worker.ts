@@ -5,7 +5,11 @@ import { describeError, parseEnvDisableFlag, parseEnvInt } from '@getmunin/core'
 import { DB } from '../../common/db/db.module.ts';
 import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
 import { BridgeApprovalReader } from '../operator-bridge/bridge-approval-reader.ts';
-import { approvalSubjectRef, notificationStep } from '../operator-bridge/bridge-approvals.ts';
+import {
+  approvalSubjectRef,
+  notificationStep,
+  type ApprovalSubjectRef,
+} from '../operator-bridge/bridge-approvals.ts';
 import {
   BridgeConversationReader,
   type BridgeConversationContext,
@@ -18,6 +22,7 @@ import {
   type TeamsBotCredentials,
 } from './teams-api.client.ts';
 import { approvalCardActivity } from './teams-approval-cards.ts';
+import { TeamsApprovalParents } from './teams-approval-parents.ts';
 import {
   assignedHtml,
   escalationAlertHtml,
@@ -73,6 +78,7 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
     parseEnvDisableFlag('MUNIN_TEAMS_WORKER_DISABLED') || process.env.NODE_ENV === 'test';
   private readonly reader: BridgeConversationReader;
   private readonly approvals: BridgeApprovalReader;
+  private readonly parents: TeamsApprovalParents;
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -80,6 +86,9 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
   ) {
     this.reader = new BridgeConversationReader(db);
     this.approvals = new BridgeApprovalReader(db, this.reader);
+    this.parents = new TeamsApprovalParents(db, api, this.approvals, (orgId, subject) =>
+      this.renderCard(orgId, subject),
+    );
   }
 
   onModuleInit(): void {
@@ -310,27 +319,49 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
     });
     if (!view) throw new TerminalDeliveryError('subject_missing');
     const activity = approvalCardActivity(view);
-    const resolved = view.resolution !== null;
+    const resolved = step.kind === 'resolve' || view.resolution !== null;
 
     if (card) {
       await this.updateCard(card, activity, creds);
       if (step.kind === 'resolve' || resolved !== Boolean(card.resolvedAt)) {
         await this.db
           .update(schema.teamsNotificationLinks)
-          .set({ resolvedAt: step.kind === 'resolve' || resolved ? new Date() : null })
+          .set({ resolvedAt: resolved ? new Date() : null })
           .where(eq(schema.teamsNotificationLinks.id, card.id));
+        await this.parents.refresh(integration, subject, creds);
       }
       return;
     }
 
     const target = this.target(route, teams);
-    const posted = await this.api.createChannelThread({
-      creds,
+    const placement = {
+      teamsChannelId: route.teamsChannelId,
       serviceUrl: target.team.serviceUrl,
-      channelId: route.teamsChannelId,
       tenantId: target.team.tenantId,
-      activity,
-    });
+    };
+    const parent = await this.parents.ensure(integration, placement, subject, creds);
+    let rootActivityId: string;
+    let activityId: string;
+    if (parent) {
+      const posted = await this.api.sendToConversation({
+        creds,
+        serviceUrl: parent.serviceUrl,
+        conversationId: threadConversationId(parent.teamsChannelId, parent.rootActivityId),
+        activity,
+      });
+      rootActivityId = parent.rootActivityId;
+      activityId = posted.activityId;
+    } else {
+      const posted = await this.api.createChannelThread({
+        creds,
+        serviceUrl: placement.serviceUrl,
+        channelId: placement.teamsChannelId,
+        tenantId: placement.tenantId,
+        activity,
+      });
+      rootActivityId = posted.activityId;
+      activityId = posted.activityId;
+    }
     await this.db
       .insert(schema.teamsNotificationLinks)
       .values({
@@ -339,12 +370,24 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
         subjectType: subject.subjectType,
         subjectId: subject.subjectId,
         teamsChannelId: route.teamsChannelId,
-        rootActivityId: posted.activityId,
-        activityId: posted.activityId,
+        rootActivityId,
+        activityId,
         serviceUrl: target.team.serviceUrl,
         resolvedAt: resolved ? new Date() : null,
       })
       .onConflictDoNothing();
+    await this.parents.refresh(integration, subject, creds);
+  }
+
+  private async renderCard(orgId: string, subject: ApprovalSubjectRef): Promise<TeamsActivity | null> {
+    const view = await this.approvals.read({
+      orgId,
+      subject,
+      payload: {},
+      actorId: null,
+      outcome: null,
+    });
+    return view ? approvalCardActivity(view) : null;
   }
 
   private async updateCard(

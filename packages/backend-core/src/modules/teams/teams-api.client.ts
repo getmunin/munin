@@ -215,6 +215,20 @@ export class TeamsApiClient {
     });
   }
 
+  async deleteActivity(input: {
+    creds: TeamsBotCredentials;
+    serviceUrl: string;
+    conversationId: string;
+    activityId: string;
+  }): Promise<void> {
+    await this.request({
+      creds: input.creds,
+      method: 'DELETE',
+      url: `${this.base(input.serviceUrl)}v3/conversations/${encodeURIComponent(input.conversationId)}/activities/${encodeURIComponent(input.activityId)}`,
+      rateKey: this.rateKey(input.serviceUrl, input.conversationId),
+    });
+  }
+
   async getMember(input: {
     creds: TeamsBotCredentials;
     serviceUrl: string;
@@ -283,7 +297,7 @@ export class TeamsApiClient {
 
   private async request(input: {
     creds: TeamsBotCredentials;
-    method: 'GET' | 'POST' | 'PUT';
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE';
     url: string;
     rateKey?: string;
     body?: unknown;
@@ -309,7 +323,7 @@ export class TeamsApiClient {
   }
 
   private async send(
-    input: { creds: TeamsBotCredentials; method: 'GET' | 'POST' | 'PUT'; url: string; body?: unknown },
+    input: { creds: TeamsBotCredentials; method: 'GET' | 'POST' | 'PUT' | 'DELETE'; url: string; body?: unknown },
     authority: string,
   ): Promise<Record<string, unknown>> {
     const token = await this.tokenFrom(input.creds, authority);

@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { AddressInfo } from 'node:net';
 import { buildApiKey, hashSecret, keyPrefix } from '@getmunin/core';
 import { createDb, runMigrations, schema } from '@getmunin/db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { AppModule } from '../../app.module.ts';
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
@@ -328,6 +328,63 @@ const skipReason = TEST_URL
     });
     expect(res.status).toBe(409);
     expect(JSON.stringify(res.body)).toContain('greet_superseded');
+  });
+
+  it('a second greeting is rejected once one was posted', async () => {
+    const id = await freshConversation(105);
+    const first = await call(`/v1/conversations/${id}/messages`, {
+      method: 'POST',
+      body: { body: 'Hi! How can I help?', greeting: true },
+    });
+    expect(first.status).toBe(201);
+    const second = await call(`/v1/conversations/${id}/messages`, {
+      method: 'POST',
+      body: { body: 'Hello! What can I do for you?', greeting: true },
+    });
+    expect(second.status).toBe(409);
+    expect(JSON.stringify(second.body)).toContain('greet_superseded');
+  });
+
+  it('concurrent greetings from duplicate runners store exactly one', async () => {
+    const id = await freshConversation(106);
+    const results = await Promise.all(
+      ['Hi!', 'Hello!', 'Hey!', 'Good day!'].map((body) =>
+        call(`/v1/conversations/${id}/messages`, {
+          method: 'POST',
+          body: { body, greeting: true },
+        }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409]);
+    const rows = await db
+      .select({ id: schema.convMessages.id })
+      .from(schema.convMessages)
+      .where(eq(schema.convMessages.conversationId, id));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('concurrent replies to the same customer message store exactly one', async () => {
+    const id = await freshConversation(107);
+    const questionId = await insertMessage(id, 'end_user', 'before christmas?');
+    const results = await Promise.all(
+      ['Yes, ships in 24 hours.', 'Yes, we ship within a day.'].map((body) =>
+        call(`/v1/conversations/${id}/messages`, {
+          method: 'POST',
+          body: { body, sinceMessageId: questionId },
+        }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    const replies = await db
+      .select({ id: schema.convMessages.id })
+      .from(schema.convMessages)
+      .where(
+        and(
+          eq(schema.convMessages.conversationId, id),
+          eq(schema.convMessages.authorType, 'agent'),
+        ),
+      );
+    expect(replies).toHaveLength(1);
   });
 
   it('a greeting that lands after the question does not block the reply to it', async () => {

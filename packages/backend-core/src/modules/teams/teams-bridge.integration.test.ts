@@ -38,6 +38,7 @@ const CHANNEL_ID = '19:support@thread.tacv2';
 const ESCALATION_CHANNEL_ID = '19:escalations@thread.tacv2';
 const BOT_ID = '28:bot';
 const OPERATOR_AAD_ID = 'ffffffff-0000-0000-0000-000000000001';
+const TEAMMATE_AAD_ID = 'ffffffff-0000-0000-0000-000000000003';
 
 interface SentActivity {
   conversationId: string;
@@ -57,6 +58,8 @@ class FakeTeamsApi extends TeamsApiClient {
   ];
   tokenError: TeamsApiError | null = null;
   sendError: TeamsApiError | null = null;
+  targeted: Array<SentActivity & { recipientId: string }> = [];
+  targetedError: TeamsApiError | null = null;
   private counter = 0;
 
   override acquireToken(_creds: TeamsBotCredentials): Promise<string> {
@@ -86,6 +89,24 @@ class FakeTeamsApi extends TeamsApiClient {
     if (this.sendError) return Promise.reject(this.sendError);
     const activityId = this.nextId();
     this.sent.push({ conversationId: input.conversationId, activity: input.activity, activityId });
+    return Promise.resolve({ activityId });
+  }
+
+  override sendTargeted(input: {
+    creds: TeamsBotCredentials;
+    serviceUrl: string;
+    conversationId: string;
+    recipient: { id: string; name?: string };
+    activity: TeamsActivity;
+  }) {
+    if (this.targetedError) return Promise.reject(this.targetedError);
+    const activityId = this.nextId();
+    this.targeted.push({
+      conversationId: input.conversationId,
+      activity: input.activity,
+      activityId,
+      recipientId: input.recipient.id,
+    });
     return Promise.resolve({ activityId });
   }
 
@@ -397,7 +418,30 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       const alert = api.threads.find((t) => t.channelId === ESCALATION_CHANNEL_ID);
       expect(alert?.activity.text).toContain('Human attention needed');
       expect(alert?.activity.text).toContain('Customer asked for a person');
+      expect(alert?.activity.entities).toBeUndefined();
       expect(api.sent.at(-1)!.activity.text).toContain('Human attention requested');
+    });
+
+    it('@mentions the escalations route people on a handover alert', async () => {
+      await db.insert(schema.teamsChannelRoutes).values({
+        orgId,
+        integrationId,
+        installedTeamId,
+        teamsChannelId: ESCALATION_CHANNEL_ID,
+        purpose: 'escalations',
+        mentions: [{ id: '29:oncall', aadObjectId: TEAMMATE_AAD_ID, name: 'Ola Nordmann' }],
+      });
+      const conversationId = await seedConversation();
+      await mirrored(conversationId);
+      await enqueue('conversation.handover_requested', conversationId, { conversationId, reason: null });
+
+      await new TeamsBridgeWorker(db, api).tick();
+
+      const alert = api.threads.find((t) => t.channelId === ESCALATION_CHANNEL_ID)!;
+      expect(alert.activity.text).toMatch(/^<at>Ola Nordmann<\/at> 🚨/);
+      expect(alert.activity.entities).toEqual([
+        { type: 'mention', text: '<at>Ola Nordmann</at>', mentioned: { id: '29:oncall', name: 'Ola Nordmann' } },
+      ]);
     });
 
     it('defers a throttled delivery without spending an attempt', async () => {
@@ -593,10 +637,160 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
         .from(schema.convMessages)
         .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
       expect(replies).toHaveLength(0);
+      const notice = api.targeted.at(-1)!;
+      expect(notice.recipientId).toBe('29:operator');
+      expect(notice.conversationId).toBe(`${CHANNEL_ID};messageid=${link.rootActivityId}`);
+      expect(notice.activity.text).toContain('not sent to the customer');
+      expect(notice.activity.text).toContain(OPERATOR_AAD_ID);
+      expect(api.sent.some((s) => s.activity.text?.includes('not sent to the customer'))).toBe(false);
+    });
+
+    it('falls back to an @mention in the thread when Teams refuses a targeted notice', async () => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: 'stranger@example.com' });
+      api.targetedError = new TeamsApiError(400, 'BadArgument');
+
+      await inbound().processActivity(
+        await integration(),
+        activity({ text: 'Hello', conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` } }),
+      );
+
       const notice = api.sent.at(-1)!;
       expect(notice.activity.text).toContain('<at>Kari Nordmann</at>');
       expect(notice.activity.text).toContain('not sent to the customer');
-      expect(notice.activity.text).toContain(OPERATOR_AAD_ID);
+    });
+
+    it('assigns the conversation to the sender on !assign me, without posting a note', async () => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: memberEmail });
+
+      await inbound().processActivity(
+        await integration(),
+        activity({ text: '!assign me', conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` } }),
+      );
+
+      const [row] = await db
+        .select({ assigneeUserId: schema.convConversations.assigneeUserId })
+        .from(schema.convConversations)
+        .where(eq(schema.convConversations.id, conversationId));
+      expect(row?.assigneeUserId).toBe(memberUserId);
+      const notes = await db
+        .select()
+        .from(schema.convMessages)
+        .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
+      expect(notes).toHaveLength(0);
+    });
+
+    it('assigns the conversation to the linked member an !assign @mention names', async () => {
+      const [teammate] = await db
+        .insert(schema.users)
+        .values({ email: `teams-mate-${Date.now()}@example.com`, name: 'Ola Nordmann' })
+        .returning();
+      try {
+        await db.insert(schema.orgMembers).values({ orgId, userId: teammate!.id });
+        await db.insert(schema.teamsUserLinks).values({
+          orgId,
+          integrationId,
+          aadObjectId: TEAMMATE_AAD_ID,
+          userId: teammate!.id,
+        });
+        const conversationId = await seedConversation();
+        const link = await mirrored(conversationId);
+        api.members.set('29:operator', { email: memberEmail });
+        api.members.set('29:teammate', { aadObjectId: TEAMMATE_AAD_ID, name: 'Ola Nordmann' });
+
+        await inbound().processActivity(
+          await integration(),
+          activity({
+            text: '<at>Munin</at> !assign <at>Ola Nordmann</at>',
+            conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` },
+            entities: [
+              { type: 'mention', mentioned: { id: BOT_ID, name: 'Munin' } },
+              { type: 'mention', mentioned: { id: '29:teammate', name: 'Ola Nordmann' } },
+            ],
+          }),
+        );
+
+        const [row] = await db
+          .select({ assigneeUserId: schema.convConversations.assigneeUserId })
+          .from(schema.convConversations)
+          .where(eq(schema.convConversations.id, conversationId));
+        expect(row?.assigneeUserId).toBe(teammate!.id);
+      } finally {
+        await db.delete(schema.users).where(eq(schema.users.id, teammate!.id));
+      }
+    });
+
+    it('refuses !assign for a mentioned person with no Munin member behind them', async () => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: memberEmail });
+      api.members.set('29:outsider', { aadObjectId: TEAMMATE_AAD_ID, email: 'outsider@example.com' });
+
+      await inbound().processActivity(
+        await integration(),
+        activity({
+          text: '!assign <at>Outsider</at>',
+          conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` },
+          entities: [{ type: 'mention', mentioned: { id: '29:outsider', name: 'Outsider' } }],
+        }),
+      );
+
+      const [row] = await db
+        .select({ assigneeUserId: schema.convConversations.assigneeUserId })
+        .from(schema.convConversations)
+        .where(eq(schema.convConversations.id, conversationId));
+      expect(row?.assigneeUserId).toBeNull();
+      expect(api.targeted.at(-1)!.activity.text).toContain('not linked to a Munin member');
+    });
+
+    it.each([
+      ['a bare !assign', '!assign', []],
+      ['an !assign that only mentions the bot', '!assign <at>Munin</at>', [{ type: 'mention', mentioned: { id: BOT_ID, name: 'Munin' } }]],
+    ])('answers %s with a usage notice instead of filing an internal note', async (_label, text, entities) => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: memberEmail });
+
+      await inbound().processActivity(
+        await integration(),
+        activity({
+          text,
+          conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` },
+          entities,
+        }),
+      );
+
+      const [row] = await db
+        .select({ assigneeUserId: schema.convConversations.assigneeUserId })
+        .from(schema.convConversations)
+        .where(eq(schema.convConversations.id, conversationId));
+      expect(row?.assigneeUserId).toBeNull();
+      const notes = await db
+        .select()
+        .from(schema.convMessages)
+        .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
+      expect(notes).toHaveLength(0);
+      expect(api.targeted.at(-1)!.activity.text).toContain('@mention a teammate after');
+    });
+
+    it('still files !assignment-style text as an internal note', async () => {
+      const conversationId = await seedConversation();
+      const link = await mirrored(conversationId);
+      api.members.set('29:operator', { email: memberEmail });
+
+      await inbound().processActivity(
+        await integration(),
+        activity({ text: '!assignment pending', conversation: { id: `${CHANNEL_ID};messageid=${link.rootActivityId}` } }),
+      );
+
+      const notes = await db
+        .select({ body: schema.convMessages.body, internal: schema.convMessages.internal })
+        .from(schema.convMessages)
+        .where(and(eq(schema.convMessages.conversationId, conversationId), eq(schema.convMessages.authorType, 'user')));
+      expect(notes).toEqual([{ body: 'assignment pending', internal: true }]);
     });
 
     it('ignores activities from another tenant', async () => {
@@ -665,7 +859,7 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
         .from(schema.teamsUserLinks)
         .where(eq(schema.teamsUserLinks.integrationId, integrationId));
       expect(links).toHaveLength(0);
-      expect(api.sent.at(-1)!.activity.text).toContain('not sent to the customer');
+      expect(api.targeted.at(-1)!.activity.text).toContain('not sent to the customer');
     });
 
     it('records the team when the bot is installed and marks it removed on uninstall', async () => {
@@ -923,6 +1117,41 @@ function cardVerbs(activity: TeamsActivity): Array<string | undefined> {
       await expect(
         run(() => service().setRouting({ teamsChannelId: CHANNEL_ID, purpose: 'escalations' })),
       ).rejects.toThrow(/already used by this org's 'default' route/);
+    });
+
+    it('resolves escalation mentions to team members and keeps them when the channel changes', async () => {
+      api.members.set(TEAMMATE_AAD_ID, { aadObjectId: TEAMMATE_AAD_ID, name: 'Ola Nordmann' });
+      const route = await run(() =>
+        service().setRouting({
+          teamsChannelId: ESCALATION_CHANNEL_ID,
+          purpose: 'escalations',
+          mentionAadObjectIds: [TEAMMATE_AAD_ID.toUpperCase()],
+        }),
+      );
+      expect(route.mentions).toEqual([{ id: TEAMMATE_AAD_ID, aadObjectId: TEAMMATE_AAD_ID, name: 'Ola Nordmann' }]);
+
+      const moved = await run(() => service().setRouting({ teamsChannelId: TEAM_ID, purpose: 'escalations' }));
+      expect(moved.mentions).toHaveLength(1);
+
+      const cleared = await run(() =>
+        service().setRouting({ teamsChannelId: TEAM_ID, purpose: 'escalations', mentionAadObjectIds: [] }),
+      );
+      expect(cleared.mentions).toEqual([]);
+    });
+
+    it('refuses a mention of someone outside the team, and mentions on a non-escalations route', async () => {
+      await expect(
+        run(() =>
+          service().setRouting({
+            teamsChannelId: ESCALATION_CHANNEL_ID,
+            purpose: 'escalations',
+            mentionAadObjectIds: [TEAMMATE_AAD_ID],
+          }),
+        ),
+      ).rejects.toThrow(/teams_mention_not_found/);
+      await expect(
+        run(() => service().setRouting({ teamsChannelId: CHANNEL_ID, mentionAadObjectIds: [TEAMMATE_AAD_ID] })),
+      ).rejects.toThrow(/mentions only apply to the escalations route/);
     });
 
     it('refuses to scope a non-default route to a source channel', async () => {

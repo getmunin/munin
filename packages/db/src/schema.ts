@@ -3234,6 +3234,10 @@ export const teamsChannelRoutes = pgTable(
     teamsChannelId: text('teams_channel_id').notNull(),
     teamsChannelName: text('teams_channel_name'),
     purpose: varchar('purpose', { length: 16 }).notNull().default('default'),
+    mentions: jsonb('mentions')
+      .$type<Array<{ id: string; aadObjectId: string; name: string }>>()
+      .notNull()
+      .default([]),
     convChannelId: text('conv_channel_id').references(() => convChannels.id, {
       onDelete: 'cascade',
     }),

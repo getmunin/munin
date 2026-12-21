@@ -11671,6 +11671,70 @@
         ]
       }
     },
+    "/v1/push/devices": {
+      "post": {
+        "operationId": "PushController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPushDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Push"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/v1/push/devices/unregister": {
+      "post": {
+        "operationId": "PushController_unregister",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnregisterPushDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Push"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/v1/feedback": {
       "post": {
         "operationId": "FeedbackController_create",
@@ -17396,6 +17460,61 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "RegisterPushDeviceDto": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "default": "ios",
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z_:-]{20,1024}$"
+          },
+          "environment": {
+            "default": "production",
+            "type": "string",
+            "enum": [
+              "production",
+              "sandbox"
+            ]
+          },
+          "kinds": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "handover",
+                "message",
+                "assigned",
+                "approvals"
+              ]
+            }
+          }
+        },
+        "required": [
+          "token",
+          "kinds"
+        ]
+      },
+      "UnregisterPushDeviceDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[0-9A-Za-z_:-]{20,1024}$"
           }
         },
         "required": [

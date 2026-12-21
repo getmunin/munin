@@ -1028,11 +1028,11 @@ function BackToJourneys({ label }: { label: string }) {
   return (
     <Link
       href="/dashboard/journeys"
-      className="group inline-flex items-center gap-2.5 text-[13px] text-ink-soft transition-colors duration-fast ease-munin hover:text-cobalt dark:text-foreground/80 dark:hover:text-cobalt-soft"
+      className="group/back inline-flex items-center gap-2.5 text-[13px] text-ink-soft transition-colors duration-fast ease-munin hover:text-cobalt dark:text-foreground/80 dark:hover:text-cobalt-soft"
     >
       <ArrowLeft
         aria-hidden
-        className="relative -top-px size-[15px] transition-transform duration-base ease-munin group-hover:-translate-x-0.5"
+        className="relative -top-px size-[15px] transition-transform duration-base ease-munin group-hover/back:-translate-x-0.5"
       />
       <span>{label}</span>
     </Link>

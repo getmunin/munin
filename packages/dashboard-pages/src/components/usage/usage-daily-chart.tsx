@@ -128,7 +128,7 @@ export function UsageDailyChart({
               aria-label={tooltip.replace(/\n/g, ', ')}
               onClick={() => pick(day)}
               onKeyDown={(event) => onKey(event, day)}
-              className="group cursor-pointer outline-none"
+              className="group/day cursor-pointer outline-none"
             >
               <title>{tooltip}</title>
               <rect
@@ -138,7 +138,7 @@ export function UsageDailyChart({
                 height={HEIGHT - TOP - BOTTOM + 12}
                 rx={6}
                 className={cn(
-                  'fill-transparent group-hover:fill-paper-deep group-focus-visible:fill-paper-deep group-focus-visible:stroke-ring dark:group-hover:fill-white/[0.06]',
+                  'fill-transparent group-hover/day:fill-paper-deep group-focus-visible/day:fill-paper-deep group-focus-visible/day:stroke-ring dark:group-hover/day:fill-white/[0.06]',
                   selected && 'fill-paper-deep dark:fill-white/[0.06]',
                 )}
                 strokeWidth={1.5}

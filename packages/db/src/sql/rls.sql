@@ -287,6 +287,23 @@ CREATE POLICY tenant_isolation ON alert_notifications
   USING (app_bypass_rls() OR org_id = app_org_id())
   WITH CHECK (app_bypass_rls() OR org_id = app_org_id());
 
+-- ───────────────────────── push_devices / push_deliveries ─────────────────
+-- Phones that asked for notifications, and the queue of notifications to send
+-- them. A signed-in member registers a phone inside their own org. End users
+-- never see either table. The worker drains the queue with the service role.
+ALTER TABLE push_devices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE push_devices FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON push_devices;
+CREATE POLICY tenant_isolation ON push_devices
+  USING (app_bypass_rls() OR org_id = app_org_id())
+  WITH CHECK (app_bypass_rls() OR org_id = app_org_id());
+ALTER TABLE push_deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE push_deliveries FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON push_deliveries;
+CREATE POLICY tenant_isolation ON push_deliveries
+  USING (app_bypass_rls() OR org_id = app_org_id())
+  WITH CHECK (app_bypass_rls() OR org_id = app_org_id());
+
 -- ───────────────────────── org_members ─────────────────────────────────────
 -- Membership rows. Tenant-scoped by `org_id`. Some legitimate code paths read
 -- across orgs:

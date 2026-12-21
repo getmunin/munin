@@ -1,5 +1,24 @@
 # @getmunin/backend-core
 
+## 5.64.0
+
+### Minor Changes
+
+- de1f6a6: Teams approval cards now thread under a parent post, as Slack's do. Outreach drafts group by campaign, or by journey for journey steps. The parent keeps a running pending count and moves to a fresh post each day or with each new batch, and the old parent points to the new one. The variants of a social post set group under a parent that warns when a sibling of the published variant is still open. The locales of a CMS article group under a parent that lists the pending locales, and a locale card that posted alone is moved into the thread once a sibling arrives. `TeamsApiClient` gains `deleteActivity`, which is used to remove the card that was moved.
+- 44ad268: Teams now gets the announcements Slack already posts: a first publish of a CMS entry (with _Read it live_ when the collection has a live URL), a journey or step paused by its guardrails, and a journey approval request with a _Decide in Munin_ link. They go to a new `content` route purpose, or to the default channel if there isn't one. `teams_set_routing`, the REST controller and the dashboard Teams card all accept `content`. Later locales of an article published the same day reply under the first announcement. When the entry's draft card is in the same channel, the card shows _Published_ and no separate announcement is posted.
+
+  `ANNOUNCEMENT_EVENT_TYPES`, `ANNOUNCEMENT_SUBJECT_TYPES` and `announcementSubjectRef` move to `operator-bridge/bridge-approvals.ts`. Slack re-exports them unchanged.
+
+### Patch Changes
+
+- @getmunin/inspector-app@5.64.0
+  - @getmunin/agent-runtime@5.64.0
+  - @getmunin/core@5.64.0
+  - @getmunin/db@5.64.0
+  - @getmunin/emails@5.64.0
+  - @getmunin/mcp-toolkit@5.64.0
+  - @getmunin/types@5.64.0
+
 ## 5.63.0
 
 ### Minor Changes

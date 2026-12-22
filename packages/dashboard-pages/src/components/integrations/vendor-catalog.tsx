@@ -11,6 +11,7 @@ import {
   LinkedInMark,
   FacebookMark,
 } from './integration-vendor-logos';
+import { ThrellLogo } from '../../pages/channel-vendor-logos';
 
 export interface VendorPresentation {
   categoryKey: string;
@@ -55,6 +56,12 @@ export const VENDOR_PRESENTATION: Record<string, VendorPresentation> = {
     descriptionKey: 'customMcp',
     capabilityKeys: ['customTools', 'customIdentity'],
     Mark: CustomMcpMark,
+  },
+  threll: {
+    categoryKey: 'connection',
+    descriptionKey: 'generic',
+    capabilityKeys: [],
+    Mark: ThrellLogo,
   },
   bing: {
     categoryKey: 'seo',

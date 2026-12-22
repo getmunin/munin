@@ -37,8 +37,9 @@ import {
   SendMessageBirdSmsTestBody,
   ConfigureVapiBody,
   VapiCallInitiateBody,
-  ConfigureThrellBody,
   ThrellCallInitiateBody,
+  type ThrellSetupDto,
+  type ThrellWorkersDto,
 } from '@getmunin/types';
 import { dialogButtonClass, dialogFooterClass, dialogHintClass, dialogLabelClass } from '../lib/dialog-style';
 import {
@@ -61,6 +62,12 @@ import {
 } from '@getmunin/ui';
 import { CardMenu } from '../components/card-kit';
 import { ChannelIcon } from '../components/dashboard/channel-icon';
+import { ChannelKnowledgeDialog } from '../components/channel-knowledge-dialog';
+import {
+  ThrellSetupDialog,
+  fetchThrellAccount,
+  type ThrellDialogStart,
+} from '../components/integrations/threll/threll-setup-dialog';
 import {
   SettingsCard,
   SettingsCards,
@@ -285,7 +292,9 @@ export function ChannelsPage() {
   const [addVoiceOpen, setAddVoiceOpen] = useState(false);
   const [editVapi, setEditVapi] = useState<VapiChannelDto | null>(null);
   const [placeVapiCallFor, setPlaceVapiCallFor] = useState<VapiChannelDto | null>(null);
-  const [editThrell, setEditThrell] = useState<ThrellChannelDto | null>(null);
+  const [threllDialog, setThrellDialog] = useState<ThrellDialogStart | null>(null);
+  const [threllSetups, setThrellSetups] = useState<ThrellSetupDto[]>([]);
+  const [knowledgeFor, setKnowledgeFor] = useState<ChannelDto | null>(null);
   const [placeThrellCallFor, setPlaceThrellCallFor] = useState<ThrellChannelDto | null>(null);
   const [rotated, setRotated] = useState<CreatedWidget | null>(null);
   const [rotatedIdentity, setRotatedIdentity] = useState<RotatedIdentity | null>(null);
@@ -301,7 +310,7 @@ export function ChannelsPage() {
   const [sources, setSources] = useState<Record<string, ChannelSources>>({});
 
   const load = useCallback(async () => {
-    const [list, inboundAlerts, outboundAlerts, vendorsRes, sourcesRes] = await Promise.all([
+    const [list, inboundAlerts, outboundAlerts, vendorsRes, sourcesRes, threllRes] = await Promise.all([
       api<{ items: ChannelDto[] }>('/v1/conversations/channels'),
       api<{ items: ChannelAlertDto[] }>('/v1/system/alerts?source=channel_inbound').catch(() => ({
         items: [],
@@ -313,7 +322,9 @@ export function ChannelsPage() {
       api<{ items: ChannelSources[] }>('/v1/conversations/channels/sources').catch(() => ({
         items: [],
       })),
+      api<{ setups: ThrellSetupDto[] }>('/v1/threll/setups').catch(() => ({ setups: [] })),
     ]);
+    setThrellSetups(threllRes.setups);
     setChannels(list.items);
     setVendors(vendorsRes);
     setSources(Object.fromEntries(sourcesRes.items.map((item) => [item.channelId, item])));
@@ -335,6 +346,10 @@ export function ChannelsPage() {
   const buildLoadFailedProps = useSettingsLoadFailedProps();
   const awaitingCredentialsCount = channels?.filter((c) => c.needsCredentials).length ?? 0;
   const voiceChannels = widgetVoiceOptions(channels);
+  const threllLookups = threllSetups
+    .filter((setup) => setup.chatEmail !== null)
+    .map((setup) => `Threll · ${setup.name}`)
+    .join(', ');
 
   useEffect(() => {
     void tryLoad();
@@ -392,9 +407,12 @@ export function ChannelsPage() {
   }
 
   async function deleteChannel(channel: ChannelDto) {
+    const threll = threllSetupOf(channel, threllSetups);
     const ok = await confirm({
-      title: t('deleteChannelConfirmTitle'),
-      message: t('deleteChannelConfirm', { name: channel.name }),
+      title: threll ? t('threll.deleteConfirm.title') : t('deleteChannelConfirmTitle'),
+      message: threll
+        ? t(`threll.deleteConfirm.${threll.chatEmail ? 'both' : 'phone'}`, { name: threll.name })
+        : t('deleteChannelConfirm', { name: channel.name }),
       confirmLabel: t('deleteChannel'),
       cancelLabel: tCommon('cancel'),
       destructive: true,
@@ -478,6 +496,8 @@ export function ChannelsPage() {
                     channel={c}
                     voiceChannels={voiceChannels}
                     sources={sources[c.id]}
+                    threllLookups={threllLookups}
+                    onEditKnowledge={() => setKnowledgeFor(c)}
                     alerts={alerts[c.id] ?? []}
                     onActivate={() => {
                       void activateChannel(c);
@@ -510,7 +530,9 @@ export function ChannelsPage() {
                       } else if (c.type === 'voice' && c.vendor === 'vapi') {
                         setEditVapi(c as VapiChannelDto);
                       } else if (c.type === 'voice' && c.vendor === 'threll') {
-                        setEditThrell(c as ThrellChannelDto);
+                        const setup = threllSetupOf(c, threllSetups);
+                        if (setup) setThrellDialog({ kind: 'edit', setup });
+                        else notify.error(translate({ code: 'threll_setup_not_found' }));
                       } else if (c.type === 'email') {
                         setEditEmail(c as EmailChannelDto);
                       }
@@ -686,6 +708,7 @@ export function ChannelsPage() {
 
       <AddVoiceDialog
         open={addVoiceOpen}
+        threllSetups={threllSetups}
         onOpenChange={setAddVoiceOpen}
         onSaved={() => {
           void tryLoad();
@@ -713,14 +736,23 @@ export function ChannelsPage() {
         />
       )}
 
-      {editThrell && (
-        <ThrellChannelDialog
-          open
-          editChannel={editThrell}
-          sources={sources[editThrell.id]}
-          onOpenChange={(next) => {
-            if (!next) setEditThrell(null);
+      {threllDialog && (
+        <ThrellSetupDialog
+          start={threllDialog}
+          setups={threllSetups}
+          onClose={() => setThrellDialog(null)}
+          onChanged={() => {
+            void tryLoad();
           }}
+        />
+      )}
+
+      {knowledgeFor && (
+        <ChannelKnowledgeDialog
+          channel={knowledgeFor}
+          kind={t('kindVoice')}
+          sources={sources[knowledgeFor.id]}
+          onClose={() => setKnowledgeFor(null)}
           onSaved={() => {
             void tryLoad();
           }}
@@ -737,10 +769,20 @@ export function ChannelsPage() {
   );
 }
 
+function threllSetupOf(
+  channel: ChannelDto,
+  setups: readonly ThrellSetupDto[],
+): ThrellSetupDto | undefined {
+  if (channel.type !== 'voice' || channel.vendor !== 'threll') return undefined;
+  return setups.find((setup) => setup.id === channel.config?.workerId);
+}
+
 function ChannelRow({
   channel,
   voiceChannels,
   sources,
+  threllLookups,
+  onEditKnowledge,
   alerts,
   onActivate,
   onRotate,
@@ -756,6 +798,8 @@ function ChannelRow({
   channel: ChannelDto;
   voiceChannels: readonly VoiceChannelOption[];
   sources: ChannelSources | undefined;
+  threllLookups: string;
+  onEditKnowledge: () => void;
   alerts: readonly ChannelAlertDto[];
   onActivate: () => void;
   onRotate: () => void;
@@ -822,6 +866,10 @@ function ChannelRow({
     emailConfig?.inbound?.provider === 'relay' ? emailConfig.inbound.address : null;
   const voiceNote = isChat ? widgetVoiceNote(widgetConfig?.voiceChannelId, voiceChannels, t) : null;
   const sourcesNote = channelSourcesSummary(sources);
+  const lookups = [sourcesNote.connections, isChat || isEmail ? threllLookups : '']
+    .filter(Boolean)
+    .join(', ');
+  const threllNote = isThrellVoice && !awaitingCredentials;
   const pendingNote = awaitingCredentials && !isChat && !isEmail;
   const anyOriginNote = isChat && origins.length === 0;
 
@@ -843,7 +891,8 @@ function ChannelRow({
     anyOriginNote ||
     voiceNote !== null ||
     Boolean(sourcesNote.spaces) ||
-    Boolean(sourcesNote.connections) ||
+    lookups !== '' ||
+    threllNote ||
     relayAddress !== null;
 
   const below = hasBelow ? (
@@ -872,14 +921,15 @@ function ChannelRow({
           </span>
         </p>
       )}
-      {sourcesNote.connections && (
+      {lookups && (
         <p className="flex items-center gap-1.5">
           <Plug aria-hidden className="size-3 shrink-0" />
-          <span className="truncate" title={sourcesNote.connections}>
-            {t('knowledge.cardConnections', { names: sourcesNote.connections })}
+          <span className="truncate" title={lookups}>
+            {t('knowledge.cardConnections', { names: lookups })}
           </span>
         </p>
       )}
+      {threllNote && <p>{t('threll.managed')}</p>}
       {relayAddress && (
         <div>
           <p>{t('email.relayCardPrefix')}</p>
@@ -960,6 +1010,9 @@ function ChannelRow({
               <>
                 <DropdownMenuItem onClick={onSendTest}>
                   {t('threll.placeCall')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onEditKnowledge}>
+                  {t('knowledge.tabKnowledge')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
@@ -3805,10 +3858,12 @@ type VoiceVendor = 'vapi' | 'threll';
 
 function AddVoiceDialog({
   open,
+  threllSetups,
   onOpenChange,
   onSaved,
 }: {
   open: boolean;
+  threllSetups: readonly ThrellSetupDto[];
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }) {
@@ -3823,10 +3878,9 @@ function AddVoiceDialog({
   const [assistantId, setAssistantId] = useState('');
   const [phoneNumberId, setPhoneNumberId] = useState('');
   const [publicKey, setPublicKey] = useState('');
-  const [workerId, setWorkerId] = useState('');
+  const [threllAccount, setThrellAccount] = useState<ThrellWorkersDto | null>(null);
   const [stage, setStage] = useState<'form' | 'options'>('form');
   const [options, setOptions] = useState<ChannelOptionItem[]>([]);
-  const [optionsAccountLabel, setOptionsAccountLabel] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<FormErrorDetail | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -3841,10 +3895,9 @@ function AddVoiceDialog({
     setAssistantId('');
     setPhoneNumberId('');
     setPublicKey('');
-    setWorkerId('');
+    setThrellAccount(null);
     setStage('form');
     setOptions([]);
-    setOptionsAccountLabel(null);
     setSubmitError(null);
     setFieldErrors({});
     setSaving(false);
@@ -3869,7 +3922,6 @@ function AddVoiceDialog({
       });
       const assistants = channelOptionsFor(res, 'assistants');
       setOptions(assistants);
-      setOptionsAccountLabel(null);
       setAssistantId(assistants[0]?.value ?? '');
       setStage('options');
     } catch (err) {
@@ -3932,68 +3984,12 @@ function AddVoiceDialog({
     }
   }
 
-  async function fetchThrellWorkers(): Promise<void> {
-    const errors: Record<string, string> = {};
-    if (!name.trim()) errors.name = t('errors.required');
-    if (!apiKey) errors.apiKey = t('errors.required');
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
-    setFieldErrors({});
+  async function connectThrell(): Promise<void> {
     setSaving(true);
     setSubmitError(null);
     try {
-      const res = await api<ChannelOptionsResponse>('/v1/conversations/channels/options', {
-        method: 'POST',
-        body: JSON.stringify({ vendor: 'threll', config: { apiKey } }),
-      });
-      const workers = channelOptionsFor(res, 'workers');
-      setOptions(workers);
-      setOptionsAccountLabel(res.context?.label ?? null);
-      setWorkerId(workers[0]?.value ?? '');
-      setStage('options');
+      setThrellAccount(await fetchThrellAccount(apiKey.trim()));
     } catch (err) {
-      setSubmitError(toFormError(err, translate(err) || t('errors.createThrell')));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function createThrell(replaceWebhook = false): Promise<void> {
-    const payload = {
-      name: name.trim(),
-      apiKey,
-      workerId,
-      ...(replaceWebhook ? { replaceWebhook: true } : {}),
-    };
-    const parsed = ConfigureThrellBody.safeParse(payload);
-    if (!parsed.success) {
-      setFieldErrors(zodIssuesToFieldErrors(parsed.error.issues, t));
-      return;
-    }
-    setSaving(true);
-    setSubmitError(null);
-    try {
-      await api<{ id: string }>('/v1/conversations/channels/threll', {
-        method: 'POST',
-        body: JSON.stringify(parsed.data),
-      });
-      onSaved();
-      onOpenChange(false);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'webhook_conflict') {
-        setSaving(false);
-        const ok = await confirm({
-          title: t('threll.replaceWebhook.title'),
-          message: t('threll.replaceWebhook.message'),
-          confirmLabel: t('threll.replaceWebhook.confirm'),
-          cancelLabel: tCommon('cancel'),
-          destructive: true,
-        });
-        if (ok) await createThrell(true);
-        return;
-      }
       setSubmitError(toFormError(err, translate(err) || t('errors.createThrell')));
     } finally {
       setSaving(false);
@@ -4003,12 +3999,19 @@ function AddVoiceDialog({
   function submit(): void {
     setFieldErrors({});
     if (vendor === 'vapi') void fetchVapiAssistants();
-    else if (vendor === 'threll') void fetchThrellWorkers();
+    else void connectThrell();
   }
 
-  function createForVendor(): void {
-    if (vendor === 'vapi') void submitVapi();
-    else void createThrell();
+  if (open && threllAccount) {
+    return (
+      <ThrellSetupDialog
+        start={{ kind: 'choose', apiKey: apiKey.trim(), account: threllAccount }}
+        setups={threllSetups}
+        onBack={() => setThrellAccount(null)}
+        onClose={() => onOpenChange(false)}
+        onChanged={onSaved}
+      />
+    );
   }
 
   return (
@@ -4022,25 +4025,17 @@ function AddVoiceDialog({
           />
         ) : stage === 'options' ? (
           <ChannelOptionStage
-            title={vendor === 'threll' ? t('threll.workerStage.title') : t('vapi.assistantStage.title')}
-            description={
-              vendor === 'threll'
-                ? optionsAccountLabel
-                  ? t('threll.workerStage.descriptionAccount', { account: optionsAccountLabel })
-                  : t('threll.workerStage.description')
-                : t('vapi.assistantStage.description')
-            }
-            fieldLabel={vendor === 'threll' ? t('threll.workerLabel') : t('vapi.assistantIdLabel')}
-            fieldHint={vendor === 'threll' ? t('threll.workerHint') : t('vapi.assistantIdHint')}
-            emptyMessage={
-              vendor === 'threll' ? t('threll.workerStage.empty') : t('vapi.assistantStage.empty')
-            }
+            title={t('vapi.assistantStage.title')}
+            description={t('vapi.assistantStage.description')}
+            fieldLabel={t('vapi.assistantIdLabel')}
+            fieldHint={t('vapi.assistantIdHint')}
+            emptyMessage={t('vapi.assistantStage.empty')}
             options={options}
-            value={vendor === 'threll' ? workerId : assistantId}
-            onChange={vendor === 'threll' ? setWorkerId : setAssistantId}
+            value={assistantId}
+            onChange={setAssistantId}
             saving={saving}
             onBack={() => setStage('form')}
-            onCreate={createForVendor}
+            onCreate={() => void submitVapi()}
           />
         ) : (
           <>
@@ -4109,15 +4104,6 @@ function AddVoiceDialog({
                 </>
               ) : (
                 <>
-                  <FormField label={t('nameLabel')} hint={t('threll.nameHint')}>
-                    <Input
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. main-threll"
-                      maxLength={120}
-                      required
-                    />
-                  </FormField>
                   <FormField label={t('threll.apiKeyLabel')} hint={t('threll.apiKeyHintCreate')}>
                     <Input
                       type="password"
@@ -4127,6 +4113,9 @@ function AddVoiceDialog({
                       required
                     />
                   </FormField>
+                  <p className="text-[13px] leading-relaxed text-ink-mute">
+                    {t('threll.alsoChatEmail')}
+                  </p>
                 </>
               )}
               {submitError && <FormError detail={submitError} />}
@@ -4147,7 +4136,7 @@ function AddVoiceDialog({
                   disabled={saving}
                   pending={saving}
                 >
-                  {saving ? tCommon('creating') : tCommon('continue')}
+                  {tCommon('continue')}
                   <span aria-hidden className="ml-1 font-mono">↵</span>
                 </Button>
               </DialogFooter>
@@ -4585,178 +4574,6 @@ function ChannelOptionStage({
         </Button>
       </DialogFooter>
     </>
-  );
-}
-
-function ThrellChannelDialog({
-  open,
-  onOpenChange,
-  onSaved,
-  editChannel,
-  sources,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
-  editChannel: ThrellChannelDto;
-  sources: ChannelSources | undefined;
-}) {
-  const t = useTranslations('dashboard.channels');
-  const tCommon = useTranslations('common');
-  const translate = useTranslateError();
-  const confirm = useConfirm();
-  const [name, setName] = useState(editChannel.name);
-  const [apiKey, setApiKey] = useState('');
-  const [workerId, setWorkerId] = useState(editChannel.config?.workerId ?? '');
-  const [workers, setWorkers] = useState<ChannelOptionItem[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [submitError, setSubmitError] = useState<FormErrorDetail | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [tab, setTab] = useChannelDialogTab(open);
-  const knowledge = useChannelKnowledge(open, sources);
-
-  useEffect(() => {
-    if (!open) return;
-    setName(editChannel.name);
-    setApiKey('');
-    setWorkerId(editChannel.config?.workerId ?? '');
-    setWorkers([]);
-    setSubmitError(null);
-    setFieldErrors({});
-    setSaving(false);
-    let cancelled = false;
-    void api<ChannelOptionsResponse>(`/v1/conversations/channels/${editChannel.id}/options`, {
-      method: 'POST',
-    })
-      .then((res) => {
-        if (!cancelled) setWorkers(channelOptionsFor(res, 'workers'));
-      })
-      .catch(() => {
-        if (!cancelled) setWorkers([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, editChannel]);
-
-  async function submit(replaceWebhook = false) {
-    const payload: Record<string, unknown> = {
-      channelId: editChannel.id,
-      ...(name.trim() ? { name: name.trim() } : {}),
-      ...(apiKey ? { apiKey } : {}),
-      ...(workerId.trim() ? { workerId: workerId.trim() } : {}),
-      ...(replaceWebhook ? { replaceWebhook: true } : {}),
-    };
-    const parsed = ConfigureThrellBody.safeParse(payload);
-    if (!parsed.success) {
-      setFieldErrors(zodIssuesToFieldErrors(parsed.error.issues, t));
-      setTab('channel');
-      return;
-    }
-    setFieldErrors({});
-    setSaving(true);
-    setSubmitError(null);
-    try {
-      await api('/v1/conversations/channels/threll', {
-        method: 'POST',
-        body: JSON.stringify(parsed.data),
-      });
-      const knowledgeError = await knowledge.commit(editChannel.id);
-      onSaved();
-      if (knowledgeError) {
-        setSubmitError(knowledgeError);
-        setTab('knowledge');
-        return;
-      }
-      onOpenChange(false);
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'webhook_conflict') {
-        setSaving(false);
-        const ok = await confirm({
-          title: t('threll.replaceWebhook.title'),
-          message: t('threll.replaceWebhook.message'),
-          confirmLabel: t('threll.replaceWebhook.confirm'),
-          cancelLabel: tCommon('cancel'),
-          destructive: true,
-        });
-        if (ok) await submit(true);
-        return;
-      }
-      setSubmitError(toFormError(err, translate(err) || t('errors.updateThrell')));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={channelDialogContentClass}>
-        <ChannelDialogShell
-          eyebrow={t('knowledge.eyebrow', { kind: t('kindVoice'), name: editChannel.name })}
-          title={t('threll.editTitle')}
-          description={t('threll.editDescription')}
-          tab={tab}
-          onTabChange={setTab}
-          knowledge={knowledge}
-          channelName={name}
-          onSubmit={() => void submit()}
-          submitError={submitError}
-          channelPanel={
-            <div className="flex flex-col gap-4 pt-5">
-              <FormField label={t('nameLabel')} hint={t('threll.nameHint')}>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. main-threll"
-                  maxLength={120}
-                />
-              </FormField>
-              <FormField label={t('threll.apiKeyLabel')} hint={t('threll.apiKeyHintEdit')}>
-                <Input
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="••••"
-                  autoComplete="off"
-                />
-              </FormField>
-              <FormField
-                label={t('threll.workerLabel')}
-                hint={t('threll.workerHint')}
-                error={fieldErrors.workerId}
-              >
-                {workers.length > 0 ? (
-                  <NativeSelect value={workerId} onChange={(e) => setWorkerId(e.target.value)}>
-                    {!workers.some((w) => w.value === workerId) && workerId ? (
-                      <option value={workerId}>{workerId}</option>
-                    ) : null}
-                    {workers.map((worker) => (
-                      <option key={worker.value} value={worker.value}>
-                        {optionLabel(worker)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                ) : (
-                  <Input
-                    value={workerId}
-                    onChange={(e) => setWorkerId(e.target.value)}
-                    maxLength={128}
-                  />
-                )}
-              </FormField>
-            </div>
-          }
-          actions={
-            <ChannelDialogActions
-              saving={saving}
-              label={tCommon('saveChanges')}
-              savingLabel={tCommon('saving')}
-              onCancel={() => onOpenChange(false)}
-            />
-          }
-        />
-      </DialogContent>
-    </Dialog>
   );
 }
 

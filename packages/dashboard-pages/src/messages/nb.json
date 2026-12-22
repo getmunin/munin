@@ -836,7 +836,7 @@
       },
       "addVoiceDialog": {
         "title": "Legg til en stemmekanal",
-        "description": "Velg en stemme-AI-leverandør og koble til påloggingsinformasjon. Leverandøren kjører hele samtalen (STT, LLM, TTS); Munin mottar transkripsjoner og samtaledata via samme webhook.",
+        "description": "Velg hvem som svarer på telefonen. Telefonsamtalene vises som samtaler i Munin.",
         "create": "Opprett stemmekanal"
       },
       "twilioSms": {
@@ -948,20 +948,8 @@
         }
       },
       "threll": {
-        "editTitle": "Rediger Threll stemmekanal",
-        "editDescription": "Oppdater navn, API-nøkkel eller IDer. La API-nøkkelen stå tom for å beholde lagret verdi.",
-        "nameHint": "Til din egen referanse.",
         "apiKeyLabel": "API-nøkkel",
-        "apiKeyHintCreate": "Threll API-nøkkel (Innstillinger → Utvikler). Munin bruker den til å registrere webhooken i Threll automatisk.",
-        "apiKeyHintEdit": "La feltet stå tomt for å beholde eksisterende. Lim inn ny verdi for å rotere.",
-        "workerLabel": "Threll",
-        "workerHint": "Threllen som håndterer anrop på denne kanalen.",
-        "workerStage": {
-          "title": "Velg en threll",
-          "description": "Velg threllen som skal håndtere anrop på denne kanalen.",
-          "descriptionAccount": "Velg threllen i {account} som skal håndtere anrop på denne kanalen.",
-          "empty": "Fant ingen threller i denne kontoen. Opprett en i Threll og prøv igjen."
-        },
+        "apiKeyHintCreate": "Åpne Innstillinger → Utvikler i Threll og lag en nøkkel.",
         "replaceWebhook": {
           "title": "Erstatt eksisterende webhook?",
           "message": "Denne threllen har allerede et webhook-abonnement som peker et annet sted. Munin sletter det og registrerer sitt eget. Andre threller i kontoen berøres ikke. Fortsette?",
@@ -978,6 +966,13 @@
           "submit": "Start anrop",
           "placing": "Ringer …",
           "success": "Testsamtale til {to} startet."
+        },
+        "alsoChatEmail": "Den samme threllen kan hjelpe til i chat og e-post også. Det velger du på neste side.",
+        "managed": "Satt opp med Threll i Integrasjoner",
+        "deleteConfirm": {
+          "title": "Slette stemmekanalen?",
+          "phone": "Nye telefonsamtaler med {name} vises ikke lenger i Munin. {name} svarer fortsatt på telefonen.",
+          "both": "Nye telefonsamtaler med {name} vises ikke lenger i Munin. {name} svarer fortsatt på telefonen. Chat og e-post slår fortsatt opp gjennom {name}. Fjern Threll i Integrasjoner for å stoppe det også."
         }
       },
       "errors": {
@@ -998,7 +993,6 @@
         "updateVapi": "Kunne ikke oppdatere Vapi stemmekanal.",
         "placeVapiCall": "Kunne ikke starte stemmeanrop.",
         "createThrell": "Kunne ikke opprette Threll stemmekanal.",
-        "updateThrell": "Kunne ikke oppdatere Threll stemmekanal.",
         "placeThrellCall": "Kunne ikke starte stemmeanrop.",
         "rotate": "Kunne ikke rotere nøkkel.",
         "rotateIdentity": "Kunne ikke rotere identitetshemmelighet.",
@@ -3237,7 +3231,7 @@
     },
     "dataConnectors": {
       "title": "Datakoblinger",
-      "subtitle": "Direkte mot leverandøren — ingenting lagres i Munin"
+      "subtitle": "Oppslag går direkte til leverandøren og lagres ikke i Munin"
     },
     "connectors": {
       "audience": {
@@ -3531,6 +3525,128 @@
       "notReadOnly": "ikke skrivebeskyttet",
       "save": "Lagre utvalg",
       "saved": "{count} verktøy eksponert for kundene."
+    },
+    "threll": {
+      "threllName": "Threll",
+      "threll": "Threll",
+      "apiKey": "API-nøkkel",
+      "phone": "Telefon",
+      "chatEmail": "Chat og e-post",
+      "eyebrow": "Threll · {name}",
+      "stepOf": "{step} av 3",
+      "useFor": "Bruk {name} til",
+      "chooseTools": "Velg verktøy",
+      "saveFailed": "Kunne ikke lagre Threll-oppsettet. Prøv igjen.",
+      "key": {
+        "title": "Koble til Threll",
+        "category": "Telefon · Chat · E-post",
+        "gets": {
+          "calls": "Telefonsamtaler med threllen din, ved siden av chat og e-post.",
+          "lookups": "Svar fra systemene threllen er koblet til.",
+          "verified": "Kunder bekreftes med Vipps før noe personlig deles."
+        },
+        "storage": "Oppslag går direkte til Threll. Telefonsamtaler lagres som samtaler.",
+        "hint": "Åpne Innstillinger → Utvikler i Threll og lag en nøkkel. Munin bruker den til å sette opp alt på de to neste sidene."
+      },
+      "choose": {
+        "title": "Velg en threll",
+        "connect": "Koble til",
+        "taken": "{name} (allerede koblet til)",
+        "phoneHint": "Telefonsamtaler med {name} vises som samtaler i Munin.",
+        "chatEmailHint": "Agentene i Munin kan slå opp i systemene {name} er koblet til. Kunden bekrefter seg med Vipps først når det gjelder dem selv.",
+        "noTools": "{name} har ikke noe å slå opp i ennå. Koble {name} til et system i Threll først, og slå på dette her etterpå.",
+        "toolsFailed": "Kunne ikke hente verktøyene fra Threll: {error}",
+        "empty": "Denne kontoen har ingen threller ennå. Opprett en i Threll, og kom tilbake.",
+        "allTaken": "Alle threllene i denne kontoen er allerede koblet til. Endre dem fra kortene i Integrasjoner."
+      },
+      "tools": {
+        "title": "Verktøy kundene får bruke",
+        "loading": "Spør Threll hvilke verktøy den har …",
+        "changesData": "Kan endre data",
+        "confirmCode": "Bekreft engangskode",
+        "confirmCodeHint": "Alltid på, fordi kundene ikke kan bekrefte seg uten.",
+        "none": "Velg minst ett verktøy, eller slå av chat og e-post.",
+        "max": "Du kan velge opptil {max} verktøy."
+      },
+      "steps": {
+        "done": "Ferdig",
+        "todo": "Ikke gjort",
+        "checking": "Sjekker med Threll …",
+        "checkAgain": "Sjekk igjen",
+        "checkFailed": "Kunne ikke sjekke med Threll: {error}",
+        "vippsTitle": "Vipps",
+        "connectedTitle": "{name} er koblet til",
+        "use": {
+          "both": "Telefonsamtaler med {name} vises som samtaler i Munin, og chat og e-post kan slå opp gjennom {name}.",
+          "phone": "Telefonsamtaler med {name} vises som samtaler i Munin.",
+          "chatEmail": "Chat og e-post kan slå opp gjennom {name}."
+        },
+        "allDoneTitle": "Vipps er satt opp",
+        "allDone": "Kundene kan bekrefte seg med Vipps i chat og e-post.",
+        "leftTitle": "Koblet til, men {count, plural, one {én ting} =2 {to ting} other {# ting}} gjenstår",
+        "left": {
+          "withPhone": "Telefon virker nå. Gjør dette ferdig så kundene kan bekrefte seg med Vipps i chat og e-post.",
+          "withoutPhone": "Gjør dette ferdig så kundene kan bekrefte seg med Vipps i chat og e-post."
+        },
+        "noVippsTitle": "Koblet til, men Vipps mangler",
+        "noVipps": {
+          "withPhone": "Telefon virker nå. I chat og e-post kan ikke kundene bekrefte hvem de er ennå, så agentene deler ikke noe om sakene deres.",
+          "withoutPhone": "Kundene kan ikke bekrefte hvem de er i chat og e-post ennå, så agentene deler ikke noe om sakene deres."
+        },
+        "vippsConnected": "Vipps er koblet til i Threll",
+        "connectVipps": "Koble til Vipps i Threll",
+        "connectVippsBody": "Dere trenger selskapets egen Vipps-avtale, med Login slått på. Koble den til {name}.",
+        "connectVippsBodyBirthDate": "Dere trenger selskapets egen Vipps-avtale, med Login slått på. Koble den til {name}, og slå på fødselsdato.",
+        "openIntegrations": "Åpne integrasjoner i Threll",
+        "birthDateOn": "Vipps blir spurt om fødselsdato",
+        "birthDate": "Spør Vipps om fødselsdato",
+        "birthDateBody": "Verktøyene til {name} bruker den til å finne riktig sak for kunden. Slå den på i Vipps-innstillingene i Threll.",
+        "openVipps": "Åpne Vipps-innstillingene i Threll",
+        "returnAddress": "Legg inn denne adressen i Vipps-portalen",
+        "returnAddressLater": "Adressen vises her, og på Vipps-siden i Threll, når Vipps er koblet til.",
+        "returnAddressBody": "Vipps sender kundene tilbake hit når de har bekreftet seg. Gå til For utviklere → Sett opp login → Rediger → Legg til URI, og lim den inn akkurat som den er.",
+        "returnAddressDone": "Returadressen virker i Vipps",
+        "returnAddressDoneBody": "En kunde har bekreftet seg, så adressen ligger i Vipps-portalen.",
+        "returnAddressUnchecked": "Munin kan ikke sjekke denne. Den blir markert som ferdig når den første kunden har bekreftet seg.",
+        "openPortal": "Åpne Vipps-portalen",
+        "findAgain": "Du finner listen igjen på Threll-kortet i Integrasjoner."
+      },
+      "edit": {
+        "title": "Rediger Threll",
+        "saved": "Threll er oppdatert.",
+        "toolCount": "Kundene får bruke {count, plural, one {# verktøy} other {# verktøy}}.",
+        "keySaved": "Lagret. Den gjelder telefon, chat og e-post.",
+        "replaceKey": "Bytt",
+        "keyHint": "Lim inn en ny nøkkel fra Innstillinger → Utvikler i Threll. Den gjelder telefon, chat og e-post."
+      },
+      "card": {
+        "description": "Ta telefoner med en threll, og la chat og e-post bruke de samme systemene.",
+        "usage": {
+          "both": "Telefon, chat og e-post",
+          "phone": "Telefon",
+          "chatEmail": "Chat og e-post"
+        },
+        "stepsLeft": "{count, plural, one {# steg igjen} other {# steg igjen}}",
+        "stepsLeftBody": "Telefon virker. Kundene kan ikke bekrefte seg i chat og e-post ennå.",
+        "stepsLeftBodyNoPhone": "Kundene kan ikke bekrefte seg i chat og e-post ennå.",
+        "finish": "Fullfør oppsettet",
+        "keyNeeded": "Trenger ny nøkkel",
+        "keyNeededBody": "Threll godtar ikke API-nøkkelen lenger. Lim inn en ny for å holde dette i gang.",
+        "enterKey": "Legg inn ny nøkkel",
+        "checkFailed": "Kunne ikke sjekke Threll",
+        "lookupsFailed": "Oppslag virker ikke",
+        "lookupsFailedBody": "Chat og e-post kan ikke slå opp gjennom {name}. Koble til på nytt for å rette det.",
+        "reconnected": "Threll er koblet til igjen.",
+        "testOk": "Tilkoblingen til Threll virker.",
+        "change": "Bytt threll eller kanaler",
+        "showAddress": "Vis Vipps-adressen"
+      },
+      "remove": {
+        "title": "Fjerne {name}?",
+        "both": "Nye telefonsamtaler med {name} vises ikke lenger i Munin, og chat og e-post kan ikke slå opp gjennom {name}. {name} svarer fortsatt på telefonen.",
+        "phone": "Nye telefonsamtaler med {name} vises ikke lenger i Munin. {name} svarer fortsatt på telefonen.",
+        "chatEmail": "Chat og e-post kan ikke lenger slå opp gjennom {name}."
+      }
     }
   },
   "credentialEntry": {
@@ -3708,7 +3824,13 @@
     "kb_not_found": "Fant ikke dette i kunnskapsbasen. Det kan ha blitt slettet.",
     "cms_not_found": "Fant ikke dette i CMS-et. Det kan ha blitt slettet.",
     "crm_contact_not_found": "Fant ikke kontakten. Den kan ha blitt slettet eller slått sammen med en annen.",
-    "crm_segment_not_found": "Segmentet finnes ikke lenger. Velg et annet segment."
+    "crm_segment_not_found": "Segmentet finnes ikke lenger. Velg et annet segment.",
+    "threll_unauthorized": "Threll godtar ikke denne API-nøkkelen. Sjekk at du kopierte hele, eller lag en ny.",
+    "threll_worker_not_found": "Denne threllen finnes ikke i kontoen nøkkelen tilhører.",
+    "threll_account_not_found": "Fant ikke Threll-kontoen denne nøkkelen tilhører.",
+    "threll_setup_unreadable": "Threll sendte et svar Munin ikke kunne lese. Prøv igjen om litt.",
+    "threll_setup_exists": "Denne threllen er allerede koblet til Munin.",
+    "threll_setup_not_found": "Denne threllen er ikke lenger koblet til Munin. Last siden på nytt."
   },
   "footer": {
     "privacy": "Personvern",

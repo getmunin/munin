@@ -836,7 +836,7 @@
       },
       "addVoiceDialog": {
         "title": "Add a voice channel",
-        "description": "Pick a voice AI vendor and connect credentials. The vendor runs the call end-to-end (STT, LLM, TTS); Munin receives transcripts and call artifacts via the shared webhook.",
+        "description": "Choose who answers the calls. They show up as conversations in Munin.",
         "create": "Create voice channel"
       },
       "twilioSms": {
@@ -948,20 +948,8 @@
         }
       },
       "threll": {
-        "editTitle": "Edit Threll voice channel",
-        "editDescription": "Update name, API key, or IDs. Leave the API key blank to keep the stored value.",
-        "nameHint": "For your reference.",
         "apiKeyLabel": "API Key",
-        "apiKeyHintCreate": "Threll API key (Settings → Developer). Munin uses it to register the webhook with Threll automatically.",
-        "apiKeyHintEdit": "Leave blank to keep the existing key. Paste a new value to rotate.",
-        "workerLabel": "Threll",
-        "workerHint": "The threll that handles calls on this channel.",
-        "workerStage": {
-          "title": "Choose a threll",
-          "description": "Select the threll that will handle calls on this channel.",
-          "descriptionAccount": "Select the threll in {account} that will handle calls on this channel.",
-          "empty": "No thrells found in this account. Create one in Threll, then try again."
-        },
+        "apiKeyHintCreate": "In Threll, open Settings → Developer and create a key.",
         "replaceWebhook": {
           "title": "Replace existing webhook?",
           "message": "This threll already has a webhook subscription pointing somewhere else. Munin will delete it and register its own. Other thrells in the account are untouched. Continue?",
@@ -978,6 +966,13 @@
           "submit": "Place call",
           "placing": "Calling…",
           "success": "Test call to {to} initiated."
+        },
+        "alsoChatEmail": "The same threll can help in chat and email too. You choose that on the next page.",
+        "managed": "Set up with Threll in Integrations",
+        "deleteConfirm": {
+          "title": "Delete the voice channel?",
+          "phone": "New calls with {name} will no longer show up in Munin. {name} keeps answering the phone.",
+          "both": "New calls with {name} will no longer show up in Munin. {name} keeps answering the phone. Chat and email keep looking things up through {name}. To stop that too, remove Threll in Integrations."
         }
       },
       "errors": {
@@ -998,7 +993,6 @@
         "updateVapi": "Could not update Vapi voice channel.",
         "placeVapiCall": "Could not place voice call.",
         "createThrell": "Could not create Threll voice channel.",
-        "updateThrell": "Could not update Threll voice channel.",
         "placeThrellCall": "Could not place voice call.",
         "rotate": "Could not rotate key.",
         "rotateIdentity": "Could not rotate identity secret.",
@@ -3237,7 +3231,7 @@
     },
     "dataConnectors": {
       "title": "Data connections",
-      "subtitle": "Live against the vendor — nothing is stored in Munin"
+      "subtitle": "Lookups go live to the vendor and aren’t stored in Munin"
     },
     "connectors": {
       "audience": {
@@ -3531,6 +3525,128 @@
       "notReadOnly": "not read-only",
       "save": "Save selection",
       "saved": "{count} tool(s) exposed to customers."
+    },
+    "threll": {
+      "threllName": "Threll",
+      "threll": "Threll",
+      "apiKey": "API key",
+      "phone": "Phone",
+      "chatEmail": "Chat and email",
+      "eyebrow": "Threll · {name}",
+      "stepOf": "{step} of 3",
+      "useFor": "Use {name} for",
+      "chooseTools": "Choose tools",
+      "saveFailed": "Couldn’t save the Threll setup. Try again.",
+      "key": {
+        "title": "Connect Threll",
+        "category": "Phone · Chat · Email",
+        "gets": {
+          "calls": "Calls with your threll, next to chat and email.",
+          "lookups": "Answers from the systems the threll is connected to.",
+          "verified": "Customers verified with Vipps before anything personal is shared."
+        },
+        "storage": "Lookups go live to Threll. Calls are saved as conversations.",
+        "hint": "In Threll, open Settings → Developer and create a key. Munin uses it to set up everything on the next two pages."
+      },
+      "choose": {
+        "title": "Choose a threll",
+        "connect": "Connect",
+        "taken": "{name} (already connected)",
+        "phoneHint": "Calls with {name} show up as conversations in Munin.",
+        "chatEmailHint": "Munin’s agents can look things up in the systems {name} is connected to. Customers verify with Vipps first when it’s about them.",
+        "noTools": "{name} has nothing to look things up in yet. Connect {name} to a system in Threll first, then turn this on here.",
+        "toolsFailed": "Couldn’t get the list of tools from Threll: {error}",
+        "empty": "This account has no thrells yet. Create one in Threll, then come back.",
+        "allTaken": "All thrells in this account are already connected. Change them from their cards in Integrations."
+      },
+      "tools": {
+        "title": "Tools customers may use",
+        "loading": "Asking Threll which tools it has…",
+        "changesData": "Can change data",
+        "confirmCode": "Confirm verification code",
+        "confirmCodeHint": "Always on, because customers can’t verify without it.",
+        "none": "Pick at least one tool, or turn off chat and email.",
+        "max": "You can pick up to {max} tools."
+      },
+      "steps": {
+        "done": "Done",
+        "todo": "Not done",
+        "checking": "Checking with Threll…",
+        "checkAgain": "Check again",
+        "checkFailed": "Couldn’t check with Threll: {error}",
+        "vippsTitle": "Vipps",
+        "connectedTitle": "{name} is connected",
+        "use": {
+          "both": "Calls with {name} show up as conversations, and chat and email can look things up through {name}.",
+          "phone": "Calls with {name} show up as conversations in Munin.",
+          "chatEmail": "Chat and email can look things up through {name}."
+        },
+        "allDoneTitle": "Vipps is set up",
+        "allDone": "Customers can verify with Vipps in chat and email.",
+        "leftTitle": "Connected, with {count, plural, one {one thing} =2 {two things} other {# things}} left",
+        "left": {
+          "withPhone": "Calls work now. Finish this so customers can verify with Vipps in chat and email.",
+          "withoutPhone": "Finish this so customers can verify with Vipps in chat and email."
+        },
+        "noVippsTitle": "Connected, but Vipps is missing",
+        "noVipps": {
+          "withPhone": "Calls work now. In chat and email, customers can’t verify who they are yet, so agents won’t share anything about their cases.",
+          "withoutPhone": "Customers can’t verify who they are in chat and email yet, so agents won’t share anything about their cases."
+        },
+        "vippsConnected": "Vipps is connected in Threll",
+        "connectVipps": "Connect Vipps in Threll",
+        "connectVippsBody": "You need the company’s own Vipps agreement, with Login turned on. Connect it to {name}.",
+        "connectVippsBodyBirthDate": "You need the company’s own Vipps agreement, with Login turned on. Connect it to {name}, and turn on date of birth.",
+        "openIntegrations": "Open integrations in Threll",
+        "birthDateOn": "Vipps is asked for the date of birth",
+        "birthDate": "Ask Vipps for the date of birth",
+        "birthDateBody": "{name}’s tools use it to match a customer with their case. Turn it on in Threll’s Vipps settings.",
+        "openVipps": "Open Vipps settings in Threll",
+        "returnAddress": "Add this address in the Vipps portal",
+        "returnAddressLater": "The address shows up here, and on the Vipps page in Threll, once Vipps is connected.",
+        "returnAddressBody": "Vipps sends customers back here after they verify. Go to For developers → Set up login → Edit → Add URI, and paste it exactly as it is.",
+        "returnAddressDone": "The return address works in Vipps",
+        "returnAddressDoneBody": "A customer has verified, so this address is in the Vipps portal.",
+        "returnAddressUnchecked": "Munin can’t check this one. It’s marked as done when the first customer has verified.",
+        "openPortal": "Open the Vipps portal",
+        "findAgain": "You’ll find this list again on the Threll card in Integrations."
+      },
+      "edit": {
+        "title": "Edit Threll",
+        "saved": "Threll is updated.",
+        "toolCount": "Customers may use {count, plural, one {# tool} other {# tools}}.",
+        "keySaved": "Saved. It covers phone, chat and email.",
+        "replaceKey": "Replace",
+        "keyHint": "Paste a new key from Settings → Developer in Threll. It covers phone, chat and email."
+      },
+      "card": {
+        "description": "Take calls with a threll, and let chat and email use the same systems it does.",
+        "usage": {
+          "both": "Phone, chat and email",
+          "phone": "Phone",
+          "chatEmail": "Chat and email"
+        },
+        "stepsLeft": "{count, plural, one {# step left} other {# steps left}}",
+        "stepsLeftBody": "Calls work. Customers can’t verify in chat and email yet.",
+        "stepsLeftBodyNoPhone": "Customers can’t verify in chat and email yet.",
+        "finish": "Finish setup",
+        "keyNeeded": "New key needed",
+        "keyNeededBody": "Threll no longer accepts the API key. Paste a new one to keep this running.",
+        "enterKey": "Enter a new key",
+        "checkFailed": "Couldn’t check Threll",
+        "lookupsFailed": "Lookups not working",
+        "lookupsFailedBody": "Chat and email can’t look things up through {name}. Reconnect to fix it.",
+        "reconnected": "Threll is connected again.",
+        "testOk": "The connection to Threll works.",
+        "change": "Change threll or channels",
+        "showAddress": "Show the Vipps address"
+      },
+      "remove": {
+        "title": "Remove {name}?",
+        "both": "New calls with {name} will no longer show up in Munin, and chat and email can’t look things up through {name}. {name} keeps answering the phone.",
+        "phone": "New calls with {name} will no longer show up in Munin. {name} keeps answering the phone.",
+        "chatEmail": "Chat and email can’t look things up through {name} anymore."
+      }
     }
   },
   "credentialEntry": {
@@ -3708,7 +3824,13 @@
     "kb_not_found": "We couldn't find this in the knowledge base. It may have been deleted.",
     "cms_not_found": "We couldn't find this in the CMS. It may have been deleted.",
     "crm_contact_not_found": "Couldn’t find this contact. It may have been deleted or merged into another.",
-    "crm_segment_not_found": "That segment no longer exists. Pick another one."
+    "crm_segment_not_found": "That segment no longer exists. Pick another one.",
+    "threll_unauthorized": "Threll doesn’t accept this API key. Check that you copied all of it, or create a new one.",
+    "threll_worker_not_found": "This threll isn’t in the account the key belongs to.",
+    "threll_account_not_found": "Couldn’t find the Threll account this key belongs to.",
+    "threll_setup_unreadable": "Threll sent an answer Munin couldn’t read. Try again in a moment.",
+    "threll_setup_exists": "This threll is already connected to Munin.",
+    "threll_setup_not_found": "This threll is no longer connected to Munin. Reload the page."
   },
   "footer": {
     "privacy": "Privacy",

@@ -177,6 +177,12 @@ export default function ConnectYourOwnSystem() {
             Anyone who has the thread can reply in it, so check them before you rely on an earlier
             verification.
           </p>
+          <p className="tag-blurb">
+            If your server needs the customer to verify first, return a link in the tool result.
+            Munin shows it as a button under the agent&rsquo;s reply, in chat and email, and keeps
+            it when the reply waits for approval. The link must be on the same host as your server,
+            and the model never sees it.
+          </p>
 
           <h2 className="tag-h" id="next" style={{ marginTop: 56 }}>
             The full contract <span className="ct">with a server you can fork</span>

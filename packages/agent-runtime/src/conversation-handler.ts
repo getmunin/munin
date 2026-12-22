@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { redactQueryParams } from '@getmunin/core';
 import { auditConversation, type AuditAction, type AuditTopic } from './audit.ts';
 import { deriveMessageComponents, withProductCards } from './message-components.ts';
+import { verificationComponents } from './verification-link.ts';
 import { deriveRetrievedDocumentIds } from './kb-citations.ts';
 import {
   affectsProviderHealth,
@@ -549,8 +550,10 @@ export function createConversationHandler(deps: ConversationHandlerDeps): Conver
             return;
           }
           const parkForReview = async (): Promise<void> => {
+            const verifications = verificationComponents(reply.toolCalls);
             await deps.rest.setDraftReply(conversationId, reply.body, {
               retrievedDocumentIds: deriveRetrievedDocumentIds(reply.toolCalls),
+              ...(verifications.length > 0 ? { components: verifications } : {}),
               ...(audit.rationale ? { rationale: audit.rationale } : {}),
               ...(mode === 'draft-request' && note?.trim() ? { note: note.trim() } : {}),
               ...(mode === 'draft-request' && draft.language ? { language: draft.language } : {}),

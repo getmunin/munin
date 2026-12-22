@@ -21,6 +21,7 @@ import {
   loadPriorMessagesForQuote,
   type QuotedPriorMessage,
 } from '../email/reply-history.ts';
+import { verificationsOf, withVerificationLinks } from '../verification-link.ts';
 
 const DEFAULT_INTERVAL_MS = 60_000;
 const DEFAULT_THRESHOLD_MS = 10 * 60_000;
@@ -35,12 +36,14 @@ type CandidateRow = {
   end_user_name: string | null;
   conv_created_at: Date | string;
   conv_subject: string | null;
+  customer_language: string | null;
 } & Record<string, unknown>;
 
 type UnreadRow = {
   id: string;
   body: string;
   body_html: string | null;
+  metadata: unknown;
   author_type: string;
   author_id: string;
   created_at: Date | string;
@@ -132,7 +135,8 @@ export class WidgetEmailFallbackWorker implements OnModuleInit, OnModuleDestroy 
         eu.email AS end_user_email,
         eu.name AS end_user_name,
         c.created_at AS conv_created_at,
-        c.subject AS conv_subject
+        c.subject AS conv_subject,
+        c.customer_language
       FROM conv_conversations c
       JOIN conv_channels ch ON ch.id = c.channel_id
       JOIN end_users eu ON eu.id = c.end_user_id
@@ -261,6 +265,7 @@ export class WidgetEmailFallbackWorker implements OnModuleInit, OnModuleDestroy 
         recipientEmail: cand.end_user_email,
         recipientName: cand.end_user_name,
         latest: latestUnread,
+        language: cand.customer_language,
         prior,
         signoffName,
       });
@@ -330,7 +335,7 @@ export class WidgetEmailFallbackWorker implements OnModuleInit, OnModuleDestroy 
   private async loadUnread(cand: CandidateRow): Promise<UnreadRow[]> {
     const cutoff = new Date(Date.now() - this.thresholdMs);
     const rows = await this.db.execute<UnreadRow>(sql`
-      SELECT m.id, m.body, m.body_html, m.author_type, m.author_id, m.created_at
+      SELECT m.id, m.body, m.body_html, m.metadata, m.author_type, m.author_id, m.created_at
       FROM conv_messages m
       WHERE m.conversation_id = ${cand.conversation_id}
         AND m.org_id = ${cand.org_id}
@@ -415,6 +420,7 @@ export class WidgetEmailFallbackWorker implements OnModuleInit, OnModuleDestroy 
     recipientEmail: string;
     recipientName: string | null;
     latest: UnreadRow;
+    language: string | null;
     prior: QuotedPriorMessage[];
     signoffName: string;
   }): BuiltMessage {
@@ -423,7 +429,11 @@ export class WidgetEmailFallbackWorker implements OnModuleInit, OnModuleDestroy 
     const fromName = (config.addressing.fromName ?? '').trim() || 'Support';
     const subject = params.subject?.trim() || `New message from ${fromName}`;
 
-    const latestBody = stripHtml(latest.body).trim() || '(no message)';
+    const latestBody = withVerificationLinks(
+      stripHtml(latest.body).trim() || '(no message)',
+      verificationsOf(latest.metadata),
+      params.language,
+    );
     const quoted = formatQuotedHistory(prior, 3);
     const sections = [latestBody, `— ${signoffName}`];
     if (quoted) sections.push(quoted);

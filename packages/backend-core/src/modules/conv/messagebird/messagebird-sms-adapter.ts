@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { schema, type Db } from '@getmunin/db';
 import { DB } from '../../../common/db/db.module.ts';
+import { verificationsOf, withVerificationLinks } from '../verification-link.ts';
 import type {
   ChannelAdapter,
   ChannelRow,
@@ -47,7 +48,11 @@ export class MessageBirdSmsAdapter implements ChannelAdapter {
       accessKey,
       originator: config.originator,
       recipient: stripPlus(to),
-      body: ctx.message.body,
+      body: withVerificationLinks(
+        ctx.message.body,
+        verificationsOf(ctx.message.metadata),
+        ctx.conversation.customerLanguage,
+      ),
       reportUrl,
     });
     return { providerMessageId: res.id || null, rawResponse: res };

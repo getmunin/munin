@@ -1,3 +1,4 @@
+import type { VerificationComponent } from '@getmunin/types';
 import type { QuotedHistoryTurn } from './quoted-history.ts';
 
 export type AuthorType = 'user' | 'agent' | 'end_user' | 'system' | 'staff';
@@ -44,6 +45,12 @@ export interface McpTool {
 export interface McpToolResult {
   content: Array<{ type: 'text'; text: string } | { type: string; [key: string]: unknown }>;
   isError?: boolean;
+  verification?: ToolVerification;
+}
+
+export interface ToolVerification {
+  connectionId: string;
+  component: VerificationComponent | null;
 }
 
 export interface McpToolHandle {

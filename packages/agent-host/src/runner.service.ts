@@ -17,6 +17,7 @@ import {
   McpSkillRegistryService,
   RateLimitService,
   RealtimeEventBus,
+  CUSTOM_MCP_VENDOR,
   IDENTITY_ASSERTION_HEADER,
   listExternalMcpEndpoints,
   openAdminAgentMcpClient,
@@ -1014,6 +1015,12 @@ export class AgentHostRunner
           slug: endpoint.slug,
           handle: client,
           allowedTools: endpoint.allowedTools,
+          connection: {
+            id: endpoint.connectionId,
+            vendor: CUSTOM_MCP_VENDOR,
+            name: endpoint.name,
+            url: endpoint.url,
+          },
           close: () => client.close(),
         });
       } catch (err) {

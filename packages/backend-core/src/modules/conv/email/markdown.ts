@@ -11,6 +11,7 @@ export interface EmailRenderOptions {
 export interface EmailHtmlOptions {
   body?: EmailRenderOptions;
   quoted?: EmailRenderOptions;
+  afterBody?: string;
 }
 
 const ANY_IMAGE_ORIGIN = '*';
@@ -85,7 +86,7 @@ export function renderEmailHtml(
 ): string {
   const bodyHtml = renderMarkdownToHtml(bodyMarkdown, opts.body);
   const quotedHtml = renderQuotedHistoryHtml(prior, limit, opts.quoted);
-  const inner = quotedHtml ? `${bodyHtml}\n${quotedHtml}` : bodyHtml;
+  const inner = [bodyHtml, opts.afterBody, quotedHtml].filter(Boolean).join('\n');
   return [
     '<!doctype html>',
     '<html><body style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#111;">',
@@ -161,7 +162,7 @@ function safeUrl(raw: string, allowedProtocol: RegExp): string | null {
   return allowedProtocol.test(url.slice(0, colon)) ? url : null;
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

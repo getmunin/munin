@@ -33,7 +33,18 @@ export const ProductListComponentSchema = z.object({
   items: z.array(ProductListItemSchema).min(1).max(MESSAGE_COMPONENT_MAX_ITEMS),
 });
 
-export const MessageComponentSchema = z.discriminatedUnion('type', [ProductListComponentSchema]);
+export const VerificationComponentSchema = z.object({
+  type: z.literal('verification'),
+  source: ComponentSourceSchema,
+  method: z.string().regex(/^[a-z0-9_-]{1,32}$/),
+  url: HttpsUrl,
+  expiresAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export const MessageComponentSchema = z.discriminatedUnion('type', [
+  ProductListComponentSchema,
+  VerificationComponentSchema,
+]);
 
 export const MessageComponentsSchema = z
   .array(MessageComponentSchema)
@@ -43,9 +54,14 @@ export const MessageComponentsSchema = z
 export type ProductListItem = z.infer<typeof ProductListItemSchema>;
 export type ComponentSource = z.infer<typeof ComponentSourceSchema>;
 export type ProductListComponent = z.infer<typeof ProductListComponentSchema>;
+export type VerificationComponent = z.infer<typeof VerificationComponentSchema>;
 export type MessageComponent = z.infer<typeof MessageComponentSchema>;
 
 export function parseMessageComponents(value: unknown): MessageComponent[] | null {
   const parsed = MessageComponentsSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
+}
+
+export function isVerificationExpired(component: VerificationComponent, now = new Date()): boolean {
+  return component.expiresAt !== null && new Date(component.expiresAt) <= now;
 }

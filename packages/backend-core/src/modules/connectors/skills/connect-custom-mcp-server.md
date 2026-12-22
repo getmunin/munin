@@ -121,6 +121,30 @@ So:
 
 If you only implement one rule, make it this one: **decide per tool what the minimum provenance is, and enforce it server-side.** Munin cannot make this decision for you, and the model must never be the thing that decides.
 
+### Asking the customer to verify
+
+A server that does its own step-up can hand Munin a link, and Munin shows it to the customer as a button. Return this as the JSON text of any tool result:
+
+```json
+{
+  "verification_required": true,
+  "message": "The customer must verify before you can discuss this case.",
+  "verification": {
+    "method": "vipps",
+    "url": "https://api.example.com/verify/3f9c…",
+    "expires_at": "2026-01-02T12:00:00Z"
+  }
+}
+```
+
+- Munin puts the button under the agent's reply: a button in chat and email, a plain link in SMS and in the text part of an email. Munin writes the label in the customer's language. It names `vipps` and `bankid`; any other `method`, or none, reads "Verify who you are".
+- **The link must be `https` on the same host (and port) as the connection's `url`.** Any other link is dropped, and the agent is told there is no button. So is a link whose `expires_at` has passed or is not a date. `expires_at` may be left out.
+- The model never sees the link, so it cannot change it or send it anywhere else. Keep the link out of `message`, which the model does read.
+- When the reply is parked as a draft, the button is kept with it and goes out when a person approves. A draft whose link has expired cannot be sent; ask the agent for a new one, and make links last long enough for a person to approve.
+- A later tool result with `"verified": true` in the same turn removes the button.
+
+Tie the verification to `conversation_id` on your side, and make the link single-use. Opening it must change nothing by itself, because mail scanners open links.
+
 ### 3. Keep the tool surface small and honest
 
 - Munin exposes only the tools named in the connection's `allowedTools`, at most **20 per connection**; everything else the server offers is withheld, and a call to a withheld tool is refused even if the model guesses its name.

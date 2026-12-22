@@ -716,6 +716,30 @@ describe('ui: product list component', () => {
     expect(link.textContent).not.toMatch(/↗/);
   });
 
+  it('renders a verification button that opens the link in a new tab', () => {
+    controller!.addMessages([
+      msg({
+        id: 'v1',
+        role: 'agent',
+        body: 'Please verify first.',
+        components: [
+          {
+            type: 'verification',
+            source,
+            method: 'vipps',
+            url: 'https://cases.example.com/verify/abc',
+            expiresAt: null,
+          },
+        ],
+      }),
+    ]);
+    const link = $<HTMLAnchorElement>('.verify');
+    expect(link.textContent).toBe('Verify with Vipps');
+    expect(link.href).toBe('https://cases.example.com/verify/abc');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
+  });
+
   it('renders a single price when min equals max and a range when they differ', () => {
     controller!.addMessages([
       productMsg([fjell, { ...fjell, productRef: 'p2', priceMin: '1450', priceMax: '1690' }]),

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { schema, type Db } from '@getmunin/db';
 import { DB } from '../../../common/db/db.module.ts';
+import { verificationsOf, withVerificationLinks } from '../verification-link.ts';
 import type {
   ChannelAdapter,
   ChannelRow,
@@ -54,7 +55,11 @@ export class TwilioSmsAdapter implements ChannelAdapter {
       accountSid: config.accountSid,
       authToken,
       to,
-      body: ctx.message.body,
+      body: withVerificationLinks(
+        ctx.message.body,
+        verificationsOf(ctx.message.metadata),
+        ctx.conversation.customerLanguage,
+      ),
       from: config.fromNumber,
       messagingServiceSid: config.messagingServiceSid,
       statusCallback,

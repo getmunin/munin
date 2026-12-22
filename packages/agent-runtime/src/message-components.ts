@@ -9,6 +9,7 @@ import {
 } from '@getmunin/types';
 import type { McpTool, McpToolHandle, McpToolResult, ToolCallTrace } from './types.ts';
 import { isRecord, lastSuccessfulCall, resultJson } from './tool-result.ts';
+import { verificationComponents } from './verification-link.ts';
 
 export const SHOW_PRODUCTS_TOOL = 'show_products';
 
@@ -96,8 +97,17 @@ function showProductsResult(
 export function deriveMessageComponents(
   toolCalls: ToolCallTrace[],
 ): MessageComponent[] | undefined {
+  const components = [
+    ...verificationComponents(toolCalls),
+    ...productListComponents(toolCalls),
+  ].slice(0, MESSAGE_COMPONENTS_MAX);
+  const parsed = MessageComponentsSchema.safeParse(components);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function productListComponents(toolCalls: ToolCallTrace[]): ProductListComponent[] {
   const call = lastSuccessfulCall(toolCalls, SHOW_PRODUCTS_TOOL);
-  if (!call) return undefined;
+  if (!call) return [];
   const catalog = collectCatalog(toolCalls.filter((c) => CATALOG_TOOLS.has(c.name)));
 
   const components: ProductListComponent[] = [];
@@ -112,10 +122,7 @@ export function deriveMessageComponents(
     }
     if (component.items.length < MESSAGE_COMPONENT_MAX_ITEMS) component.items.push(entry.item);
   }
-  if (components.length === 0) return undefined;
-
-  const parsed = MessageComponentsSchema.safeParse(components);
-  return parsed.success ? parsed.data : undefined;
+  return components;
 }
 
 function requestedRefs(args: Record<string, unknown>): string[] {

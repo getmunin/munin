@@ -203,7 +203,8 @@ describe('widget stylesheet: colour budget', () => {
         '.composer textarea:focus',
         '.send.active',
         '.send.active:hover:not(:disabled)',
-        'a.pcard:focus-visible',
+        '.verify:focus-visible',
+      'a.pcard:focus-visible',
       ].sort(),
     );
   });

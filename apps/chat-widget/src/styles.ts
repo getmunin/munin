@@ -1166,6 +1166,28 @@ const PRODUCT_LIST_CSS = String.raw`
 .msg.has-app { max-width: 100%; align-self: stretch; }
 .msg.has-app .bubble { max-width: 86%; }
 
+.verify {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-radius: var(--munin-r-surface);
+  background: var(--munin-ink);
+  color: var(--munin-paper);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background var(--munin-dur-fast) var(--munin-ease);
+}
+.verify:hover { background: color-mix(in srgb, var(--munin-ink) 88%, var(--munin-paper)); }
+.verify:focus-visible { outline: 2px solid var(--munin-theme-edge); outline-offset: 2px; }
+.verify .pcard-arrow { margin-top: 0; stroke: currentColor; }
+
 .plist-rail {
   width: 100%;
   display: flex;
@@ -1282,7 +1304,7 @@ a.pcard:focus-visible .pcard-arrow {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  a.pcard, .pcard-arrow { transition: none; }
+  a.pcard, .pcard-arrow, .verify { transition: none; }
 }
 
 .composer-main {

@@ -219,6 +219,33 @@ const DEPLOYMENT_FROM = 'Munin <no-reply@munin.example.test>';
     expect(deliveries[0]!.messageIdHeader).toBe(fallbacks[0]!.messageIdHeader);
   });
 
+  it('includes the verification link from an unread agent message', async () => {
+    const convId = await newConv();
+    await insertMsg(convId, 'end_user', 'Hi.', 60_000);
+    const agentMsgId = await insertMsg(convId, 'agent', 'Please verify first.', 30_000);
+    await db
+      .update(schema.convMessages)
+      .set({
+        metadata: {
+          components: [
+            {
+              type: 'verification',
+              source: { connectionId: 'cnc_1', vendor: 'custom-mcp', label: 'Acme Cases' },
+              method: 'vipps',
+              url: 'https://cases.example.com/verify/abc',
+              expiresAt: null,
+            },
+          ],
+        },
+      })
+      .where(eq(schema.convMessages.id, agentMsgId));
+
+    expect((await worker.tick()).sent).toBe(1);
+    expect(mailer.outbox[0]!.text).toContain(
+      'Please verify first.\n\nVerify with Vipps:\nhttps://cases.example.com/verify/abc',
+    );
+  });
+
   it('emails only the latest of multiple unread agent messages, quoting earlier ones, with N delivery rows', async () => {
     const convId = await newConv();
     await insertMsg(convId, 'end_user', 'Hi.', 90_000);

@@ -15,6 +15,7 @@ export interface SetDraftReplyOpts {
   toolNames?: string[];
   note?: string;
   language?: string;
+  components?: MessageComponent[];
 }
 
 export interface ConversationDetail {
@@ -412,6 +413,7 @@ export function createMuninRestClient(
       if (opts?.toolNames?.length) payload.toolNames = opts.toolNames;
       if (opts?.note) payload.note = opts.note;
       if (opts?.language) payload.language = opts.language;
+      if (opts?.components?.length) payload.components = opts.components;
       await call<unknown>(
         `/v1/conversations/${encodeURIComponent(conversationId)}/draft-reply`,
         { method: 'POST', body: JSON.stringify(payload) },

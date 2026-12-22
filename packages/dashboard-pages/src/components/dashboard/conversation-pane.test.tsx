@@ -337,6 +337,31 @@ describe('ConversationPane composer', () => {
     expect(send).toHaveBeenCalled();
   });
 
+  it.each([
+    [null, /^Customer gets a button: “Verify with Vipps”/],
+    ['2020-01-01T00:00:00.000Z', /has expired$/],
+  ])('shows the verification button a draft carries (expires %s)', (expiresAt, text) => {
+    const draft = makeDraft('conv_a', 'conv_a_draft', 'Please verify first.');
+    draft.metadata = {
+      kind: 'draft_reply',
+      components: [
+        {
+          type: 'verification',
+          source: { connectionId: 'cnc_1', vendor: 'custom-mcp', label: 'Acme Cases' },
+          method: 'vipps',
+          url: 'https://cases.example.com/verify/abc',
+          expiresAt,
+        },
+      ],
+    };
+    const detail = makeDetail('conv_a', {
+      messages: [makeMessage({ id: 'conv_a_m1', conversationId: 'conv_a' }), draft],
+    });
+    renderWithProviders(pane('conv_a', detail, stubController()));
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Verify/ })).toBeNull();
+  });
+
   it('translates a reply to a foreign-language customer, and sends it as typed once unticked', () => {
     const send = vi.fn(() => Promise.resolve(true));
     const detail = makeDetail('conv_a', { customerLanguage: 'es' });

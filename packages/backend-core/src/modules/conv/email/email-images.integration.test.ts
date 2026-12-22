@@ -379,6 +379,57 @@ function buildEml(input: {
     expect(sent.html ?? '').not.toContain('/v1/c/a/');
   });
 
+  it('sends a verification button in the customer language, with the link in the text part', async () => {
+    mailer.clear();
+    const [conversation] = await db
+      .select()
+      .from(schema.convConversations)
+      .where(eq(schema.convConversations.orgId, orgId));
+    await db
+      .update(schema.convConversations)
+      .set({ customerLanguage: 'nb' })
+      .where(eq(schema.convConversations.id, conversation!.id));
+    const [reply] = await db
+      .insert(schema.convMessages)
+      .values({
+        orgId,
+        conversationId: conversation!.id,
+        authorType: 'agent',
+        authorId: 'agt_auto',
+        body: 'Du må bekrefte hvem du er først.',
+        metadata: {
+          components: [
+            {
+              type: 'verification',
+              source: { connectionId: 'cnc_1', vendor: 'custom-mcp', label: 'Acme Cases' },
+              method: 'vipps',
+              url: 'https://cases.example.com/verify/abc?a=1&b=2',
+              expiresAt: null,
+            },
+          ],
+        },
+      })
+      .returning();
+    await db.insert(schema.convMessageDeliveries).values({
+      orgId,
+      messageId: reply!.id,
+      channelId: channel.id,
+      status: 'queued',
+      attempt: 0,
+      nextAttemptAt: new Date(),
+    });
+
+    const drain = await outboundWorker.tick();
+    expect(drain.sent).toBe(1);
+    const sent = mailer.outbox[0]!;
+    expect(sent.text).toMatch(
+      /^Du må bekrefte hvem du er først\.\n\nBekreft med Vipps:\nhttps:\/\/cases\.example\.com\/verify\/abc\?a=1&b=2/,
+    );
+    expect(sent.html).toContain('href="https://cases.example.com/verify/abc?a=1&amp;b=2"');
+    expect(sent.html).toContain('>Bekreft med Vipps</a>');
+    await db.delete(schema.convMessages).where(eq(schema.convMessages.id, reply!.id));
+  });
+
   it('lets outside images through only on messages a person wrote or approved', async () => {
     mailer.clear();
     const conversations = await db

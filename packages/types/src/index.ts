@@ -108,6 +108,7 @@ export {
   MessageComponentsSchema,
   parseMessageComponents,
   isVerificationExpired,
+  VERIFICATION_FINISHED_KIND,
   type ProductListItem,
   type ComponentSource,
   type ProductListComponent,

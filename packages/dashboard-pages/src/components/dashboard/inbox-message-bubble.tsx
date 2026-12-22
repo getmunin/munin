@@ -146,7 +146,9 @@ export function MessageBubble({
         —{' '}
         {note?.kind === 'automation'
           ? `${note.topic ? t('systemTopicSet', { topic: note.topic }) : t('systemTopicCleared')} ${t(`systemMode.${note.mode}`)}`
-          : message.body}{' '}
+          : note?.kind === 'verification'
+            ? t('systemVerificationFinished')
+            : message.body}{' '}
         —
       </div>
     );

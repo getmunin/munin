@@ -56,6 +56,7 @@ This is the load-bearing rule. Tools like `list_subscriptions` must **not** take
   "phone": "+4712345678",
   "phone_provenance": "channel_asserted",
   "name": "Jane",
+  "verification_callback": "eyJhbGciOi…",
   "iat": 1755772800,
   "exp": 1755773100,
   "jti": "…"
@@ -144,6 +145,21 @@ A server that does its own step-up can hand Munin a link, and Munin shows it to 
 - A later tool result with `"verified": true` in the same turn removes the button.
 
 Tie the verification to `conversation_id` on your side, and make the link single-use. Opening it must change nothing by itself, because mail scanners open links.
+
+#### Tell Munin when the customer is done
+
+Without this step the agent waits for the customer to write again. To have it answer by itself, keep the assertion's `verification_callback` claim together with your link, and send it back once the customer is verified:
+
+```http
+POST {{API_URL}}/v1/public/connectors/verification-finished
+Authorization: Bearer <verification_callback>
+```
+
+- The claim is a token signed by Munin for this conversation. It is there whenever the assertion names a conversation and the identity is not withheld, and it works for 48 hours. Treat it as opaque and store it like a secret.
+- Munin adds a note to the conversation, reopens it if it was closed, and the agent looks the question up again with your tool. **Your tool still decides.** The callback says nothing about who the customer is, so save the verification before you send it.
+- The answer is `200 {"recorded": true}`. A repeat of the same token returns `{"recorded": false}` and nothing happens. `401` means that the token is not valid, or that the connection or conversation is gone.
+- Do not send it when the customer still has to do something in the conversation, such as writing a code. Their message starts the agent anyway.
+- The agent follows the conversation's normal rules: it drafts when replies need approval, and stays quiet when a person has taken over.
 
 ### 3. Keep the tool surface small and honest
 

@@ -14,7 +14,12 @@ import { schema } from '@getmunin/db';
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getCurrentContext, sameAfterNormalizing, WebhookDispatcher } from '@getmunin/core';
-import { isVerificationExpired, parseMessageComponents, type MessageComponent } from '@getmunin/types';
+import {
+  isVerificationExpired,
+  parseMessageComponents,
+  VERIFICATION_FINISHED_KIND,
+  type MessageComponent,
+} from '@getmunin/types';
 import { CuratorJobsService } from '../curator/curator-jobs.service.ts';
 import { buildSetTopicAndTitleJob } from './set-topic-job.ts';
 import { openDraftSlots, parseDraftMarkup } from './draft-markup.ts';
@@ -1039,13 +1044,13 @@ export class ConvService {
             OR ${schema.convConversations.runnerLeaseExpiresAt} < now()
           )`,
           sql`(
-            SELECT author_type FROM conv_messages
+            SELECT author_type = 'end_user' OR internal FROM conv_messages
             WHERE conversation_id = ${schema.convConversations.id}
-              AND internal = false
               AND metadata->>'suppressed' IS NULL
+              AND (internal = false OR metadata->>'kind' = ${VERIFICATION_FINISHED_KIND})
             ORDER BY created_at DESC
             LIMIT 1
-          ) = 'end_user'`,
+          )`,
         ),
       )
       .orderBy(desc(schema.convConversations.lastMessageAt))

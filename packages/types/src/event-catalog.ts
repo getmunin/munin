@@ -48,6 +48,7 @@ export const CONVERSATION_EVENT_TYPES = [
   'conversation.greet_requested',
   'conversation.draft_requested',
   'conversation.draft_ready',
+  'conversation.verification_finished',
   'conversation.translation_requested',
   'conversation.translated',
   'conversation.language_detected',

@@ -28,6 +28,16 @@ describe('systemNote', () => {
     ).toEqual({ kind: 'automation', topic: 'Refunds', mode: 'off' });
   });
 
+  it('recognises the note about a finished verification', () => {
+    expect(
+      systemNote({
+        ...base,
+        body: 'The customer finished verifying who they are.',
+        metadata: { kind: 'verification_finished', callbackId: 'cb_1' },
+      }),
+    ).toEqual({ kind: 'verification' });
+  });
+
   it('recognises an agent handover note with and without a reason', () => {
     const agent = { authorType: 'agent' as const, internal: true, metadata: { kind: 'internal_note' } };
     expect(systemNote({ ...agent, body: 'Agent requested handover: Wants a refund.' })).toEqual({

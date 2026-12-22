@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { redactQueryParams } from '@getmunin/core';
+import { VERIFICATION_FINISHED_KIND } from '@getmunin/types';
 import { auditConversation, type AuditAction, type AuditTopic } from './audit.ts';
 import { deriveMessageComponents, withProductCards } from './message-components.ts';
 import { verificationComponents } from './verification-link.ts';
@@ -88,6 +89,9 @@ const NO_AUDIT_ACTIONS: AuditOutcome = {
   heldUntilSent: [],
   settleAfterSend: () => Promise.resolve(),
 };
+
+const VERIFICATION_FINISHED_NUDGE =
+  '[The customer finished the verification you asked for and has not written anything new. Look up what they asked about again with the same tool, and answer in their language. The tool decides whether they are verified: if it still says they must verify, or refuses, tell them what it says.]';
 
 const AUDIT_THREAD_MESSAGES = 10;
 
@@ -182,6 +186,10 @@ export interface GreetTrigger {
   conversationId: string;
 }
 
+export interface VerificationFinishedTrigger {
+  conversationId: string;
+}
+
 export interface DraftRequestTrigger {
   conversationId: string;
   note?: string;
@@ -199,6 +207,7 @@ export interface ConversationHandler {
   handle(event: IncomingMessage): void;
   greet(event: GreetTrigger): void;
   requestDraft(event: DraftRequestTrigger): void;
+  verificationFinished(event: VerificationFinishedTrigger): void;
   flush(): Promise<void>;
   stop(): Promise<void>;
 }
@@ -239,7 +248,7 @@ export function createConversationHandler(deps: ConversationHandlerDeps): Conver
       log.info(`skip ${detail.id}: voice call in progress (vendor owns the response loop)`);
       return null;
     }
-    if (mode === 'reply' && newestTurnIsSilent(detail)) {
+    if (mode === 'reply' && !verificationAwaitsReply(detail) && newestTurnIsSilent(detail)) {
       log.info(`skip ${detail.id}: newest turn transcribed no speech`);
       return null;
     }
@@ -279,6 +288,7 @@ export function createConversationHandler(deps: ConversationHandlerDeps): Conver
     }
     if (mode === 'greet') return delivery;
     if (mode === 'draft-request' && note?.trim()) return delivery;
+    if (verificationAwaitsReply(detail)) return delivery;
     const last = lastPublicMessage(detail);
     if (!last) {
       log.info(`skip ${detail.id}: no inbound message yet`);
@@ -364,17 +374,22 @@ export function createConversationHandler(deps: ConversationHandlerDeps): Conver
         },
       ];
     }
-    const modelHistory =
+    const nudge =
       mode === 'draft-request'
-        ? [
-            ...history,
-            {
-              authorType: 'end_user' as const,
-              body: draftRequestNudge(draft.language),
-              createdAt: new Date().toISOString(),
-            },
-          ]
-        : history;
+        ? draftRequestNudge(draft.language)
+        : mode === 'reply' && verificationAwaitsReply(detail)
+          ? VERIFICATION_FINISHED_NUDGE
+          : null;
+    const modelHistory = nudge
+      ? [
+          ...history,
+          {
+            authorType: 'end_user' as const,
+            body: nudge,
+            createdAt: new Date().toISOString(),
+          },
+        ]
+      : history;
     const sinceMessageId = detail.messages[detail.messages.length - 1]?.id;
     const endUserId = detail.endUserId!;
     const heldByHuman = detail.claim?.holderType === 'user';
@@ -866,6 +881,9 @@ export function createConversationHandler(deps: ConversationHandlerDeps): Conver
         ...(event.language ? { language: event.language } : {}),
       });
     },
+    verificationFinished(event: VerificationFinishedTrigger): void {
+      spawn(event.conversationId, 'reply');
+    },
     async flush(): Promise<void> {
       await Promise.all([...inFlight.values()].map((f) => f.promise));
     },
@@ -886,6 +904,16 @@ function lastPublicMessage(
     return m;
   }
   return null;
+}
+
+function verificationAwaitsReply(detail: ConversationDetail): boolean {
+  for (let i = detail.messages.length - 1; i >= 0; i -= 1) {
+    const m = detail.messages[i];
+    if (!m) continue;
+    if (m.internal && m.metadata?.['kind'] === VERIFICATION_FINISHED_KIND) return true;
+    if (!m.internal) return false;
+  }
+  return false;
 }
 
 function newestTurnIsSilent(detail: ConversationDetail): boolean {

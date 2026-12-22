@@ -14,6 +14,7 @@ import {
   type SenderAuthBlock,
   type TurnSender,
 } from './identity-provenance.ts';
+import { signVerificationCallback } from './verification-callback.ts';
 import { readLatestTurnSender } from './latest-turn-sender-auth.ts';
 
 export const IDENTITY_ASSERTION_HEADER = 'x-munin-identity';
@@ -131,6 +132,16 @@ export async function listExternalMcpEndpoints(
       kid: key.kid,
       privateKey,
       ttlSeconds,
+      verificationCallback:
+        claims.conversationId && !claims.withheld
+          ? await signVerificationCallback({
+              orgId: args.orgId,
+              conversationId: claims.conversationId,
+              connectionId: connection.id,
+              kid: key.kid,
+              privateKey,
+            })
+          : null,
     });
     let slug = slugifyConnectionName(connection.name);
     for (let i = 2; usedSlugs.has(slug); i += 1) {
@@ -156,6 +167,7 @@ export async function signIdentityAssertion(args: {
   kid: string;
   privateKey: Parameters<SignJWT['sign']>[0];
   ttlSeconds: number;
+  verificationCallback?: string | null;
 }): Promise<string> {
   const { claims } = args;
   const payload: Record<string, unknown> = { org_id: claims.orgId };
@@ -175,6 +187,7 @@ export async function signIdentityAssertion(args: {
     payload.phone_provenance = claims.provenance;
   }
   if (claims.name) payload.name = claims.name;
+  if (args.verificationCallback) payload.verification_callback = args.verificationCallback;
   const jwt = new SignJWT(payload)
     .setProtectedHeader({ alg: 'ES256', kid: args.kid })
     .setIssuer(readApiBaseUrl())

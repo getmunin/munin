@@ -65,3 +65,5 @@ export function parseMessageComponents(value: unknown): MessageComponent[] | nul
 export function isVerificationExpired(component: VerificationComponent, now = new Date()): boolean {
   return component.expiresAt !== null && new Date(component.expiresAt) <= now;
 }
+
+export const VERIFICATION_FINISHED_KIND = 'verification_finished';

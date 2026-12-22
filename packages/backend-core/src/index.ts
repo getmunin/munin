@@ -110,6 +110,7 @@ export {
   type CuratorJobPendingBusEvent,
   type DraftRequestedBusEvent,
   type TranslationRequestedBusEvent,
+  type VerificationFinishedBusEvent,
   type GreetRequestedBusEvent,
   type AgentConfigChangedBusEvent,
   type AgentTypingBusEvent,

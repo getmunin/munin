@@ -61,6 +61,7 @@ import { WebhooksModule } from '../modules/webhooks/webhooks.module.ts';
 import { PublicSkillsController } from './public-skills.controller.ts';
 import { PublicMcpToolsController } from './public-mcp-tools.controller.ts';
 import { ConnectorJwksController } from './connector-jwks.controller.ts';
+import { ConnectorVerificationController } from './connector-verification.controller.ts';
 import { InvitationsController } from './invitations.controller.ts';
 import { AcceptInvitationController } from './accept-invitation.controller.ts';
 import { InvitationsService } from './invitations.service.ts';
@@ -135,6 +136,7 @@ import { ReviewModule } from '../modules/review/review.module.ts';
     PublicSkillsController,
     PublicMcpToolsController,
     ConnectorJwksController,
+    ConnectorVerificationController,
     ConvChannelsController,
     ConvRedactionController,
     OutreachSendRulesController,

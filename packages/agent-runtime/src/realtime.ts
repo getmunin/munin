@@ -42,6 +42,10 @@ export interface DraftRequestedEvent {
   language?: string;
 }
 
+export interface VerificationFinishedEvent {
+  conversationId: string;
+}
+
 export interface TranslationRequestedEvent {
   conversationId: string;
   targetLanguage: string;
@@ -60,6 +64,7 @@ export interface RealtimeClientOptions {
   onCuratorJobPending?: (event: CuratorJobPendingEvent) => void;
   onGreetRequested?: (event: GreetRequestedEvent) => void;
   onDraftRequested?: (event: DraftRequestedEvent) => void;
+  onVerificationFinished?: (event: VerificationFinishedEvent) => void;
   onTranslationRequested?: (event: TranslationRequestedEvent) => void;
   onAgentConfigChanged?: (event: AgentConfigChangedEvent) => void;
   onConnected?: () => void;
@@ -204,6 +209,13 @@ export function createRealtimeClient(opts: RealtimeClientOptions): RealtimeClien
             ...(typeof note === 'string' && note ? { note } : {}),
             ...(typeof language === 'string' && language ? { language } : {}),
           });
+          return;
+        }
+
+        if (opts.onVerificationFinished && eventType === 'conversation.verification_finished') {
+          const conversationId = payload['conversationId'];
+          if (typeof conversationId !== 'string') return;
+          opts.onVerificationFinished({ conversationId });
           return;
         }
 

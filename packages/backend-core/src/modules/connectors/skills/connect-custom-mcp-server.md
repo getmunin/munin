@@ -47,6 +47,10 @@ This is the load-bearing rule. Tools like `list_subscriptions` must **not** take
   "sub": "eu_01hq3…",
   "aud": "https://api.example.com/mcp",
   "org_id": "{{ORG_ID}}",
+  "conversation_id": "ccv_01hq3…",
+  "channel": "email",
+  "sender_auth": "pass",
+  "sender_email": "jane@example.com",
   "email": "jane@example.com",
   "email_provenance": "channel_asserted",
   "phone": "+4712345678",
@@ -66,15 +70,28 @@ Check the signature, `iss`, `aud` (must be the server's own URL), and `exp`, the
 
 A request with no valid `X-Munin-Identity` header should still answer tools that need no identity (product catalogs, opening hours) and refuse personal lookups. Treat a valid assertion that carries no `email` or `phone` the same way.
 
+### Which conversation, and who wrote the latest message
+
+`conversation_id` and `channel` (`chat`, `email`, `sms` or `voice`) say which conversation the call belongs to. Munin sets them, never the model, so a server that verifies customers itself can tie its own verification to the conversation. The id proves nothing about who is writing.
+
+`sender_auth` and `sender_email` describe the customer's latest turn, meaning everything they wrote since the last reply. They are left out on channels that record no sender check.
+
+- `sender_auth: "pass"` — every message in the turn passed DMARC, or came from a signed-in widget session, and all came from `sender_email`.
+- `sender_auth: "unknown"` — at least one message could not be checked. Treat `sender_email` as unproven.
+
+`email` is the customer the conversation belongs to. **Anyone who has the thread can reply in it**, for example someone it was forwarded to, so `sender_email` can be a different person. If you remember that a conversation was verified, use that only while `sender_auth` is `pass` and `sender_email` is the address you verified, and never when `identity_withheld` is present. A missing `sender_email` means several people wrote in the turn, or the address is unknown.
+
 ### When Munin withholds the identity
 
-If the latest customer message on an email conversation **failed its DMARC check** or **was forwarded**, the `From:` address may be forged, so Munin does not name anyone. The assertion is still signed and still carries `org_id`, but `sub`, `email`, `phone`, `name` and both `*_provenance` claims are left out, and an `identity_withheld` claim says why:
+If the latest customer message on an email conversation **failed its DMARC check** or **was forwarded**, the `From:` address may be forged, so Munin does not name anyone. The assertion is still signed and still carries `org_id`, but `sub`, `email`, `phone`, `name`, `sender_auth`, `sender_email` and both `*_provenance` claims are left out, and an `identity_withheld` claim says why:
 
 ```json
 {
   "iss": "{{API_URL}}",
   "aud": "https://api.example.com/mcp",
   "org_id": "{{ORG_ID}}",
+  "conversation_id": "ccv_01hq3…",
+  "channel": "email",
   "identity_withheld": "sender_auth_failed",
   "iat": 1755772800,
   "exp": 1755773100,

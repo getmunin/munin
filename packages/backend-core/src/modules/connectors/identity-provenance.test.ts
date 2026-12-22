@@ -3,6 +3,7 @@ import {
   identityProvenance,
   isSelfReportedIdentity,
   latestEndUserTurn,
+  latestTurnSender,
   latestTurnSenderAuthBlock,
   provenSenderMetadata,
 } from './identity-provenance.ts';
@@ -169,5 +170,59 @@ describe('identityProvenance', () => {
   it('is case- and whitespace-insensitive on the channel kind', () => {
     expect(identityProvenance({ channelType: ' Chat ', email: null, metadata: {} })).toBe('authenticated');
     expect(identityProvenance({ channelType: 'EMAIL', email: null, metadata: {} })).toBe('channel_asserted');
+  });
+});
+
+describe('latestTurnSender', () => {
+  const reply = { ...agentReply, senderEmail: null };
+  const passed = (email: string) => ({ ...verified(email), senderEmail: email });
+  const unjudged = (email: string | null) => ({
+    authorType: 'end_user',
+    metadata: provenSenderMetadata('unknown', email ?? ''),
+    senderEmail: email,
+  });
+
+  it('reports the proven address when every message in the turn passed from one sender', () => {
+    expect(
+      latestTurnSender([passed('ola@example.test'), passed('Ola@example.test'), reply]),
+    ).toEqual({ auth: 'pass', email: 'ola@example.test' });
+  });
+
+  it('never reports a pass when one message in the turn has no verdict or an unknown one', () => {
+    const missing = { authorType: 'end_user', metadata: {}, senderEmail: 'ola@example.test' };
+    for (const other of [unjudged('ola@example.test'), missing]) {
+      expect(latestTurnSender([passed('ola@example.test'), other, reply])).toEqual({
+        auth: 'unknown',
+        email: 'ola@example.test',
+      });
+    }
+  });
+
+  it('names nobody when two people wrote in the same turn', () => {
+    expect(
+      latestTurnSender([passed('kari@example.test'), passed('ola@example.test'), reply]),
+    ).toEqual({ auth: 'unknown', email: null });
+  });
+
+  it('ignores who wrote before the last reply', () => {
+    expect(
+      latestTurnSender([passed('kari@example.test'), reply, passed('ola@example.test')]),
+    ).toEqual({ auth: 'pass', email: 'kari@example.test' });
+  });
+
+  it('does not report a pass without a proven address', () => {
+    const broken = {
+      authorType: 'end_user',
+      metadata: { senderAuth: 'pass' },
+      senderEmail: 'ola@example.test',
+    };
+    expect(latestTurnSender([broken])).toEqual({ auth: 'unknown', email: 'ola@example.test' });
+  });
+
+  it('is null when the channel records no verdicts', () => {
+    expect(
+      latestTurnSender([{ authorType: 'end_user', metadata: {}, senderEmail: 'ola@example.test' }]),
+    ).toBeNull();
+    expect(latestTurnSender([])).toBeNull();
   });
 });

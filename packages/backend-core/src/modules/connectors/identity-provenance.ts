@@ -27,6 +27,15 @@ export interface ConversationTurnMessage {
   metadata: unknown;
 }
 
+export interface SenderTurnMessage extends ConversationTurnMessage {
+  senderEmail: string | null;
+}
+
+export interface TurnSender {
+  auth: 'pass' | 'unknown';
+  email: string | null;
+}
+
 export function provenSenderMetadata(
   verdict: string,
   senderAddress: string,
@@ -76,6 +85,21 @@ export function latestTurnSenderAuthBlock(
   if (verdicts.includes('fail')) return 'fail';
   if (verdicts.includes('forwarded')) return 'forwarded';
   return null;
+}
+
+export function latestTurnSender(newestFirst: readonly SenderTurnMessage[]): TurnSender | null {
+  const turn = latestEndUserTurn(newestFirst).map((message) => {
+    const metadata = message.metadata as Record<string, unknown> | null;
+    const verdict = metadata?.[SENDER_AUTH_METADATA_KEY];
+    const proven = metadata?.[PROVEN_EMAIL_METADATA_KEY];
+    const passed = verdict === 'pass' && typeof proven === 'string' && proven.trim() !== '';
+    const address = passed ? proven : message.senderEmail;
+    return { judged: verdict !== undefined, passed, email: address?.trim().toLowerCase() || null };
+  });
+  if (!turn.some((message) => message.judged)) return null;
+  const addresses = new Set(turn.map((message) => message.email));
+  const email = addresses.size === 1 ? turn[0]!.email : null;
+  return { auth: email && turn.every((message) => message.passed) ? 'pass' : 'unknown', email };
 }
 
 export function identityProvenance(args: {

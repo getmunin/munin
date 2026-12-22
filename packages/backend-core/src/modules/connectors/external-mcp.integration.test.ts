@@ -399,6 +399,36 @@ describe('slugifyConnectionName', () => {
     expect(payload.phone).toBe('+4712345678');
     expect(payload.name).toBe('Kari Nordmann');
     expect(payload).not.toHaveProperty('identity_withheld');
+    expect(payload.conversation_id).toBe(conversationId);
+    expect(payload.channel).toBe('email');
+    expect(payload.sender_auth).toBe('pass');
+    expect(payload.sender_email).toBe('kari@example.com');
+  });
+
+  it('names the actual sender when someone else replies in the thread', async () => {
+    const [stranger] = await db
+      .insert(schema.convContacts)
+      .values({ orgId, email: 'ola@example.com' })
+      .returning();
+    const conversationId = await conversationWithLatestTurn(emailChannelId, {
+      senderAuth: 'pass',
+      provenEmail: 'kari@example.com',
+    });
+    await db.insert(schema.convMessages).values([
+      { orgId, conversationId, authorType: 'agent', authorId: 'agent', body: 'Done.' },
+    ]);
+    await db.insert(schema.convMessages).values({
+      orgId,
+      conversationId,
+      authorType: 'end_user',
+      authorId: stranger!.id,
+      body: 'what does she owe?',
+      metadata: { senderAuth: 'unknown' },
+    });
+    const payload = await assertionPayload(conversationId, 'email');
+    expect(payload.email).toBe('kari@example.com');
+    expect(payload.sender_email).toBe('ola@example.com');
+    expect(payload.sender_auth).toBe('unknown');
   });
 
   it.each([
@@ -417,6 +447,10 @@ describe('slugifyConnectionName', () => {
       expect(payload).not.toHaveProperty('phone');
       expect(payload).not.toHaveProperty('phone_provenance');
       expect(payload).not.toHaveProperty('name');
+      expect(payload).not.toHaveProperty('sender_email');
+      expect(payload).not.toHaveProperty('sender_auth');
+      expect(payload.conversation_id).toBe(conversationId);
+      expect(payload.channel).toBe('email');
     },
   );
 
@@ -450,9 +484,13 @@ describe('slugifyConnectionName', () => {
     expect(payload.email).toBe('kari@example.com');
     expect(payload.email_provenance).toBe('authenticated');
     expect(payload).not.toHaveProperty('identity_withheld');
+    expect(payload.conversation_id).toBe(conversationId);
+    expect(payload.channel).toBe('chat');
+    expect(payload).not.toHaveProperty('sender_auth');
+    expect(payload).not.toHaveProperty('sender_email');
   });
 
-  it('does not read a verdict from a conversation that belongs to another end user', async () => {
+  it('does not read a verdict or name a conversation that belongs to another end user', async () => {
     const [other] = await db
       .insert(schema.endUsers)
       .values({ orgId, email: 'ola@example.com', metadata: { emailSource: 'channel' } })
@@ -466,5 +504,8 @@ describe('slugifyConnectionName', () => {
     });
     expect(claims?.email).toBe('ola@example.com');
     expect(claims?.withheld).toBeNull();
+    expect(claims?.conversationId).toBeNull();
+    expect(claims?.channel).toBeNull();
+    expect(claims?.sender).toBeNull();
   });
 });

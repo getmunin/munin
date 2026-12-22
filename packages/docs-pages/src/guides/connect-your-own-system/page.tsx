@@ -170,6 +170,13 @@ export default function ConnectYourOwnSystem() {
             <code>identity_withheld</code> claim says why. Treat it like a request with no identity
             and refuse personal lookups.
           </p>
+          <p className="tag-blurb">
+            Every assertion also carries <code>conversation_id</code> and <code>channel</code>, so a
+            server with its own verification can tie it to the conversation. On email,{' '}
+            <code>sender_auth</code> and <code>sender_email</code> say who wrote the latest message.
+            Anyone who has the thread can reply in it, so check them before you rely on an earlier
+            verification.
+          </p>
 
           <h2 className="tag-h" id="next" style={{ marginTop: 56 }}>
             The full contract <span className="ct">with a server you can fork</span>

@@ -12,8 +12,9 @@ import {
   identityProvenance,
   type IdentityProvenance,
   type SenderAuthBlock,
+  type TurnSender,
 } from './identity-provenance.ts';
-import { readLatestTurnSenderAuthBlock } from './latest-turn-sender-auth.ts';
+import { readLatestTurnSender } from './latest-turn-sender-auth.ts';
 
 export const IDENTITY_ASSERTION_HEADER = 'x-munin-identity';
 export const DEFAULT_ASSERTION_TTL_SECONDS = 300;
@@ -39,6 +40,9 @@ export interface IdentityAssertionClaims {
   name: string | null;
   provenance: IdentityProvenance;
   withheld: IdentityWithheldReason | null;
+  conversationId: string | null;
+  channel: string | null;
+  sender: TurnSender | null;
 }
 
 const WITHHELD_REASON: Record<SenderAuthBlock, IdentityWithheldReason> = {
@@ -155,7 +159,13 @@ export async function signIdentityAssertion(args: {
 }): Promise<string> {
   const { claims } = args;
   const payload: Record<string, unknown> = { org_id: claims.orgId };
+  if (claims.conversationId) payload.conversation_id = claims.conversationId;
+  if (claims.channel) payload.channel = claims.channel;
   if (claims.withheld) payload.identity_withheld = claims.withheld;
+  if (claims.sender) {
+    payload.sender_auth = claims.sender.auth;
+    if (claims.sender.email) payload.sender_email = claims.sender.email;
+  }
   if (claims.email) {
     payload.email = claims.email;
     payload.email_provenance = claims.provenance;
@@ -200,15 +210,20 @@ export async function readIdentityClaims(
       .limit(1);
     const row = rows[0];
     if (!row) return null;
-    const block = await readLatestTurnSenderAuthBlock(tx, {
+    const conversation = await readConversation(tx, args);
+    const turn = await readLatestTurnSender(tx, {
       orgId,
       endUserId,
       conversationId: args.conversationId,
     });
-    return { row, block };
+    return { row, conversation, ...turn };
   });
   if (!found) return null;
-  const { row, block } = found;
+  const { row, conversation, block, sender } = found;
+  const context = {
+    conversationId: conversation?.id ?? null,
+    channel: conversation?.channel ?? null,
+  };
   if (block) {
     return {
       orgId,
@@ -218,6 +233,8 @@ export async function readIdentityClaims(
       name: null,
       provenance: 'self_reported',
       withheld: WITHHELD_REASON[block],
+      ...context,
+      sender: null,
     };
   }
   return {
@@ -232,7 +249,32 @@ export async function readIdentityClaims(
       metadata: row.metadata,
     }),
     withheld: null,
+    ...context,
+    sender,
   };
+}
+
+async function readConversation(
+  tx: Tx,
+  args: { orgId: string; endUserId: string; conversationId: string | null },
+): Promise<{ id: string; channel: string } | null> {
+  if (!args.conversationId) return null;
+  const rows = await tx
+    .select({ id: schema.convConversations.id, channel: schema.convChannels.type })
+    .from(schema.convConversations)
+    .innerJoin(
+      schema.convChannels,
+      eq(schema.convChannels.id, schema.convConversations.channelId),
+    )
+    .where(
+      and(
+        eq(schema.convConversations.id, args.conversationId),
+        eq(schema.convConversations.orgId, args.orgId),
+        eq(schema.convConversations.endUserId, args.endUserId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 export async function getOrCreateSigningKey(

@@ -52,6 +52,10 @@ export class ThrellAdminProvider implements ChannelAdminProvider {
     return this.tools.completeSetup(channelId, secrets);
   }
 
+  onArchive(channelId: string): Promise<void> {
+    return this.tools.releaseWebhook(channelId);
+  }
+
   test(channelId: string) {
     return this.tools.testChannel({ channelId });
   }

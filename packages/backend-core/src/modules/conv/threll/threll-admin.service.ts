@@ -66,6 +66,10 @@ export class ThrellAdminService {
     return this.svc.completeSetup(channelId, secrets);
   }
 
+  releaseWebhook(channelId: string): Promise<void> {
+    return this.svc.releaseWebhook(channelId);
+  }
+
   async configure(args: z.infer<typeof ConfigureInput>): Promise<ThrellChannelDto> {
     if (args.channelId) {
       return this.svc.updateChannel({

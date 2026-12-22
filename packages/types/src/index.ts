@@ -49,6 +49,23 @@ export {
   type ChannelSendTestBodyT,
 } from './channels.ts';
 export {
+  MAX_CUSTOMER_TOOLS,
+  THRELL_CONFIRM_CODE_TOOL,
+  ThrellWorkersBody,
+  type ThrellWorkersBodyT,
+  ThrellToolsBody,
+  type ThrellToolsBodyT,
+  SaveThrellSetupBody,
+  type SaveThrellSetupBodyT,
+  type ThrellWorkerOption,
+  type ThrellWorkersDto,
+  type ThrellToolDto,
+  type ThrellVippsDto,
+  type ThrellToolsDto,
+  type ThrellSetupDto,
+  type ThrellSetupStatusDto,
+} from './threll-setup.ts';
+export {
   CreateTrackerBody,
   type CreateTrackerBodyT,
   UpdateTrackerBody,

@@ -16,7 +16,7 @@ import {
   buildWebhookUrl,
   type ThrellWebhookSubscriptionSummary,
 } from './threll-client.service.ts';
-import { parseStoredConfig } from '../channels/stored-config.ts';
+import { parseStoredConfig, tryParseStoredConfig } from '../channels/stored-config.ts';
 
 const REDACTED = '••••';
 
@@ -190,6 +190,27 @@ export class ThrellService {
       .returning();
     if (!row) throw new ConflictException('channel_update_failed');
     return this.toDto(row.id, row.name, row.active, merged);
+  }
+
+  async releaseWebhook(channelId: string): Promise<void> {
+    const ctx = getCurrentContext();
+    const [channel] = await ctx.db
+      .select({ config: schema.convChannels.config })
+      .from(schema.convChannels)
+      .where(
+        and(eq(schema.convChannels.id, channelId), eq(schema.convChannels.orgId, ctx.actor!.orgId)),
+      )
+      .limit(1);
+    const stored = channel && tryParseStoredConfig(StoredThrellConfigSchema, channel.config);
+    if (!stored) return;
+    await this.removeWebhookSubscription(
+      {
+        apiKey: await this.client.loadSecret(stored.encryptedApiKey),
+        accountId: stored.accountId,
+        workerId: stored.workerId,
+      },
+      buildWebhookUrl(channelId),
+    );
   }
 
   private async resolveAccountId(apiKey: string): Promise<string> {

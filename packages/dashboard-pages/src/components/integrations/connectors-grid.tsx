@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@getmunin/ui';
+import type { ThrellSetupDto } from '@getmunin/types';
 import { api } from '../../api';
 import { notify } from '../../lib/notify';
 import { useTranslateError } from '../../i18n/translate-error';
@@ -27,6 +28,7 @@ import {
 import { VendorFieldRow, type VendorField } from './vendor-field-row';
 import { vendorPresentation } from './vendor-catalog';
 import { ChooseToolsDialog } from './choose-tools-dialog';
+import { ThrellCards } from './threll/threll-cards';
 
 type Vendor = ConnectVendor;
 
@@ -40,7 +42,7 @@ interface Connection {
   needsAuthorization: boolean;
   audience?: ConnectorAudience;
   lastTestError: string | null;
-  settings?: { allowedTools?: string[] };
+  settings?: { allowedTools?: string[]; threll?: { workerId: string; workerName: string } };
 }
 
 function supportsToolPicker(conn: Pick<Connection, 'domain' | 'credentialState'>): boolean {
@@ -67,6 +69,7 @@ export function DataConnectionsSection() {
 
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [connections, setConnections] = useState<Connection[] | null>(null);
+  const [threllSetups, setThrellSetups] = useState<ThrellSetupDto[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [connectVendor, setConnectVendor] = useState<Vendor | null>(null);
   const [enterFor, setEnterFor] = useState<Connection | null>(null);
@@ -85,12 +88,14 @@ export function DataConnectionsSection() {
 
   const refresh = useCallback(async () => {
     try {
-      const [{ vendors: v }, { connections: c }] = await Promise.all([
+      const [{ vendors: v }, { connections: c }, { setups }] = await Promise.all([
         api<{ vendors: Vendor[] }>('/v1/connectors/vendors'),
         api<{ connections: Connection[] }>('/v1/connectors'),
+        api<{ setups: ThrellSetupDto[] }>('/v1/threll/setups'),
       ]);
       setVendors(v.map((vendor) => ({ ...vendor, displayName: vendorName(vendor) })));
-      setConnections(c);
+      setConnections(c.filter((conn) => !conn.settings?.threll));
+      setThrellSetups(setups);
       setLoadError(null);
     } catch (err) {
       setLoadError(translate(err));
@@ -174,7 +179,9 @@ export function DataConnectionsSection() {
 
   const connectedVendorIds = new Set(connections.map((c) => c.vendor));
   const availableVendors = vendors.filter((v) => !connectedVendorIds.has(v.vendor));
-  const activeCount = connections.filter((c) => c.active && c.credentialState === 'active').length;
+  const activeCount =
+    connections.filter((c) => c.active && c.credentialState === 'active').length +
+    threllSetups.length;
 
   function statusOf(conn: Connection): { tone: IntegrationTone | 'active'; label: string } {
     if (conn.credentialState === 'expired') return { tone: 'error', label: t('statusExpired') };
@@ -245,6 +252,7 @@ export function DataConnectionsSection() {
       meta={activeCount > 0 ? t('connectedCount', { count: activeCount }) : undefined}
     >
       <SettingsCards>
+        <ThrellCards setups={threllSetups} onChanged={() => void refresh()} />
         {connections.map((conn) => {
           const present = vendorPresentation(conn.vendor, conn.domain);
           const s = statusOf(conn);

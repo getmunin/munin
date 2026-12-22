@@ -1,5 +1,33 @@
 # @getmunin/dashboard-pages
 
+## 5.65.0
+
+### Minor Changes
+
+- 2c9317e: Threll is set up in one place, with one API key. The new Threll card under Settings → Integrations connects phone, chat and email together: pick a threll, choose whether it takes calls, and tick which of its tools customers may use in chat and email. Lookup tools are ticked from the start. Tools that can change data are not. When a tool needs the customer to verify with Vipps, the dialog lists what is left to set up, with the return address to paste into the Vipps portal.
+
+  The Channels page opens the same dialog, so Threll voice channels no longer have their own form. Existing Threll voice channels show up on the card as phone only and can add chat and email without a new key. The channel's knowledge settings moved to its More actions menu.
+
+  Removing a Threll voice channel now also removes the webhook in Threll.
+
+  New endpoints under `/v1/threll`: list, save and remove setups, and read the thrells, tools and Vipps status behind a key.
+
+- ba1d85a: A custom MCP server can now ask the customer to verify who they are. When a tool result says `verification_required` and carries a link, Munin shows it as a button under the agent's reply in the chat widget and in email, and as a plain link in SMS and in the text part of an email. The label is written in the customer's language.
+
+  The link is only used when it is `https` on the same host as the connection, and it is kept out of what the model reads. A reply that waits for approval keeps its button. The inbox shows that the draft has one, and a draft whose link has expired can no longer be sent.
+
+- 1e1c9e1: A custom MCP server can tell Munin that the customer has finished verifying, and the agent answers the original question without waiting for a new message. The identity assertion carries a `verification_callback` token for the conversation, valid for 48 hours. The server sends it to `POST /v1/public/connectors/verification-finished` once the customer is verified.
+
+  Munin adds a note to the conversation, reopens it if it was closed, and lets the agent look the question up again. The server's tool still decides whether the customer is verified. A repeated callback does nothing. Drafts, handover and conversations a person has taken over work as before. New event: `conversation.verification_finished`.
+
+### Patch Changes
+
+- Updated dependencies [2c9317e]
+- Updated dependencies [ba1d85a]
+- Updated dependencies [1e1c9e1]
+  - @getmunin/types@5.65.0
+  - @getmunin/ui@5.65.0
+
 ## 5.64.0
 
 ### Patch Changes

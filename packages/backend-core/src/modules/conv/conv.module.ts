@@ -5,6 +5,7 @@ import { McpModule } from '../../mcp/mcp.module.ts';
 import { RealtimeModule } from '../../realtime/realtime.module.ts';
 import { PublicThrottleModule } from '../../common/rate-limit/public-throttle.module.ts';
 import { ConvService } from './conv.service.ts';
+import { VerificationFinishedService } from './verification-finished.service.ts';
 import { ConvTranslationService } from './conv-translation.service.ts';
 import { MessageTranslatorRegistry } from './message-translator.ts';
 import { ConvAttachmentsService } from './attachments/conv-attachments.service.ts';
@@ -94,6 +95,7 @@ import { RedactBackfillService } from './redact-backfill.service.ts';
   controllers: [WidgetController, ChannelWebhookController, EmailRelayController],
   providers: [
     ConvService,
+    VerificationFinishedService,
     ConvTranslationService,
     MessageTranslatorRegistry,
     InboundRedactionService,
@@ -198,6 +200,7 @@ import { RedactBackfillService } from './redact-backfill.service.ts';
     },
   ],
   exports: [
+    VerificationFinishedService,
     OUTREACH_VOICE_CALLERS,
     ConvService,
     ConvTranslationService,

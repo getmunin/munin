@@ -525,6 +525,7 @@
         "noteKind": "notat",
         "handoverRequested": "Agenten ba om at en person tar over",
         "systemTopicSet": "Emne satt til {topic}.",
+        "systemVerificationFinished": "Kunden har bekreftet hvem de er.",
         "systemTopicCleared": "Emnet er fjernet.",
         "systemMode": {
           "draft_only": "Svar må nå godkjennes før de sendes.",

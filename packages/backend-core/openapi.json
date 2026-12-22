@@ -4734,6 +4734,30 @@
         "security": []
       }
     },
+    "/v1/public/connectors/verification-finished": {
+      "post": {
+        "operationId": "ConnectorVerificationController_finished",
+        "parameters": [
+          {
+            "name": "authorization",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "ConnectorVerification"
+        ],
+        "security": []
+      }
+    },
     "/v1/conversations/channels/vendors": {
       "get": {
         "operationId": "ConvChannelsController_listVendors",

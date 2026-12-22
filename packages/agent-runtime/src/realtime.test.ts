@@ -8,6 +8,7 @@ import {
   type DraftRequestedEvent,
   type TranslationRequestedEvent,
   type HandoverResolvedEvent,
+  type VerificationFinishedEvent,
   type MessageReceivedEvent,
 } from './realtime.ts';
 
@@ -129,6 +130,23 @@ describe('createRealtimeClient', () => {
       messageId: 'cvm_2',
       authorType: 'user',
     });
+  });
+
+  it('fires onVerificationFinished on conversation.verification_finished', async () => {
+    const events: VerificationFinishedEvent[] = [];
+    const client = createRealtimeClient({
+      baseUrl,
+      adminApiKey: 'mn_admin_test',
+      onMessageReceived: () => {},
+      onVerificationFinished: (e) => events.push(e),
+      logger: { info: () => {}, warn: () => {}, error: () => {} },
+    });
+    client.start();
+    await waitForConnection();
+    send('conversation.verification_finished', { conversationId: 'ccv_6', messageId: 'cvm_6' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await client.stop();
+    expect(events).toEqual([{ conversationId: 'ccv_6' }]);
   });
 
   it("fires onDraftRequested with the teammate's note, and without one when it is blank", async () => {

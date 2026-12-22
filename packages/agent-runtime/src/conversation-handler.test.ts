@@ -1362,6 +1362,87 @@ describe('createConversationHandler', () => {
     expect(draftSpy).not.toHaveBeenCalled();
   });
 
+  describe('when the customer has finished verifying', () => {
+    const at = new Date().toISOString();
+    const question = { id: 'msg_1', authorType: 'end_user' as const, body: 'What is the status of my case?', createdAt: at, internal: false };
+    const askedToVerify = { id: 'msg_2', authorType: 'agent' as const, body: 'Please verify first.', createdAt: at, internal: false };
+    const finished = {
+      id: 'msg_3',
+      authorType: 'system' as const,
+      body: 'The customer finished verifying who they are.',
+      createdAt: at,
+      internal: true,
+      metadata: { kind: 'verification_finished' },
+    };
+
+    async function runWith(detail: Partial<ConversationDetail>) {
+      const rest = buildRest({
+        getConversation: vi.fn(() => Promise.resolve(buildConversation(detail))),
+      });
+      const seen: string[] = [];
+      const handler = createConversationHandler({
+        config: { ...baseConfig, auditEnabled: false },
+        rest,
+        prompts: buildPrompts(),
+        openMcp: () =>
+          Promise.resolve({
+            listTools: () => Promise.resolve([]),
+            callTool: () => Promise.reject(new Error('no tools')),
+            close: () => Promise.resolve(),
+          }),
+        scheduler: noDelayScheduler,
+        logger: silentLogger,
+        provider: (req) => {
+          seen.push(JSON.stringify(req.messages.at(-1)));
+          return Promise.resolve(assistantStop('Your case is open.'));
+        },
+      });
+      handler.verificationFinished({ conversationId: 'conv_1' });
+      await handler.flush();
+      return { rest, seen };
+    }
+
+    it('answers although the last public message is its own', async () => {
+      const { rest, seen } = await runWith({ messages: [question, askedToVerify, finished] });
+      expect(seen[0]).toContain('finished the verification you asked for');
+      expect(rest.postAgentMessage).toHaveBeenCalledWith(
+        'conv_1',
+        'Your case is open.',
+        expect.objectContaining({ sinceMessageId: 'msg_3' }),
+      );
+    });
+
+    it('stays quiet once it has answered', async () => {
+      const answered = { ...askedToVerify, id: 'msg_4', body: 'Your case is open.' };
+      const { rest, seen } = await runWith({
+        messages: [question, askedToVerify, finished, answered],
+      });
+      expect(seen).toEqual([]);
+      expect(rest.postAgentMessage).not.toHaveBeenCalled();
+    });
+
+    it('leaves the conversation to a person who has it', async () => {
+      const { rest } = await runWith({
+        messages: [question, askedToVerify, finished],
+        assigneeUserId: 'usr_1',
+      });
+      expect(rest.postAgentMessage).not.toHaveBeenCalled();
+    });
+
+    it('drafts the answer when replies need approval', async () => {
+      const { rest } = await runWith({
+        messages: [question, askedToVerify, finished],
+        agentMode: 'draft_only',
+      });
+      expect(rest.postAgentMessage).not.toHaveBeenCalled();
+      expect(rest.setDraftReply).toHaveBeenCalledWith(
+        'conv_1',
+        'Your case is open.',
+        expect.anything(),
+      );
+    });
+  });
+
   it('requestDraft parks a draft even on an auto conversation the requester has claimed', async () => {
     const rest = buildRest({
       getConversation: vi.fn(() =>

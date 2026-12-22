@@ -30,6 +30,7 @@ import {
   type CuratorJobPendingBusEvent,
   type DraftRequestedBusEvent,
   type TranslationRequestedBusEvent,
+  type VerificationFinishedBusEvent,
   type GreetRequestedBusEvent,
   type KbDocumentChangedBusEvent,
   type MessageReceivedBusEvent,
@@ -551,6 +552,10 @@ export class AgentHostRunner
             ...(event.note ? { note: event.note } : {}),
             ...(event.language ? { language: event.language } : {}),
           });
+        },
+        onVerificationFinished: (event: VerificationFinishedBusEvent) => {
+          if (this.lockManager && !this.lockManager.holds(id)) return;
+          handlerRef.current?.verificationFinished({ conversationId: event.conversationId });
         },
         onTranslationRequested: (event: TranslationRequestedBusEvent) => {
           if (this.lockManager && !this.lockManager.holds(id)) return;

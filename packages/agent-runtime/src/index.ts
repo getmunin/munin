@@ -157,6 +157,7 @@ export {
   type RealtimeClient,
   type RealtimeClientOptions,
   type TranslationRequestedEvent,
+  type VerificationFinishedEvent,
 } from './realtime.ts';
 export type {
   AgentConfig,

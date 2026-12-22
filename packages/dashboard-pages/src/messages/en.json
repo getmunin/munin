@@ -525,6 +525,7 @@
         "noteKind": "note",
         "handoverRequested": "The agent asked a person to take over",
         "systemTopicSet": "Topic set to {topic}.",
+        "systemVerificationFinished": "The customer finished verifying who they are.",
         "systemTopicCleared": "Topic cleared.",
         "systemMode": {
           "draft_only": "Replies now need review before sending.",

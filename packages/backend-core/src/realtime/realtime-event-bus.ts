@@ -45,6 +45,10 @@ export interface DraftRequestedBusEvent {
   language?: string;
 }
 
+export interface VerificationFinishedBusEvent {
+  conversationId: string;
+}
+
 export interface TranslationRequestedBusEvent {
   conversationId: string;
   targetLanguage: string;
@@ -61,6 +65,7 @@ export interface RealtimeBusHandlers {
   onCuratorJobPending?: (event: CuratorJobPendingBusEvent) => void;
   onGreetRequested?: (event: GreetRequestedBusEvent) => void;
   onDraftRequested?: (event: DraftRequestedBusEvent) => void;
+  onVerificationFinished?: (event: VerificationFinishedBusEvent) => void;
   onTranslationRequested?: (event: TranslationRequestedBusEvent) => void;
   onAgentConfigChanged?: (event: AgentConfigChangedBusEvent) => void;
   onConnected?: () => void;
@@ -204,6 +209,13 @@ function dispatchEvent(event: EventRow, handlers: RealtimeBusHandlers): void {
       ...(typeof note === 'string' && note ? { note } : {}),
       ...(typeof language === 'string' && language ? { language } : {}),
     });
+    return;
+  }
+
+  if (type === 'conversation.verification_finished' && handlers.onVerificationFinished) {
+    const conversationId = payload['conversationId'];
+    if (typeof conversationId !== 'string') return;
+    handlers.onVerificationFinished({ conversationId });
     return;
   }
 

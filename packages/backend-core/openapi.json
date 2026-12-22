@@ -14500,6 +14500,69 @@
                     "source",
                     "items"
                   ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "verification"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "connectionId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "vendor": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "connectionId",
+                        "vendor",
+                        "label"
+                      ]
+                    },
+                    "method": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,32}$"
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048,
+                      "pattern": "^https:\\/\\/[^\\s/?#]+[^\\s]*$"
+                    },
+                    "expiresAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "source",
+                    "method",
+                    "url",
+                    "expiresAt"
+                  ]
                 }
               ]
             },
@@ -14679,7 +14742,8 @@
           "body": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 50000
+            "maxLength": 50000,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "retrievedDocumentIds": {
             "maxItems": 8,
@@ -14688,12 +14752,14 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 64
-            }
+            },
+            "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "rationale": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 2000,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "toolNames": {
             "maxItems": 24,
@@ -14702,16 +14768,215 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 128
-            }
+            },
+            "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "note": {
             "type": "string",
-            "maxLength": 4000
+            "maxLength": 4000,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "language": {
             "type": "string",
             "minLength": 2,
-            "maxLength": 16
+            "maxLength": 16,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "components": {
+            "minItems": 1,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "product_list"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "connectionId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "vendor": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "connectionId",
+                        "vendor",
+                        "label"
+                      ]
+                    },
+                    "items": {
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productRef": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2048,
+                                "pattern": "^https:\\/\\/[^\\s/?#]+[^\\s]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "url": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 2048,
+                                "pattern": "^https:\\/\\/[^\\s/?#]+[^\\s]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 8
+                          },
+                          "priceMin": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "priceMax": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "productRef",
+                          "title",
+                          "imageUrl",
+                          "url",
+                          "currency",
+                          "priceMin",
+                          "priceMax"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "source",
+                    "items"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "verification"
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "connectionId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "vendor": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "connectionId",
+                        "vendor",
+                        "label"
+                      ]
+                    },
+                    "method": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,32}$"
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048,
+                      "pattern": "^https:\\/\\/[^\\s/?#]+[^\\s]*$"
+                    },
+                    "expiresAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "source",
+                    "method",
+                    "url",
+                    "expiresAt"
+                  ]
+                }
+              ]
+            },
+            "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
         "required": [

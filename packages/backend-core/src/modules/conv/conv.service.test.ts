@@ -1518,6 +1518,43 @@ const skipReason = TEST_URL
       });
     });
 
+    it('approving a draft sends its verification button, and refuses once the link has expired', async () => {
+      const button = (expiresAt: string) => ({
+        type: 'verification' as const,
+        source: { connectionId: 'cnc_1', vendor: 'custom-mcp', label: 'Acme Cases' },
+        method: 'vipps',
+        url: 'https://cases.example.com/verify/abc',
+        expiresAt,
+      });
+      const approve = async (expiresAt: string) => {
+        const { conv } = await seedQueueConversation();
+        const draft = await run(() =>
+          svc.setDraftReply({
+            conversationId: conv.id,
+            body: 'Please verify first.',
+            components: [button(expiresAt)],
+          }),
+        );
+        return run(() =>
+          svc.sendMessage({
+            conversationId: conv.id,
+            body: 'Please verify first, thanks.',
+            authorType: 'user',
+            authorId: userId,
+            fromDraftId: draft.id,
+          }),
+        );
+      };
+      const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+      const sent = await approve(tomorrow);
+      const [row] = await db.execute<{ metadata: Record<string, unknown> }>(
+        sql`SELECT metadata FROM conv_messages WHERE id = ${sent.id}`,
+      );
+      expect(row!.metadata['components']).toEqual([button(tomorrow)]);
+
+      await expect(approve('2020-01-01T00:00:00.000Z')).rejects.toThrow(/conv_draft_link_expired/);
+    });
+
     it('requestDraft conflicts while a draft is pending and rejects closed conversations', async () => {
       const { conv } = await seedQueueConversation();
       await run(() => svc.setDraftReply({ conversationId: conv.id, body: 'Pending.' }));

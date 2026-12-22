@@ -229,6 +229,7 @@ function buildClient(opts: BuildOptions): AgentRestClient {
           toolNames: draftOpts?.toolNames,
           note: draftOpts?.note,
           language: draftOpts?.language,
+          components: draftOpts?.components,
         });
       });
     },

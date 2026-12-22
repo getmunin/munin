@@ -23,6 +23,7 @@ import {
   AgentDraftSlab,
   DraftSkeleton,
 } from './agent-draft-slab';
+import { MessageComponents } from './inbox-product-list';
 import { useAttachmentUploads } from './use-attachment-uploads';
 import type { AttachmentRejection } from '@getmunin/types';
 import { useConfirm } from '../confirm-dialog';
@@ -944,6 +945,11 @@ export function ConversationPane({
                   ) : null}
                 </div>
               </div>
+              {draft && suggestionId && !streaming ? (
+                <div className="flex shrink-0">
+                  <MessageComponents metadata={draft.metadata} />
+                </div>
+              ) : null}
               {slotsNudged && unfilledSlots.length > 0 ? (
                 <p role="alert" className="text-[13px] text-destructive">
                   {t('draftSlotsOpen', { slots: unfilledSlots.join(', ') })}

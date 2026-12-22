@@ -1,5 +1,10 @@
-import { formatPriceRange } from '@getmunin/types/message-format';
-import type { MessageComponent, ProductListComponent, ProductListItem } from '@getmunin/types';
+import { formatPriceRange, verificationLabel } from '@getmunin/types/message-format';
+import type {
+  MessageComponent,
+  ProductListComponent,
+  ProductListItem,
+  VerificationComponent,
+} from '@getmunin/types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -12,9 +17,20 @@ export function renderMessageComponents(
   for (const component of components) {
     if (component.type === 'product_list') {
       out.push(renderProductList(component, locale));
+    } else if (component.type === 'verification') {
+      out.push(renderVerification(component, locale));
     }
   }
   return out;
+}
+
+function renderVerification(component: VerificationComponent, locale: string): HTMLElement {
+  const link = externalLink(component.url);
+  link.className = 'verify';
+  const label = document.createElement('span');
+  label.textContent = verificationLabel(component.method, locale);
+  link.append(label, externalArrow());
+  return link;
 }
 
 function renderProductList(component: ProductListComponent, locale: string): HTMLElement {
@@ -27,7 +43,7 @@ function renderProductList(component: ProductListComponent, locale: string): HTM
 }
 
 function renderCard(item: ProductListItem, locale: string): HTMLElement {
-  const card = item.url ? linkCard(item.url) : document.createElement('div');
+  const card = item.url ? externalLink(item.url) : document.createElement('div');
   card.className = 'pcard';
 
   const media = document.createElement('span');
@@ -68,7 +84,7 @@ function renderCard(item: ProductListItem, locale: string): HTMLElement {
   return card;
 }
 
-function linkCard(url: string): HTMLAnchorElement {
+function externalLink(url: string): HTMLAnchorElement {
   const link = document.createElement('a');
   link.href = url;
   link.target = '_blank';

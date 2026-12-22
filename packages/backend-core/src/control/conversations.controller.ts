@@ -159,6 +159,7 @@ class SetDraftReplyBody extends createZodDto(
     toolNames: z.array(z.string().min(1).max(128)).max(24).optional(),
     note: z.string().max(4000).optional(),
     language: z.string().trim().min(2).max(16).optional(),
+    components: MessageComponentsSchema.optional(),
   }),
 ) {}
 
@@ -673,6 +674,7 @@ export class ConversationsController {
         toolNames: input.toolNames,
         note: input.note,
         language: input.language,
+        components: input.components,
       }),
     );
   }

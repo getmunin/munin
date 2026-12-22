@@ -14,7 +14,7 @@ import { schema } from '@getmunin/db';
 import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { getCurrentContext, sameAfterNormalizing, WebhookDispatcher } from '@getmunin/core';
-import type { MessageComponent } from '@getmunin/types';
+import { isVerificationExpired, parseMessageComponents, type MessageComponent } from '@getmunin/types';
 import { CuratorJobsService } from '../curator/curator-jobs.service.ts';
 import { buildSetTopicAndTitleJob } from './set-topic-job.ts';
 import { openDraftSlots, parseDraftMarkup } from './draft-markup.ts';
@@ -1707,11 +1707,6 @@ export class ConvService {
       if (mode === 'draft_only') throw new AgentSendNotAutoError(input.conversationId);
     }
 
-    const attachComponents =
-      !!input.components?.length &&
-      !input.internal &&
-      (input.authorType === 'agent' || input.authorType === 'user');
-
     const approvedDraft = input.fromDraftId
       ? await this.loadApprovedDraft(
           input.conversationId,
@@ -1720,6 +1715,12 @@ export class ConvService {
         )
       : null;
 
+    const components = input.components?.length ? input.components : approvedDraft?.components;
+    const attachComponents =
+      !!components?.length &&
+      !input.internal &&
+      (input.authorType === 'agent' || input.authorType === 'user');
+
     const isNote =
       (input.internal ?? false) &&
       !input.fromDraftId &&
@@ -1727,7 +1728,7 @@ export class ConvService {
 
     const metadata = {
       ...(input.messageMetadata ?? {}),
-      ...(attachComponents ? { components: input.components } : {}),
+      ...(attachComponents ? { components } : {}),
       ...(approvedDraft ? { approvedDraft: approvedDraft.stamp } : {}),
       ...(input.approvedOutreachProposalId
         ? { [APPROVED_OUTREACH_PROPOSAL_KEY]: input.approvedOutreachProposalId }
@@ -2486,7 +2487,7 @@ export class ConvService {
     conversationId: string,
     draftId: string,
     sentBody: string,
-  ): Promise<{ stamp: ApprovedDraftStamp }> {
+  ): Promise<{ stamp: ApprovedDraftStamp; components?: MessageComponent[] }> {
     const ctx = getCurrentContext();
     const [draft] = await ctx.db
       .select({ id: schema.convMessages.id, body: schema.convMessages.body, metadata: schema.convMessages.metadata })
@@ -2517,8 +2518,16 @@ export class ConvService {
         `conv_draft_slots_open: fill in ${openSlots.join(', ')} before sending draft ${draftId}`,
       );
     }
+    const components = parseMessageComponents(draft.metadata['components']);
+    if (components?.some((c) => c.type === 'verification' && isVerificationExpired(c))) {
+      throw new BadRequestException({
+        message: `conv_draft_link_expired: the verification link in draft ${draftId} has expired, so a new draft is needed`,
+        code: 'conv_draft_link_expired',
+      });
+    }
     const note = draft.metadata['note'];
     return {
+      ...(components ? { components } : {}),
       stamp: {
         draftMessageId: draft.id,
         draftBody: draft.body,
@@ -2539,6 +2548,7 @@ export class ConvService {
     toolNames?: string[];
     note?: string;
     language?: string;
+    components?: MessageComponent[];
   }): Promise<{ id: string }> {
     const ctx = getCurrentContext();
     const actor = ctx.actor!;
@@ -2577,6 +2587,7 @@ export class ConvService {
             : {}),
           ...(input.rationale ? { rationale: input.rationale } : {}),
           ...(input.toolNames?.length ? { toolNames: input.toolNames } : {}),
+          ...(input.components?.length ? { components: input.components } : {}),
         },
       })
       .returning({ id: schema.convMessages.id });

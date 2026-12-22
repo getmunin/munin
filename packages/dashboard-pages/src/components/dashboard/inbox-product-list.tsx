@@ -2,8 +2,14 @@
 
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { formatPriceRange } from '@getmunin/types/message-format';
-import { parseMessageComponents, type ProductListComponent, type ProductListItem } from '@getmunin/types';
+import { formatPriceRange, verificationLabel } from '@getmunin/types/message-format';
+import {
+  isVerificationExpired,
+  parseMessageComponents,
+  type ProductListComponent,
+  type ProductListItem,
+  type VerificationComponent,
+} from '@getmunin/types';
 import { cn } from '@getmunin/ui';
 import { MetaArrow } from './meta-arrow';
 
@@ -15,9 +21,27 @@ export function MessageComponents({ metadata }: { metadata: Record<string, unkno
       {components.map((component, index) =>
         component.type === 'product_list' ? (
           <ProductList key={`${component.source.connectionId}-${index}`} component={component} />
-        ) : null,
+        ) : (
+          <VerificationNote
+            key={`${component.source.connectionId}-${index}`}
+            component={component}
+          />
+        ),
       )}
     </div>
+  );
+}
+
+function VerificationNote({ component }: { component: VerificationComponent }) {
+  const t = useTranslations('dashboard.overview.drawer');
+  const locale = useLocale();
+  return (
+    <p className="max-w-full rounded-bubble border-[1px] border-rule-soft px-3 py-2 text-[13px] leading-snug text-ink-soft [overflow-wrap:anywhere] dark:border-rule-on-dark dark:text-foreground/70">
+      {t(isVerificationExpired(component) ? 'verificationExpired' : 'verificationButton', {
+        label: verificationLabel(component.method, locale),
+        source: component.source.label,
+      })}
+    </p>
   );
 }
 

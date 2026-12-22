@@ -97,6 +97,7 @@ export {
   type ComposeLogger,
   type ExternalToolSource,
 } from './external-tools.ts';
+export type { ExternalConnection } from './verification-link.ts';
 export {
   runSkillPass,
   withAllowedTools,

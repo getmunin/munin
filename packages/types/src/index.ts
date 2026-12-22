@@ -103,15 +103,18 @@ export {
   ProductListItemSchema,
   ComponentSourceSchema,
   ProductListComponentSchema,
+  VerificationComponentSchema,
   MessageComponentSchema,
   MessageComponentsSchema,
   parseMessageComponents,
+  isVerificationExpired,
   type ProductListItem,
   type ComponentSource,
   type ProductListComponent,
+  type VerificationComponent,
   type MessageComponent,
 } from './message-components.ts';
-export { formatPriceRange, type PriceRange } from './message-format.ts';
+export { formatPriceRange, verificationLabel, type PriceRange } from './message-format.ts';
 export {
   LLM_PROVIDER_PRESETS,
   DEFAULT_LLM_PROVIDER_ID,

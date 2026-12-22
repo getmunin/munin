@@ -1,4 +1,5 @@
 import type { McpTool, McpToolHandle, McpToolResult } from './types.ts';
+import { takeVerificationLink, type ExternalConnection } from './verification-link.ts';
 
 export const EXTERNAL_TOOL_PREFIX = 'ext_';
 export const MAX_EXTERNAL_TOOLS_PER_CONNECTION = 20;
@@ -9,6 +10,7 @@ export interface ExternalToolSource {
   slug: string;
   handle: McpToolHandle;
   allowedTools: readonly string[];
+  connection?: ExternalConnection;
 }
 
 export interface ComposeLogger {
@@ -74,7 +76,11 @@ export function namespaceExternalTools(
       if (!allowed.has(remoteName)) {
         return errorResult(`tool '${name}' is not allow-listed on connection ${source.slug}`);
       }
-      return source.handle.callTool(remoteName, args);
+      return takeVerificationLink(
+        await source.handle.callTool(remoteName, args),
+        source.connection,
+        (message) => logger?.warn(`external connection ${source.slug}: ${message}`),
+      );
     },
   };
 }

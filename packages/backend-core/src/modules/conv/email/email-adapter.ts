@@ -42,6 +42,11 @@ import {
   type OutboundAttachment,
 } from './mime.ts';
 import { renderEmailHtml } from './markdown.ts';
+import {
+  renderVerificationButtons,
+  verificationsOf,
+  withVerificationLinks,
+} from '../verification-link.ts';
 import { isWrittenOrApprovedByPerson } from '../human-review.ts';
 import { senderDisplayName } from './sender-name.ts';
 import { resolveBroadcastReply, resolveInbound, type ParsedInboundEmail } from './threading.ts';
@@ -325,13 +330,17 @@ export class EmailAdapter implements ChannelAdapter {
       limit: 3,
     });
     const quoted = formatQuotedHistory(prior, 3);
-    const body = quoted ? `${ctx.message.body}\n\n${quoted}` : ctx.message.body;
+    const verifications = verificationsOf(ctx.message.metadata);
+    const language = ctx.conversation.customerLanguage;
+    const own = withVerificationLinks(ctx.message.body, verifications, language);
+    const body = quoted ? `${own}\n\n${quoted}` : own;
     const ownImages = { imageOrigins: this.ownImageOrigins() };
     const html =
       ctx.message.bodyHtml ??
       renderEmailHtml(ctx.message.body, prior, 3, {
         body: isWrittenOrApprovedByPerson(ctx.message) ? {} : ownImages,
         quoted: ownImages,
+        afterBody: renderVerificationButtons(verifications, language),
       });
 
     const rawSubject = ctx.conversation.subject?.trim() || null;
@@ -388,7 +397,9 @@ export class EmailAdapter implements ChannelAdapter {
         from: sender.from,
         to: recipient,
         subject: extractSubject(built.raw) ?? 'Munin message',
-        text: extractTextBody(built.raw),
+        ...(verifications.length > 0
+          ? { text: body, html }
+          : { text: extractTextBody(built.raw) }),
         replyTo:
           config.addressing.replyToTemplate?.replace('{conversationId}', ctx.conversation.id) ??
           sender.fallbackReplyTo,

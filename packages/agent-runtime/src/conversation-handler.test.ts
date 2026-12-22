@@ -1091,6 +1091,68 @@ describe('createConversationHandler', () => {
     });
   });
 
+  it.each([
+    ['auto', 'sent'],
+    ['draft_only', 'parked'],
+  ] as const)('attaches the verification button when agentMode %s has the reply %s', async (agentMode, outcome) => {
+    const component = {
+      type: 'verification' as const,
+      source: { connectionId: 'cnc_1', vendor: 'custom-mcp', label: 'Acme Cases' },
+      method: 'vipps',
+      url: 'https://cases.example.com/verify/abc',
+      expiresAt: null,
+    };
+    const rest = buildRest({
+      getConversation: vi.fn(() =>
+        Promise.resolve(buildConversation({ agentMode, channelType: 'email' })),
+      ),
+    });
+    const post = vi.fn((_id: string, _body: string, _opts?: object) => Promise.resolve());
+    const draft = vi.fn((_id: string, _body: string, _opts?: object) => Promise.resolve());
+    rest.postAgentMessage = post;
+    rest.setDraftReply = draft;
+    const mcp: OpenedMcp = {
+      listTools: () =>
+        Promise.resolve([{ name: 'ext_acme_get_case', inputSchema: { type: 'object' } }]),
+      callTool: () =>
+        Promise.resolve({
+          content: [{ type: 'text', text: '{"verification_required":true}' }],
+          verification: { connectionId: 'cnc_1', component },
+        }),
+      close: () => Promise.resolve(),
+    };
+    const handler = createConversationHandler({
+      config: baseConfig,
+      rest,
+      prompts: buildPrompts(),
+      openMcp: () => Promise.resolve(mcp),
+      logger: silentLogger,
+      scheduler: noDelayScheduler,
+      provider: sequenceProvider([
+        {
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: [
+              {
+                id: 'tc_1',
+                type: 'function',
+                function: { name: 'ext_acme_get_case', arguments: '{}' },
+              },
+            ],
+          },
+          finishReason: 'tool_calls',
+        },
+        assistantStop('Please verify first.'),
+      ]),
+    });
+    handler.handle({ conversationId: 'conv_1', authorType: 'end_user' });
+    await handler.flush();
+    const [used, unused] = outcome === 'sent' ? [post, draft] : [draft, post];
+    expect(unused).not.toHaveBeenCalled();
+    expect(used.mock.calls[0]?.[2]).toMatchObject({ components: [component] });
+  });
+
   it('refuses a draft request when the agent already replied publicly', async () => {
     const rest = buildRest({
       getConversation: vi.fn(() =>

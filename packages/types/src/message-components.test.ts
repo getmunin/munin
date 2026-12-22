@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MessageComponentsSchema, parseMessageComponents } from './message-components.ts';
-import { formatPriceRange } from './message-format.ts';
+import {
+  MessageComponentsSchema,
+  isVerificationExpired,
+  parseMessageComponents,
+} from './message-components.ts';
+import { formatPriceRange, verificationLabel } from './message-format.ts';
 
 const item = {
   productRef: 'p1',
@@ -84,5 +88,35 @@ describe('formatPriceRange', () => {
 
   it('ignores unparseable amounts', () => {
     expect(formatPriceRange({ currency: 'NOK', priceMin: 'n/a', priceMax: null }, 'nb-NO')).toBeNull();
+  });
+});
+
+describe('verification component', () => {
+  const button = {
+    type: 'verification' as const,
+    source: component.source,
+    method: 'vipps',
+    url: 'https://cases.example.com/verify/abc',
+    expiresAt: '2026-01-02T00:00:00.000Z',
+  };
+
+  it('accepts only https links and simple method names', () => {
+    expect(parseMessageComponents([button])).toEqual([button]);
+    expect(parseMessageComponents([{ ...button, url: 'http://cases.example.com/v' }])).toBeNull();
+    expect(parseMessageComponents([{ ...button, method: 'Click here!' }])).toBeNull();
+  });
+
+  it('expires at the stated time, or never without one', () => {
+    expect(isVerificationExpired(button, new Date('2026-01-01T23:59:59Z'))).toBe(false);
+    expect(isVerificationExpired(button, new Date('2026-01-02T00:00:00Z'))).toBe(true);
+    expect(isVerificationExpired({ ...button, expiresAt: null })).toBe(false);
+  });
+
+  it('labels the button in the reader language, naming only methods Munin knows', () => {
+    expect(verificationLabel('vipps', 'nb-NO')).toBe('Bekreft med Vipps');
+    expect(verificationLabel('vipps', 'no')).toBe('Bekreft med Vipps');
+    expect(verificationLabel('vipps', 'fi')).toBe('Vahvista henkilöllisyytesi: Vipps');
+    expect(verificationLabel('free-money', 'en')).toBe('Verify who you are');
+    expect(verificationLabel('vipps', null)).toBe('Verify with Vipps');
   });
 });

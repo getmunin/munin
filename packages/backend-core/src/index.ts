@@ -138,6 +138,7 @@ export {
   slugifyConnectionName,
   type ExternalMcpEndpoint,
 } from './modules/connectors/external-mcp.ts';
+export { CUSTOM_MCP_VENDOR } from './modules/connectors/custom-mcp.adapter.ts';
 export {
   identityProvenance,
   isSelfReportedIdentity,

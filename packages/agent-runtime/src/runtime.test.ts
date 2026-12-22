@@ -861,8 +861,8 @@ describe('runAgent tool calls written as text', () => {
       'commerce_search_products',
       'show_products',
     ]);
-    expect(deriveMessageComponents(reply.toolCalls)?.[0]?.items.map((item) => item.productRef)).toEqual([
-      'SL-POLE-G3',
+    expect(deriveMessageComponents(reply.toolCalls)).toMatchObject([
+      { type: 'product_list', items: [{ productRef: 'SL-POLE-G3' }] },
     ]);
 
     const replayed = calls[2]?.messages ?? [];

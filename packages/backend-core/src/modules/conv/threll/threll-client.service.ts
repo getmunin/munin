@@ -3,8 +3,43 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { errorMessage, decryptSecretSql, readApiBaseUrl } from '@getmunin/core';
 import type { Db, Tx } from '@getmunin/db';
+import type { ThrellToolsDto } from '@getmunin/types';
+import { z } from 'zod';
 import { DB } from '../../../common/db/db.module.ts';
 import { asRecord, toRows } from '../channels/json-shape.ts';
+
+const MAX_TOOL_NAME_LENGTH = 64;
+
+const WebUrl = z.url({ protocol: /^https?$/ });
+
+const MuninSetupResponse = z.object({
+  tools: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        title: z.string(),
+        description: z.string().nullable().default(null),
+        readOnly: z.boolean(),
+        needsVerification: z.boolean(),
+      }),
+    )
+    .transform((tools) => tools.filter((tool) => tool.name.length <= MAX_TOOL_NAME_LENGTH)),
+  vipps: z.object({
+    connected: z.boolean(),
+    birthDate: z.enum(['not_needed', 'on', 'off']),
+    callbackUrl: WebUrl,
+    lastLoginAt: z.string().nullable(),
+  }),
+  links: z.object({ integrations: WebUrl, vipps: WebUrl }),
+});
+
+const MuninConnectionResponse = z.object({
+  id: z.string().min(1),
+  url: WebUrl,
+  token: z.string().min(10),
+});
+
+export type ThrellMuninConnection = z.infer<typeof MuninConnectionResponse>;
 
 const THRELL_API_BASE = 'https://api.threll.io/v1';
 
@@ -236,6 +271,57 @@ export class ThrellClientService {
             : null,
     }));
     return { ok: true, subscriptions };
+  }
+
+  async describeMuninSetup(opts: {
+    apiKey: string;
+    accountId: string;
+    workerId: string;
+  }): Promise<{ ok: true; setup: ThrellToolsDto } | { ok: false; error: string }> {
+    const r = await this.request({
+      apiKey: opts.apiKey,
+      path: `/accounts/${encodeURIComponent(opts.accountId)}/workers/${encodeURIComponent(opts.workerId)}/munin-setup`,
+      notFoundError: 'threll_worker_not_found',
+    });
+    if (!r.ok) return r;
+    const parsed = MuninSetupResponse.safeParse(r.json);
+    return parsed.success
+      ? { ok: true, setup: parsed.data }
+      : { ok: false, error: 'threll_setup_unreadable' };
+  }
+
+  async createMuninConnection(opts: {
+    apiKey: string;
+    accountId: string;
+    workerId: string;
+    muninOrgId: string;
+  }): Promise<{ ok: true; connection: ThrellMuninConnection } | { ok: false; error: string }> {
+    const r = await this.request({
+      apiKey: opts.apiKey,
+      path: `/accounts/${encodeURIComponent(opts.accountId)}/workers/${encodeURIComponent(opts.workerId)}/munin-connections`,
+      method: 'POST',
+      body: { muninOrgId: opts.muninOrgId },
+      notFoundError: 'threll_worker_not_found',
+    });
+    if (!r.ok) return r;
+    const parsed = MuninConnectionResponse.safeParse(r.json);
+    return parsed.success
+      ? { ok: true, connection: parsed.data }
+      : { ok: false, error: 'threll_setup_unreadable' };
+  }
+
+  async revokeMuninConnection(opts: {
+    apiKey: string;
+    accountId: string;
+    connectionId: string;
+  }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const r = await this.request({
+      apiKey: opts.apiKey,
+      path: `/accounts/${encodeURIComponent(opts.accountId)}/munin-connections/${encodeURIComponent(opts.connectionId)}`,
+      method: 'DELETE',
+      notFoundError: 'threll_connection_not_found',
+    });
+    return r.ok || r.error === 'threll_connection_not_found' ? { ok: true } : r;
   }
 
   async deleteWebhookSubscription(opts: {

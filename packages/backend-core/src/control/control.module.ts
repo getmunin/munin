@@ -80,6 +80,7 @@ import { SlackModule } from '../modules/slack/slack.module.ts';
 import { TeamsController } from './teams.controller.ts';
 import { TeamsModule } from '../modules/teams/teams.module.ts';
 import { ConnectorsController } from './connectors.controller.ts';
+import { ThrellSetupsController } from './threll-setups.controller.ts';
 import { ConnectorsModule } from '../modules/connectors/connectors.module.ts';
 import { ReviewController } from './review.controller.ts';
 import { ReviewModule } from '../modules/review/review.module.ts';
@@ -169,6 +170,7 @@ import { ReviewModule } from '../modules/review/review.module.ts';
     SlackController,
     TeamsController,
     ConnectorsController,
+    ThrellSetupsController,
   ],
   providers: [InvitationsService, SetupStateService, OrgLogoService, UsageBreakdownService],
 })

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { parseEnvBool, safeFetchCompat, SsrfBlockedError } from '@getmunin/core';
-import { stripTrailingSlashes } from '@getmunin/types';
+import { MAX_CUSTOMER_TOOLS, THRELL_CONFIRM_CODE_TOOL, stripTrailingSlashes } from '@getmunin/types';
 import type {
   ConnectorAdapter,
   ConnectorConfigFieldInfo,
@@ -13,7 +13,7 @@ import type {
 import { ConnectorVendorError, REQUEST_TIMEOUT_MS } from './http.ts';
 
 export const CUSTOM_MCP_VENDOR = 'custom-mcp';
-export const MAX_EXPOSED_TOOLS = 20;
+export const MAX_EXPOSED_TOOLS = MAX_CUSTOMER_TOOLS;
 
 const AllowedTools = z.preprocess(
   (value) => {
@@ -46,11 +46,32 @@ export const CustomMcpConfigInput = z.object({
   allowedTools: AllowedTools,
 });
 
+const StoredThrellLink = z.object({
+  accountId: z.string(),
+  accountName: z.string().nullable(),
+  workerId: z.string(),
+  workerName: z.string(),
+  remoteConnectionId: z.string(),
+  encryptedApiKey: z.string(),
+});
+
+export type ThrellLink = z.infer<typeof StoredThrellLink>;
+
 const StoredCustomMcpConfig = z.object({
   url: z.string(),
   encryptedBearerToken: z.string(),
   allowedTools: z.array(z.string()).default([]),
+  threll: StoredThrellLink.optional(),
 });
+
+export function readThrellLink(config: Record<string, unknown>): ThrellLink | null {
+  return StoredThrellLink.safeParse(config.threll).data ?? null;
+}
+
+export function withThrellConfirmTool(toolNames: readonly string[]): string[] {
+  const chosen = [...new Set(toolNames)].filter((name) => name !== THRELL_CONFIRM_CODE_TOOL);
+  return [...chosen.slice(0, MAX_EXPOSED_TOOLS - 1), THRELL_CONFIRM_CODE_TOOL];
+}
 
 export interface DiscoveredTool {
   name: string;
@@ -191,12 +212,24 @@ export class CustomMcpAdapter implements ConnectorAdapter, ToolCatalogAdapter {
         : prev?.success
           ? prev.data.allowedTools
           : parsed.allowedTools;
-    return { url: parsed.url, encryptedBearerToken, allowedTools };
+    const threll = prev?.success ? prev.data.threll : undefined;
+    return {
+      url: parsed.url,
+      encryptedBearerToken,
+      allowedTools: threll ? withThrellConfirmTool(allowedTools) : allowedTools,
+      ...(threll && { threll }),
+    };
   }
 
   publicConfig(stored: Record<string, unknown>): Record<string, unknown> {
     const parsed = StoredCustomMcpConfig.parse(stored);
-    return { url: parsed.url, allowedTools: parsed.allowedTools };
+    return {
+      url: parsed.url,
+      allowedTools: parsed.allowedTools,
+      ...(parsed.threll && {
+        threll: { workerId: parsed.threll.workerId, workerName: parsed.threll.workerName },
+      }),
+    };
   }
 
   async testConnection(ctx: ConnectorConnectionContext): Promise<ConnectorTestResult> {
@@ -228,7 +261,12 @@ export class CustomMcpAdapter implements ConnectorAdapter, ToolCatalogAdapter {
     toolNames: readonly string[],
   ): Record<string, unknown> {
     const config = StoredCustomMcpConfig.parse(stored);
-    return { ...config, allowedTools: [...new Set(toolNames)].slice(0, MAX_EXPOSED_TOOLS) };
+    return {
+      ...config,
+      allowedTools: config.threll
+        ? withThrellConfirmTool(toolNames)
+        : [...new Set(toolNames)].slice(0, MAX_EXPOSED_TOOLS),
+    };
   }
 }
 

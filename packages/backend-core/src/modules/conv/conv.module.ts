@@ -64,6 +64,7 @@ import { ThrellClientService } from './threll/threll-client.service.ts';
 import { ThrellAdapter } from './threll/threll-adapter.ts';
 import { ThrellAdminService } from './threll/threll-admin.service.ts';
 import { ThrellService } from './threll/threll.service.ts';
+import { ThrellSetupService } from './threll/threll-setup.service.ts';
 import { ThrellToolBridge } from './threll/threll-tool-bridge.ts';
 import { VoiceCallbackService } from './voice-callback.service.ts';
 import { VoiceCallbackTools } from './voice-callback.tools.ts';
@@ -139,6 +140,7 @@ import { RedactBackfillService } from './redact-backfill.service.ts';
     ThrellService,
     ThrellAdapter,
     ThrellAdminService,
+    ThrellSetupService,
     ThrellToolBridge,
     VoiceCallbackService,
     VoiceCallbackTools,
@@ -234,6 +236,7 @@ import { RedactBackfillService } from './redact-backfill.service.ts';
     ThrellService,
     ThrellAdapter,
     ThrellAdminService,
+    ThrellSetupService,
     ChannelAdminService,
     ChannelAdminTools,
     ChannelSourcesService,

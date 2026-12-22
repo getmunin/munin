@@ -1,5 +1,28 @@
 # @getmunin/docs-pages
 
+## 5.65.0
+
+### Patch Changes
+
+- 1852da4: The signed `X-Munin-Identity` assertion sent to custom MCP servers now says which conversation a call belongs to and who wrote the latest message. `conversation_id` and `channel` are set on every call made from a conversation. `sender_auth` (`pass` or `unknown`) and `sender_email` describe the customer's latest turn on channels that record a sender check.
+
+  A server that verifies customers itself can tie that verification to the conversation, and notice when someone else replies in an email thread: `email` still names the customer the thread belongs to, while `sender_email` names who actually wrote. When the identity is withheld, the conversation is still named but both sender claims are left out. Existing claims are unchanged.
+
+- ba1d85a: A custom MCP server can now ask the customer to verify who they are. When a tool result says `verification_required` and carries a link, Munin shows it as a button under the agent's reply in the chat widget and in email, and as a plain link in SMS and in the text part of an email. The label is written in the customer's language.
+
+  The link is only used when it is `https` on the same host as the connection, and it is kept out of what the model reads. A reply that waits for approval keeps its button. The inbox shows that the draft has one, and a draft whose link has expired can no longer be sent.
+
+- 1e1c9e1: A custom MCP server can tell Munin that the customer has finished verifying, and the agent answers the original question without waiting for a new message. The identity assertion carries a `verification_callback` token for the conversation, valid for 48 hours. The server sends it to `POST /v1/public/connectors/verification-finished` once the customer is verified.
+
+  Munin adds a note to the conversation, reopens it if it was closed, and lets the agent look the question up again. The server's tool still decides whether the customer is verified. A repeated callback does nothing. Drafts, handover and conversations a person has taken over work as before. New event: `conversation.verification_finished`.
+
+- Updated dependencies [1852da4]
+- Updated dependencies [2c9317e]
+- Updated dependencies [ba1d85a]
+- Updated dependencies [1e1c9e1]
+  - @getmunin/backend-core@5.65.0
+  - @getmunin/types@5.65.0
+
 ## 5.64.0
 
 ### Patch Changes

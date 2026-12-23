@@ -7,6 +7,7 @@ import { buildApiKey, hashSecret, keyPrefix } from '@getmunin/core';
 import { createDb, runMigrations, schema } from '@getmunin/db';
 import { sql } from 'drizzle-orm';
 import { AppModule } from '../../app.module.ts';
+import { PROVIDER_FAILURE_LIMIT, PROVIDER_TIMED_RETRIES } from './curator-jobs.service.ts';
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const skipReason = TEST_URL
@@ -363,6 +364,52 @@ const skipReason = TEST_URL
     const failBody = fail.body as { status: string; attempts: number };
     expect(failBody.status).toBe('failed_retryable');
     expect(failBody.attempts).toBe(0);
+  });
+
+  async function failWithOutage(jobId: string) {
+    const res = await call(`/v1/curator/jobs/${jobId}/fail`, {
+      method: 'POST',
+      body: {
+        error: 'provider returned 504: stream timeout',
+        retryable: true,
+        code: 'provider_unavailable',
+      },
+    });
+    return res.body as { status: string; attempts: number; nextAttemptAt: string };
+  }
+
+  it('retries a provider outage on a timer without spending an attempt', async () => {
+    const enq = await call('/v1/curator/jobs', {
+      method: 'POST',
+      body: { jobUri: 'skill://kb/review-content', userPrompt: 'outage' },
+    });
+    const job = (enq.body as { job: { id: string } }).job;
+    await call('/v1/curator/jobs/claim', { method: 'POST', body: { holder: 'sidecar-test' } });
+
+    const failed = await failWithOutage(job.id);
+    expect(failed.status).toBe('pending');
+    expect(failed.attempts).toBe(0);
+    const delay = new Date(failed.nextAttemptAt).getTime() - Date.now();
+    expect(delay).toBeGreaterThan(110_000);
+    expect(delay).toBeLessThanOrEqual(240_000);
+  });
+
+  it('parks a job after its timed outage retries and drops it at the failure limit', async () => {
+    const enq = await call('/v1/curator/jobs', {
+      method: 'POST',
+      body: { jobUri: 'skill://kb/review-content', userPrompt: 'always times out' },
+    });
+    const job = (enq.body as { job: { id: string } }).job;
+
+    const statuses: string[] = [];
+    for (let i = 0; i < PROVIDER_FAILURE_LIMIT; i++) {
+      statuses.push((await failWithOutage(job.id)).status);
+    }
+    expect(statuses.slice(0, PROVIDER_TIMED_RETRIES)).toEqual(
+      Array<string>(PROVIDER_TIMED_RETRIES).fill('pending'),
+    );
+    expect(statuses.slice(PROVIDER_TIMED_RETRIES, -1).every((s) => s === 'failed_retryable')).toBe(true);
+    expect(statuses.at(-1)).toBe('dead');
   });
 
   it('still lets a job die once its own attempts are exhausted', async () => {

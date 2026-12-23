@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ProviderError,
   affectsProviderHealth,
+  isTransientProviderCode,
   parseRetryAfterMs,
   rateLimitRetryDelayMs,
 } from './transport.ts';
@@ -61,6 +62,20 @@ describe('ProviderError context-length classification', () => {
     expect(new ProviderError('provider returned 400: invalid tool schema', 400).code).toBe(
       'provider_other',
     );
+  });
+
+  it.each([408, 500, 502, 503, 504, 529])('classifies %i as provider_unavailable', (status) => {
+    expect(new ProviderError(`provider returned ${status}: stream timeout`, status).code).toBe(
+      'provider_unavailable',
+    );
+  });
+
+  it('treats only outages and rate limits as transient', () => {
+    expect(isTransientProviderCode('provider_unavailable')).toBe(true);
+    expect(isTransientProviderCode('provider_rate_limit')).toBe(true);
+    expect(isTransientProviderCode('provider_auth')).toBe(false);
+    expect(isTransientProviderCode('provider_model_not_found')).toBe(false);
+    expect(isTransientProviderCode('provider_other')).toBe(false);
   });
 
   it('does not count a context overflow against provider health', () => {

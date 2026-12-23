@@ -2031,6 +2031,7 @@ export const curatorJobs = pgTable(
     lastError: text('last_error'),
     lastErrorCode: varchar('last_error_code', { length: 64 }),
     failedStep: varchar('failed_step', { length: 64 }),
+    providerFailures: integer('provider_failures').notNull().default(0),
     lastReplyText: text('last_reply_text'),
     lastToolCalls: integer('last_tool_calls'),
     lastTotalTokens: integer('last_total_tokens'),

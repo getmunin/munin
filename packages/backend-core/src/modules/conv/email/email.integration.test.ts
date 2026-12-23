@@ -434,13 +434,47 @@ class StubImapFetcher implements ImapFetcher {
 
       const alerts = await channelAlerts(channel.id);
       expect(alerts).toHaveLength(1);
-      expect(alerts[0]!.occurrenceCount).toBe(5);
+      expect(alerts[0]!.occurrenceCount).toBe(3);
       expect(alerts[0]!.metadata).toMatchObject({
         failureKind: 'permanent',
         attemptCount: 5,
         threshold: 5,
       });
       expect((alerts[0]!.metadata as { deactivatedAt?: string }).deactivatedAt).toBeDefined();
+    } finally {
+      emailAdapter.setFetcher(original);
+      await restoreChannel(channel.id);
+    }
+  }, 30_000);
+
+  it('does not alert on a rejected login until the third in a row', async () => {
+    const channel = await imapChannel();
+    const original = emailAdapter['fetcher'];
+    const rejecting = failingFetcher(
+      Object.assign(new Error('Command failed'), { authenticationFailed: true }),
+    );
+
+    try {
+      emailAdapter.setFetcher(rejecting);
+      await inboundWorker.tick();
+      await inboundWorker.tick();
+      expect((await pollState(channel.id)).consecutiveFailures).toBe(2);
+      expect(await channelAlerts(channel.id)).toHaveLength(0);
+
+      emailAdapter.setFetcher(original);
+      await clearBackoff(channel.id);
+      await inboundWorker.tick();
+      expect((await pollState(channel.id)).consecutiveFailures).toBe(0);
+      expect(await channelAlerts(channel.id)).toHaveLength(0);
+
+      emailAdapter.setFetcher(rejecting);
+      for (let i = 0; i < 3; i++) {
+        await inboundWorker.tick();
+        await clearBackoff(channel.id);
+      }
+      const alerts = await channelAlerts(channel.id);
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]!.metadata).toMatchObject({ failureKind: 'permanent', attemptCount: 3 });
     } finally {
       emailAdapter.setFetcher(original);
       await restoreChannel(channel.id);

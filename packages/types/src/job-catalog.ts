@@ -121,13 +121,74 @@ export const TOOLS_BY_URI: ReadonlyMap<string, readonly string[]> = new Map([
   ],
 ]);
 
-export function allowedToolsFor(uri: string): readonly string[] | undefined {
-  return TOOLS_BY_URI.get(uri);
+const CONVERSATION_LIST_URIS: ReadonlySet<string> = new Set(['skill://kb/review-content']);
+
+function scopedConversationIds(uri: string, payload: unknown): readonly string[] | null {
+  if (!CONVERSATION_LIST_URIS.has(uri)) return null;
+  const ids = payloadRecord(payload).conversationIds;
+  if (!Array.isArray(ids)) return null;
+  return ids.filter((id): id is string => typeof id === 'string' && id.length > 0);
 }
 
-export type PinnedToolArgs = Readonly<Record<string, Readonly<Record<string, string>>>>;
+export function allowedToolsFor(uri: string, payload?: unknown): readonly string[] | undefined {
+  const tools = TOOLS_BY_URI.get(uri);
+  if (!tools || scopedConversationIds(uri, payload) === null) return tools;
+  return tools.filter((tool) => tool !== 'conv_list_conversations');
+}
 
-export const PAYLOAD_BOUND_ARGS_BY_URI: ReadonlyMap<string, PinnedToolArgs> = new Map<string, PinnedToolArgs>([
+export interface PrefetchedToolCall {
+  name: string;
+  args: Record<string, unknown>;
+}
+
+export function prefetchCallsFor(uri: string, payload: unknown): PrefetchedToolCall[] {
+  const readConversation = (id: string): PrefetchedToolCall => ({
+    name: 'conv_get_conversation',
+    args: { id },
+  });
+  const conversationId = payloadRecord(payload).conversationId;
+  const own =
+    typeof conversationId === 'string' && conversationId.length > 0
+      ? [readConversation(conversationId)]
+      : [];
+  switch (uri) {
+    case 'skill://crm/extract-contact-from-message':
+      return own;
+    case 'skill://conv/set-topic-and-title':
+      return own.length > 0 ? [...own, { name: 'conv_list_topics', args: {} }] : [];
+    default:
+      return (scopedConversationIds(uri, payload) ?? []).map(readConversation);
+  }
+}
+
+export function finishAfterToolsFor(
+  uri: string,
+  conversation?: { subject?: string | null; topicId?: string | null } | null,
+): readonly string[] {
+  switch (uri) {
+    case 'skill://crm/extract-contact-from-message':
+      return ['crm_apply_conversation_identity'];
+    case 'skill://conv/set-topic-and-title':
+      return [
+        ...(conversation?.topicId ? [] : ['conv_set_topic']),
+        ...(conversation?.subject ? [] : ['conv_set_subject']),
+      ];
+    default:
+      return [];
+  }
+}
+
+function payloadRecord(payload: unknown): Record<string, unknown> {
+  return payload !== null && typeof payload === 'object' ? { ...payload } : {};
+}
+
+export type PinnedToolArgs = Readonly<
+  Record<string, Readonly<Record<string, string | readonly string[]>>>
+>;
+
+type PayloadBoundArgs = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+export const PAYLOAD_BOUND_ARGS_BY_URI: ReadonlyMap<string, PayloadBoundArgs> = new Map<string, PayloadBoundArgs>([
   [
     'skill://crm/extract-contact-from-message',
     {
@@ -158,10 +219,11 @@ export type PinnedToolArgsResolution =
   | { ok: false; missing: string };
 
 export function pinnedToolArgsFor(uri: string, payload: unknown): PinnedToolArgsResolution {
+  const scopedIds = scopedConversationIds(uri, payload);
+  if (scopedIds) return { ok: true, pinned: { conv_get_conversation: { id: scopedIds } } };
   const bindings = PAYLOAD_BOUND_ARGS_BY_URI.get(uri);
   if (!bindings) return { ok: true, pinned: undefined };
-  const source: Record<string, unknown> =
-    payload !== null && typeof payload === 'object' ? { ...payload } : {};
+  const source = payloadRecord(payload);
   const pinned: Record<string, Record<string, string>> = {};
   for (const [tool, args] of Object.entries(bindings)) {
     const values: Record<string, string> = {};

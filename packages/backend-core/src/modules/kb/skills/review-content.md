@@ -13,7 +13,7 @@ This skill walks through one pass. It supports three modes, and the prompt tells
 
 - **Gap mode** — the prompt says *"Gap mode"* and names a single `conversationId`. A human answered something the agent could not, so the answer is knowledge the KB is missing. Skip Step 1 entirely, go straight to `conv_get_conversation(<id>)`, and apply Steps 2–5 to that one conversation. This fires on every `conversation.handover_resolved` event that did not come from an approved draft.
 - **Delta mode** — the prompt says *"Delta mode"* and names a draft message and a sent message. The agent wrote a reply, a human changed it, and **the change is the signal — not the reply**. See *Delta mode* below; it replaces Steps 2–3.
-- **Batch mode** (no `conversationId` in the prompt) — run Steps 1–6 over the last 7 days of resolved handovers. Used as a weekly safety-net sweep to catch anything missed while the sidecar was offline, and for ad-hoc operator-initiated runs.
+- **Batch mode** — anything else. If the prompt lists the conversations to review, those are the whole scope: skip Step 1 and run Steps 2–5 on exactly that list. The weekly safety-net sweep works this way. It only names conversations where a person answered in the last 7 days and no pass has reviewed that answer yet, and it does not run at all when there are none. If the prompt names no conversations (an ad-hoc run an operator asked for), run Steps 1–6 over the last 7 days of resolved handovers.
 
 **A draft the human sent unchanged never reaches you.** In `draft_only` mode every reply passes through a human, so a resolved handover is the normal path there rather than a signal. The backend compares the sent body against the draft it came from and only queues a pass when they differ — an unedited approved draft is positive evidence the KB *already* covered the question, so curating it would propose a document from information the KB just supplied. Don't go looking for those conversations in batch mode either.
 
@@ -53,7 +53,7 @@ Run it a second time with `status: "open"` if you also want conversations a huma
 Two things the filters can't tell you, so check them yourself in Step 2:
 
 - `handoverResolvedAt` is stamped when the handover clears. It is null for anything resolved before this field shipped, so old conversations won't appear under `handover: "resolved"` at all.
-- A resolved handover is not proof a *human* typed the answer — an admin agent clears the flag the same way. Read the messages.
+- A resolved handover is not proof a *human* typed the answer. An admin agent clears the flag the same way, and so does closing a conversation nobody replied to. Read the messages, and file nothing from a conversation without an answer.
 
 ## Step 2 — read each pair
 

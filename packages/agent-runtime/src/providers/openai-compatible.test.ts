@@ -101,27 +101,28 @@ describe('openAiCompatibleProvider request body', () => {
   });
 });
 
-describe('openAiCompatibleProvider rate-limit retries', () => {
+describe('openAiCompatibleProvider retries', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
   function stubSafeFetchSequence(
-    responses: Array<{ status: number; body: unknown; retryAfter?: string }>,
+    responses: Array<{ status: number; body: unknown; retryAfter?: string; delayMs?: number }>,
   ): ReturnType<typeof vi.fn> {
     let call = 0;
-    const fn = vi.fn(() => {
+    const fn = vi.fn(async () => {
       const out = responses[Math.min(call, responses.length - 1)]!;
       call += 1;
-      return Promise.resolve({
+      if (out.delayMs) await new Promise((resolve) => setTimeout(resolve, out.delayMs));
+      return {
         ok: out.status >= 200 && out.status < 300,
         status: out.status,
         headers: { get: (name: string) => (name === 'retry-after' ? (out.retryAfter ?? null) : null) },
         json: () => Promise.resolve(out.body),
         text: () =>
           Promise.resolve(typeof out.body === 'string' ? out.body : JSON.stringify(out.body)),
-      });
+      };
     });
     vi.spyOn(core, 'safeFetch').mockImplementation(fn as unknown as typeof core.safeFetch);
     return fn;
@@ -171,7 +172,45 @@ describe('openAiCompatibleProvider rate-limit retries', () => {
     expect(fetchStub).toHaveBeenCalledTimes(5);
   });
 
-  it('does not retry a non-429 failure', async () => {
+  it.each([502, 503, 504])('retries a quick %i and resolves', async (status) => {
+    vi.useFakeTimers();
+    const fetchStub = stubSafeFetchSequence([
+      { status, body: 'stream timeout' },
+      { status: 200, body: okBody },
+    ]);
+
+    const pending = call();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    await expect(pending).resolves.toMatchObject({ finishReason: 'stop' });
+    expect(fetchStub).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up on a gateway error after two retries', async () => {
+    vi.useFakeTimers();
+    const fetchStub = stubSafeFetchSequence([{ status: 503, body: 'unavailable' }]);
+
+    const pending = call().catch((err: unknown) => err);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(await pending).toMatchObject({ code: 'provider_unavailable', status: 503 });
+    expect(fetchStub).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not repeat a 504 that took over a minute, so a job stays inside its lease', async () => {
+    vi.useFakeTimers();
+    const fetchStub = stubSafeFetchSequence([
+      { status: 504, body: 'stream timeout', delayMs: 61_000 },
+    ]);
+
+    const pending = call().catch((err: unknown) => err);
+    await vi.advanceTimersByTimeAsync(300_000);
+
+    expect(await pending).toMatchObject({ code: 'provider_unavailable', status: 504 });
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a rejected key', async () => {
     const fetchStub = stubSafeFetchSequence([{ status: 401, body: { error: 'User not found.' } }]);
 
     const err = await call().catch((e: unknown) => e);

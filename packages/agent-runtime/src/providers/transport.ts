@@ -3,21 +3,38 @@ import { redactQueryParams, safeFetch } from '@getmunin/core';
 const RATE_LIMIT_MAX_RETRIES = 4;
 const RATE_LIMIT_BASE_DELAY_MS = 500;
 const RATE_LIMIT_MAX_DELAY_MS = 15_000;
+const GATEWAY_MAX_RETRIES = 2;
+const GATEWAY_RETRY_WINDOW_MS = 60_000;
+const GATEWAY_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
 
-export async function postJsonWithRateLimitRetry(args: {
+export async function postJsonWithRetry(args: {
   url: string;
   headers: Record<string, string>;
   body: string;
   abortSignal?: AbortSignal;
 }): Promise<Awaited<ReturnType<typeof safeFetch>>> {
-  for (let attempt = 0; ; attempt++) {
+  const startedAt = Date.now();
+  let rateLimitRetries = 0;
+  let gatewayRetries = 0;
+  for (;;) {
     const res = await safeFetch(args.url, {
       method: 'POST',
       headers: args.headers,
       body: args.body,
       signal: args.abortSignal,
     });
-    if (res.status !== 429 || attempt >= RATE_LIMIT_MAX_RETRIES) return res;
+    let attempt: number;
+    if (res.status === 429 && rateLimitRetries < RATE_LIMIT_MAX_RETRIES) {
+      attempt = rateLimitRetries++;
+    } else if (
+      GATEWAY_STATUSES.has(res.status) &&
+      gatewayRetries < GATEWAY_MAX_RETRIES &&
+      Date.now() - startedAt < GATEWAY_RETRY_WINDOW_MS
+    ) {
+      attempt = gatewayRetries++;
+    } else {
+      return res;
+    }
     const retryAfter = res.headers.get('retry-after');
     await res.body?.cancel().catch(() => undefined);
     await sleep(rateLimitRetryDelayMs(retryAfter, attempt), args.abortSignal);
@@ -71,7 +88,19 @@ export type ProviderErrorCode =
   | 'provider_rate_limit'
   | 'provider_model_not_found'
   | 'provider_context_length'
+  | 'provider_unavailable'
   | 'provider_other';
+
+const UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([408, 500, 502, 503, 504, 529]);
+
+const TRANSIENT_CODES: ReadonlySet<string> = new Set<ProviderErrorCode>([
+  'provider_unavailable',
+  'provider_rate_limit',
+]);
+
+export function isTransientProviderCode(code: string): boolean {
+  return TRANSIENT_CODES.has(code);
+}
 
 const CONTEXT_LENGTH_PATTERN =
   /context[_ ]length|context window|maximum context|prompt is too long|input length .*exceeds|too many (?:input )?tokens/i;
@@ -105,6 +134,7 @@ function classifyByStatus(status: number, message: string): ProviderErrorCode {
   if (status === 404 && /not[_ ]?found|model/i.test(message)) {
     return 'provider_model_not_found';
   }
+  if (UNAVAILABLE_STATUSES.has(status)) return 'provider_unavailable';
   return 'provider_other';
 }
 

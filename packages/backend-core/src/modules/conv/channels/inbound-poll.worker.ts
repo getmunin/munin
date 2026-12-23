@@ -27,6 +27,7 @@ const POLL_INTERVAL_MS = parseEnvInt({
 });
 
 const AUTO_DEACTIVATE_THRESHOLD = 5;
+const PERMANENT_ALERT_AFTER_FAILURES = 3;
 const MAX_BACKOFF_MS = 15 * 60_000;
 const TRANSIENT_ALERT_AFTER_MS = 5 * 60_000;
 
@@ -203,6 +204,7 @@ export class InboundPollWorker implements OnModuleInit, OnModuleDestroy {
         });
 
       if (kind === 'transient' && candidate.failingForMs < TRANSIENT_ALERT_AFTER_MS) return;
+      if (kind === 'permanent' && failures < PERMANENT_ALERT_AFTER_FAILURES) return;
 
       const result = await this.alerts.openAlert({
         source: 'channel_inbound',

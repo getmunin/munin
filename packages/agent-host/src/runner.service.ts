@@ -222,6 +222,7 @@ interface PerConfigRunner {
 interface CuratorWorker {
   onPending(event: CuratorJobPendingBusEvent): void;
   onConnected(): void;
+  wake(reason: string): void;
   stop(): Promise<void>;
 }
 
@@ -369,6 +370,26 @@ export class AgentHostRunner
 
     for (const runner of this.runners.values()) {
       runner.sweeper.sweep();
+    }
+
+    await this.wakeProviderRetries();
+  }
+
+  private async wakeProviderRetries(): Promise<void> {
+    let due: Set<string>;
+    try {
+      due = new Set(
+        await runWithServiceContext(this.db, '_reconcile', () =>
+          this.health.listOrgsDueForProviderRetry(),
+        ),
+      );
+    } catch (err) {
+      this.logger.warn(`reconcile: failed to list due provider retries: ${describe(err)}`);
+      return;
+    }
+    if (due.size === 0) return;
+    for (const runner of this.runners.values()) {
+      if (due.has(runner.orgId)) runner.curatorWorker.wake('provider retry due');
     }
   }
 
@@ -980,6 +1001,10 @@ export class AgentHostRunner
       onConnected() {
         if (stopped) return;
         scheduleDrain('realtime connected');
+      },
+      wake(reason) {
+        if (stopped) return;
+        scheduleDrain(reason);
       },
       async stop() {
         stopped = true;

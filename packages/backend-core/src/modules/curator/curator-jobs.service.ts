@@ -8,6 +8,7 @@ import {
   SsrfBlockedError,
   WebhookDispatcher,
 } from '@getmunin/core';
+import { isTransientProviderCode } from '@getmunin/agent-runtime';
 import {
   KNOWN_SKILL_URIS,
   KNOWN_TASK_URIS,
@@ -26,6 +27,27 @@ export const CURATOR_JOB_STATUSES = [
 export type CuratorJobStatus = (typeof CURATOR_JOB_STATUSES)[number];
 
 const BACKOFF_BASE_MS = 30_000;
+const PROVIDER_RETRY_BASE_MS = 2 * 60_000;
+const PROVIDER_RETRY_MAX_MS = 30 * 60_000;
+export const PROVIDER_TIMED_RETRIES = 8;
+export const PROVIDER_FAILURE_LIMIT = 12;
+
+export function providerRetryDelayMs(
+  providerFailures: number,
+  random: () => number = Math.random,
+): number {
+  const base = Math.min(
+    PROVIDER_RETRY_BASE_MS * 2 ** Math.max(0, providerFailures - 1),
+    PROVIDER_RETRY_MAX_MS,
+  );
+  return Math.round(base * (1 + random()));
+}
+
+function providerFailureStatus(transient: boolean, providerFailures: number): CuratorJobStatus {
+  if (!transient) return 'failed_retryable';
+  if (providerFailures >= PROVIDER_FAILURE_LIMIT) return 'dead';
+  return providerFailures <= PROVIDER_TIMED_RETRIES ? 'pending' : 'failed_retryable';
+}
 
 export function jitteredBackoffMs(attempts: number, random: () => number = Math.random): number {
   const base = BACKOFF_BASE_MS * Math.pow(2, Math.max(0, attempts - 1));
@@ -254,23 +276,28 @@ export class CuratorJobsService {
     const retryable = input.retryable !== false;
     const reachedMax = current.attempts >= current.maxAttempts;
     const providerError = typeof input.code === 'string' && input.code.startsWith('provider_');
+    const transient = providerError && isTransientProviderCode(input.code ?? '');
+    const providerFailures = current.providerFailures + (transient ? 1 : 0);
     const status: CuratorJobStatus = !retryable
       ? 'failed'
       : providerError
-        ? 'failed_retryable'
+        ? providerFailureStatus(transient, providerFailures)
         : reachedMax
           ? 'dead'
           : 'pending';
-    const backoffMs = jitteredBackoffMs(current.attempts);
+    const backoffMs = transient
+      ? providerRetryDelayMs(providerFailures)
+      : jitteredBackoffMs(current.attempts);
     const nextAt = status === 'pending' ? new Date(Date.now() + backoffMs) : current.nextAttemptAt;
     const attempts =
-      status === 'failed_retryable' ? Math.max(0, current.attempts - 1) : current.attempts;
+      retryable && providerError ? Math.max(0, current.attempts - 1) : current.attempts;
 
     const [row] = await ctx.db
       .update(schema.curatorJobs)
       .set({
         status,
         attempts,
+        providerFailures,
         nextAttemptAt: nextAt,
         leaseExpiresAt: null,
         leaseHolder: null,
@@ -428,6 +455,7 @@ function rowFromSql(raw: Record<string, unknown>): Row {
     priority: Number(raw.priority),
     attempts: Number(raw.attempts),
     maxAttempts: Number(raw.max_attempts),
+    providerFailures: Number(raw.provider_failures ?? 0),
     nextAttemptAt: raw.next_attempt_at as Date,
     leaseExpiresAt: (raw.lease_expires_at as Date | null) ?? null,
     leaseHolder: (raw.lease_holder as string | null) ?? null,

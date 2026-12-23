@@ -32,6 +32,7 @@ export {
   classifyProviderError,
   type ProviderErrorCode,
   type ProviderErrorClassification,
+  isTransientProviderCode,
 } from './providers/transport.ts';
 export { createStubProvider, type StubProviderHandle, type StubScript } from './providers/stub.ts';
 export { mcpToolsToChatTools, flattenToolResult } from './mcp-tool-translation.ts';

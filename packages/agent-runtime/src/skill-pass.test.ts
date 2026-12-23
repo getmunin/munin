@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { runSkillPass, withAllowedTools, withPinnedArgs, type SkillReader } from './skill-pass.ts';
+import { createStubProvider } from './providers/stub.ts';
 import type {
   ChatMessage,
   McpTool,
@@ -307,5 +308,186 @@ describe('runSkillPass', () => {
     });
     expect(result.ok).toBe(true);
     expect(seen[0]?.find((m) => m.role === 'user')?.images).toBeUndefined();
+  });
+});
+
+describe('a skill pass with prefetched reads and finishing writes', () => {
+  const tool = (name: string): McpTool => ({
+    name,
+    description: name,
+    inputSchema: { type: 'object', properties: {} },
+  });
+  const text = (value: unknown): McpToolResult => ({
+    content: [{ type: 'text', text: JSON.stringify(value) }],
+  });
+  const usage = { prompt_tokens: 900, completion_tokens: 100, total_tokens: 1_000 };
+  const calls = (...named: Array<[string, Record<string, unknown>]>): ProviderResponse => ({
+    message: {
+      role: 'assistant',
+      content: null,
+      tool_calls: named.map(([name, args], index) => ({
+        id: `c${index}`,
+        type: 'function',
+        function: { name, arguments: JSON.stringify(args) },
+      })),
+    },
+    finishReason: 'tool_calls',
+    usage,
+  });
+  const done: ProviderResponse = {
+    message: { role: 'assistant', content: 'done' },
+    finishReason: 'stop',
+    usage,
+  };
+
+  function run(
+    responses: ProviderResponse[],
+    results: (name: string, args: Record<string, unknown>) => McpToolResult = (name) =>
+      name === 'conv_get_conversation'
+        ? text({ id: 'ccv_1', subject: null, messages: [{ id: 'm1', authorType: 'end_user', body: 'I was charged twice', seenAt: null }] })
+        : text({ ok: true }),
+    overrides: Partial<Parameters<typeof runSkillPass>[0]> = {},
+  ) {
+    const stub = createStubProvider({ responses });
+    const callTool = vi.fn((name: string, args: Record<string, unknown>) =>
+      Promise.resolve(results(name, args)),
+    );
+    const names = [
+      'conv_get_conversation',
+      'conv_list_topics',
+      'conv_create_topic',
+      'conv_set_topic',
+      'conv_set_subject',
+    ];
+    const result = runSkillPass({
+      mcp: { listTools: () => Promise.resolve(names.map(tool)), callTool },
+      skills: { readSkill: () => Promise.resolve('# skill body') },
+      providerBaseUrl: 'https://llm.example.com',
+      providerApiKey: 'k',
+      model: 'm',
+      skillUri: 'skill://conv/set-topic-and-title',
+      userPrompt: 'title this conversation',
+      providerImpl: stub.provider,
+      allowedTools: names,
+      prefetch: [
+        { name: 'conv_get_conversation', args: { id: 'ccv_1' } },
+        { name: 'conv_list_topics', args: {} },
+      ],
+      finishAfterTools: ['conv_set_topic', 'conv_set_subject'],
+      logger: { info: () => {}, warn: () => {}, error: () => {} },
+      ...overrides,
+    });
+    return { result, stub, callTool };
+  }
+
+  it('finishes in one model call when both writes come in the same turn', async () => {
+    const { result, stub } = run([
+      calls(['conv_set_topic', { topicId: 't' }], ['conv_set_subject', { subject: 's' }]),
+    ]);
+    expect(await result).toMatchObject({ ok: true, finishReason: 'stop', totalTokens: 1_000 });
+    expect(stub.calls).toHaveLength(1);
+    const turn = stub.calls[0]?.messages.find((m) => m.role === 'user')?.content ?? '';
+    expect(turn).toContain('title this conversation');
+    expect(turn).toContain('<tool_result tool="conv_get_conversation"><data>');
+    expect(turn).toContain('I was charged twice');
+    expect(turn).not.toContain('seenAt');
+  });
+
+  it('waits for the second write when the model makes one write per turn', async () => {
+    const { result, stub, callTool } = run([
+      calls(['conv_set_topic', { topicId: 't' }]),
+      calls(['conv_set_subject', { subject: 's' }]),
+    ]);
+    expect((await result).ok).toBe(true);
+    expect(stub.calls).toHaveLength(2);
+    expect(callTool).toHaveBeenCalledWith('conv_set_subject', { subject: 's' });
+  });
+
+  it('lets the model file under a topic it had to create first', async () => {
+    const { result, stub, callTool } = run([
+      calls(['conv_create_topic', { name: 'Billing' }], ['conv_set_subject', { subject: 's' }]),
+      calls(['conv_set_topic', { topicId: 'new' }]),
+    ]);
+    expect((await result).ok).toBe(true);
+    expect(stub.calls).toHaveLength(2);
+    expect(callTool).toHaveBeenLastCalledWith('conv_set_topic', { topicId: 'new' });
+  });
+
+  it('gives the model another turn when a finishing write is refused', async () => {
+    let refused = false;
+    const { result, stub } = run(
+      [
+        calls(['conv_set_topic', { topicId: 'bad' }], ['conv_set_subject', { subject: 's' }]),
+        calls(['conv_set_topic', { topicId: 'good' }]),
+      ],
+      (name, args) => {
+        if (name === 'conv_set_topic' && args.topicId === 'bad') {
+          refused = true;
+          return { ...text({ error: 'no such topic' }), isError: true };
+        }
+        return text({ messages: [] });
+      },
+    );
+    expect((await result).ok).toBe(true);
+    expect(refused).toBe(true);
+    expect(stub.calls).toHaveLength(2);
+  });
+
+  it('leaves a failed prefetch out so the model can read it itself', async () => {
+    const { result, stub } = run([done], (name) =>
+      name === 'conv_get_conversation' ? { ...text('boom'), isError: true } : text([]),
+    );
+    expect((await result).ok).toBe(true);
+    const turn = stub.calls[0]?.messages.find((m) => m.role === 'user')?.content ?? '';
+    expect(turn).not.toContain('boom');
+    expect(turn).toContain('<tool_result tool="conv_list_topics">');
+  });
+
+  it('keeps the prefetched conversation when it retries without images', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: { get: () => '3' },
+          arrayBuffer: () => Promise.resolve(new Uint8Array([1, 2, 3]).buffer),
+        }),
+      ),
+    );
+    const turns: ChatMessage[] = [];
+    try {
+      const { result } = run([], undefined, {
+        model: 'text-only-model',
+        userPromptAttachments: [
+          { mime: 'image/png', url: 'https://assets.example.com/a.png', name: 'a.png' },
+        ],
+        providerImpl: ({ messages }) => {
+          const user = messages.find((m) => m.role === 'user');
+          if (user) turns.push({ ...user });
+          return turns.length === 1
+            ? Promise.reject(Object.assign(new Error('no vision'), { status: 400 }))
+            : Promise.resolve(done);
+        },
+      });
+      expect((await result).ok).toBe(true);
+      expect(turns[0]?.images).toHaveLength(1);
+      expect(turns[1]?.images).toBeUndefined();
+      expect(turns[1]?.content?.match(/I was charged twice/g)).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('withPinnedArgs accepts any id on a pinned list and refuses the rest', async () => {
+    const callTool = vi.fn(() => Promise.resolve(text({})));
+    const handle = withPinnedArgs(
+      { listTools: () => Promise.resolve([]), callTool },
+      { conv_get_conversation: { id: ['ccv_1', 'ccv_2'] } },
+    );
+    expect((await handle.callTool('conv_get_conversation', { id: 'ccv_2' })).isError).toBeFalsy();
+    expect((await handle.callTool('conv_get_conversation', { id: 'ccv_3' })).isError).toBe(true);
+    expect((await handle.callTool('conv_get_conversation', {})).isError).toBe(true);
+    expect(callTool).toHaveBeenCalledTimes(1);
   });
 });

@@ -18,7 +18,9 @@ You have very little to go on (usually just the first message), and that's fine.
 4. **Create a topic only when confident** none of the existing ones fit *and* the theme is unmistakable. Otherwise leave the topic unset.
 5. **Set the topic** with `conv_set_topic` (skip this call if you decided to leave it unset).
 6. **Set a title** with `conv_set_subject` — but **only if the conversation's `subject` is currently empty.** If it already has one (email threads always do), leave it. Write it **in the language the customer wrote in**, not in English.
-7. **Stop.** At most one `conv_set_topic` and at most one `conv_set_subject`, then finish. No prose reply.
+7. **Make both writes in the same turn**, then **stop.** At most one `conv_set_topic` and at most one `conv_set_subject`, then finish. No prose reply.
+
+If the results of `conv_get_conversation` and `conv_list_topics` are already in your context, use them and skip straight to choosing. Reading them again tells you nothing new.
 
 ## Step 1 — read the conversation
 

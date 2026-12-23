@@ -4,8 +4,10 @@ import {
   PAYLOAD_BOUND_ARGS_BY_URI,
   TOOLS_BY_URI,
   allowedToolsFor,
+  finishAfterToolsFor,
   jobKindOf,
   pinnedToolArgsFor,
+  prefetchCallsFor,
   priorityFor,
   tierFor,
 } from './job-catalog.ts';
@@ -133,6 +135,73 @@ describe('pinnedToolArgsFor', () => {
         .map((tool) => `${uri} -> ${tool}`),
     );
     expect(stray).toEqual([]);
+  });
+});
+
+describe('a curation pass scoped to listed conversations', () => {
+  const uri = 'skill://kb/review-content';
+  const payload = { conversationIds: ['ccv_1', 'ccv_2'] };
+
+  it('cannot list conversations or read one that is not on the list', () => {
+    expect(allowedToolsFor(uri, payload)).not.toContain('conv_list_conversations');
+    expect(allowedToolsFor(uri, payload)).toContain('conv_get_conversation');
+    expect(pinnedToolArgsFor(uri, payload)).toEqual({
+      ok: true,
+      pinned: { conv_get_conversation: { id: ['ccv_1', 'ccv_2'] } },
+    });
+  });
+
+  it('reads every listed conversation up front', () => {
+    expect(prefetchCallsFor(uri, payload)).toEqual([
+      { name: 'conv_get_conversation', args: { id: 'ccv_1' } },
+      { name: 'conv_get_conversation', args: { id: 'ccv_2' } },
+    ]);
+  });
+
+  it('keeps the full tool list for runs that name no conversation list', () => {
+    expect(allowedToolsFor(uri, { conversationId: 'ccv_1' })).toEqual(allowedToolsFor(uri));
+    expect(prefetchCallsFor(uri, { conversationId: 'ccv_1', proposalId: 'oprp_1' })).toEqual([]);
+  });
+
+  it('ignores a conversation list on a skill that does not take one', () => {
+    expect(allowedToolsFor('skill://crm/clean-contact-data', payload)).toEqual(
+      allowedToolsFor('skill://crm/clean-contact-data'),
+    );
+  });
+});
+
+describe('single-call jobs', () => {
+  it('prefetch only tools the same skill is allowed to call', () => {
+    const payload = { conversationId: 'ccv_1', conversationIds: ['ccv_1'] };
+    for (const uri of KNOWN_SKILL_URIS) {
+      const allowed = allowedToolsFor(uri, payload) ?? [];
+      for (const call of prefetchCallsFor(uri, payload)) expect(allowed).toContain(call.name);
+      for (const tool of finishAfterToolsFor(uri)) expect(allowed).toContain(tool);
+    }
+  });
+
+  it('preloads the conversation and the topics for topic and title', () => {
+    expect(
+      prefetchCallsFor('skill://conv/set-topic-and-title', { conversationId: 'ccv_1' }),
+    ).toEqual([
+      { name: 'conv_get_conversation', args: { id: 'ccv_1' } },
+      { name: 'conv_list_topics', args: {} },
+    ]);
+    expect(prefetchCallsFor('skill://conv/set-topic-and-title', null)).toEqual([]);
+  });
+
+  it('waits only for the topic when the conversation already has a title', () => {
+    const uri = 'skill://conv/set-topic-and-title';
+    expect(finishAfterToolsFor(uri, { subject: null, topicId: null })).toEqual([
+      'conv_set_topic',
+      'conv_set_subject',
+    ]);
+    expect(finishAfterToolsFor(uri, { subject: 'Invoice question', topicId: null })).toEqual([
+      'conv_set_topic',
+    ]);
+    expect(finishAfterToolsFor(uri, { subject: null, topicId: 'ctp_1' })).toEqual([
+      'conv_set_subject',
+    ]);
   });
 });
 

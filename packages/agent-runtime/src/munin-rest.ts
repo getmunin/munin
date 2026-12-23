@@ -25,6 +25,7 @@ export interface ConversationDetail {
   channelId?: string;
   channelName?: string | null;
   subject?: string | null;
+  topicId?: string | null;
   endUserId: string | null;
   assigneeUserId: string | null;
   claim: {

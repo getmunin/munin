@@ -1,4 +1,4 @@
-import { postJsonWithRateLimitRetry, ProviderError, throwProviderError } from './transport.ts';
+import { postJsonWithRetry, ProviderError, throwProviderError } from './transport.ts';
 import type {
   ChatMessage,
   ChatToolCall,
@@ -57,7 +57,7 @@ export const openAiCompatibleProvider: Provider = async ({
     body.response_format = { type: 'json_object' };
   }
 
-  const res = await postJsonWithRateLimitRetry({
+  const res = await postJsonWithRetry({
     url,
     headers: {
       'content-type': 'application/json',

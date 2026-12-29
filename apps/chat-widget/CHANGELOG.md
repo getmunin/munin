@@ -1,5 +1,12 @@
 # @getmunin/chat-widget
 
+## 5.66.0
+
+### Patch Changes
+
+- Updated dependencies [83bda9c]
+  - @getmunin/types@5.66.0
+
 ## 5.65.0
 
 ### Minor Changes

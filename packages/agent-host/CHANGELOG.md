@@ -1,5 +1,56 @@
 # @getmunin/agent-host
 
+## 5.66.0
+
+### Minor Changes
+
+- 83bda9c: Background agent jobs use far fewer model tokens.
+
+  - The weekly knowledge-base, contact clean-up and first-touch passes are only queued for organizations that have something new to process. The knowledge-base pass now names the conversations to review: ones where a person answered in the last 7 days and no earlier pass, pending candidate or decision covers that answer. A handover that was closed without a human answer, or answered with an unedited draft, is no longer reviewed. One pass covers at most 10 conversations; the server logs how many it left out.
+  - Setting a topic and title, and extracting a contact when a conversation closes, start with the conversation already loaded and stop as soon as their writes succeed, so they usually need one model call instead of several.
+  - Background jobs read a compact version of a conversation, without delivery state, repeated ids and empty fields. `conv_get_conversation` returns the same result as before to every other caller.
+
+- 6efbc5e: The API stays up when it loses its database connection, and reconnects when the database is back. Before, every replica could exit within seconds of a database restart or failover: the background workers left a failed lock query unhandled, and the Postgres driver threw where nothing could catch it when a transaction's connection dropped.
+
+  While the database is away, requests that need it fail with a 500 and background workers log a warning and try again on their next tick. Afterwards the realtime listener listens again and agent runners check for curator jobs and unanswered conversations that arrived in between. An agent runner also gives up its replica locks as soon as the connection holding them is lost, so two replicas never both believe they serve the same organization.
+
+  The `postgres` driver moves from 3.4 to 4.4. `createDb` keeps version 3's parameter typing with `infer: true`. A project that also depends on `postgres` directly should move to `^4.4.0` so only one copy is installed. `runScheduledTick` is exported next to `withSchedulerLock` for timer callbacks: it logs a failed tick instead of rejecting.
+
+### Patch Changes
+
+- f4ceaa9: Stop brief AI-provider and mail-server hiccups from emailing org owners, and retry background AI jobs that hit one.
+
+  **Background jobs.** A job whose AI call failed was parked until some other AI call for the same org succeeded, which could take days in a quiet org.
+
+  - An outage (HTTP 408, 500, 502, 503, 504, 529) or a rate limit now retries on a timer: after 2–4 minutes at first, doubling up to 30–60 minutes, eight times. After that the job waits for the provider to recover, as before, and is given up after twelve such failures in total. None of this spends the job's own attempts. Migration `0152_curator_provider_failures` adds the counter.
+  - A retry that came due while the runner was restarting is picked up within about 30 seconds.
+  - Recovery no longer fails when parked jobs share a dedupe key. Putting two back in the queue broke the unique index and rolled the recovery back, which also left the alert open. The newest copy now runs and the others are marked `dead`.
+
+  **AI calls.** A 502, 503 or 504 is retried up to twice within the call, but only during the call's first minute, so a slow timeout cannot outlast the job's lease.
+
+  **Alerts.**
+
+  - Those HTTP statuses have their own error code, `provider_unavailable` (previously `provider_other`).
+  - An outage or rate limit opens an `llm_provider` alert only when calls are still failing five minutes after the first failure, with no success in between. A rejected key, a wrong model or a blocked region still alerts on the first failure.
+  - A rejected mailbox login opens a `channel_inbound` alert on the third in a row, about three minutes in, instead of the first. Five in a row still deactivate the channel.
+
+- a8ae9e2: Checking an AI provider's address and key now stops after eight seconds, and so does fetching its model list. Only one provider change is checked at a time for each organization. A second one sent meanwhile gets a message asking to try again.
+- Updated dependencies [83bda9c]
+- Updated dependencies [f4ceaa9]
+- Updated dependencies [992ff6c]
+- Updated dependencies [d6c9131]
+- Updated dependencies [24a61ca]
+- Updated dependencies [cc1bb10]
+- Updated dependencies [9fad0eb]
+- Updated dependencies [6efbc5e]
+- Updated dependencies [f159aad]
+- Updated dependencies [6e79684]
+  - @getmunin/types@5.66.0
+  - @getmunin/agent-runtime@5.66.0
+  - @getmunin/backend-core@5.66.0
+  - @getmunin/db@5.66.0
+  - @getmunin/core@5.66.0
+
 ## 5.65.0
 
 ### Minor Changes

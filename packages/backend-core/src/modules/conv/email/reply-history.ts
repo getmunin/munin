@@ -3,6 +3,14 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { findHeaderBlockQuoteCut, type QuoteContext } from './quoted-thread.ts';
 import { forwardMarkerKind, subjectDeclaresForward } from './forwarded-sender.ts';
 import { QUOTE_ATTRIBUTION_PATTERNS, QUOTE_MARKER } from './attribution.ts';
+import {
+  attributeEquals,
+  attributeIncludes,
+  findOpeningTag,
+  removeElements,
+  replaceClosed,
+  type OpeningTagMatch,
+} from './html-scan.ts';
 
 const QUOTE_SEPARATOR_PATTERNS: RegExp[] = [
   /^-{2,}\s*original\s+message\s*-{2,}\s*$/i,
@@ -34,7 +42,7 @@ export function stripQuotedReplyText(body: string, context: QuoteContext = {}): 
     findHeaderBlockQuoteCut(lines, context) ??
     findTrailingQuoteCut(lines) ??
     findQuoteCutAboveSignature(lines, context);
-  if (cut === null) return lines.join('\n').replace(/\s+$/g, '').trim();
+  if (cut === null) return lines.join('\n').trim();
   return joinAroundQuote(lines, cut, context);
 }
 
@@ -97,25 +105,37 @@ function findQuoteCutAboveSignature(lines: string[], context: QuoteContext): num
 }
 
 function joinAroundQuote(lines: string[], cut: number, context: QuoteContext): string {
-  const kept = lines.slice(0, cut).join('\n').replace(/\s+$/g, '').trim();
+  const kept = lines.slice(0, cut).join('\n').trim();
   const below = lines.slice(cut);
   const opener = findSignatureOpener(below, context);
   if (opener === null) return kept;
   const signature = below.slice(opener);
   if (signature.some((l) => l.trimStart().startsWith('>'))) return kept;
-  const text = signature.join('\n').replace(/\s+$/g, '');
+  const text = signature.join('\n').trimEnd();
   return text ? `${kept}\n\n${text}` : kept;
 }
 
 export function stripQuotedReplyHtml(html: string | null): string | null {
   if (!html) return html;
-  let out = html;
-  out = out.replace(/<blockquote[^>]*class="[^"]*gmail_quote[^"]*"[^>]*>[\s\S]*?<\/blockquote>/gi, '');
-  out = out.replace(/<div[^>]*class="[^"]*gmail_quote[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '');
-  out = out.replace(/<blockquote[^>]*type="cite"[^>]*>[\s\S]*?<\/blockquote>/gi, '');
-  out = out.replace(/<div[^>]*id="divRplyFwdMsg"[^>]*>[\s\S]*$/i, '');
-  out = out.replace(/<hr[^>]*id="[^"]*stopSpelling[^"]*"[^>]*>[\s\S]*$/i, '');
-  return out.replace(/\s+$/, '');
+  const isGmailQuote = (tag: string): boolean => attributeIncludes(tag, 'class', 'gmail_quote');
+  let out = removeElements(html, 'blockquote', isGmailQuote);
+  out = removeElements(out, 'div', isGmailQuote);
+  out = removeElements(out, 'blockquote', (tag) => attributeEquals(tag, 'type', 'cite'));
+  out = cutAtOpeningTag(out, 'div', (tag) => attributeEquals(tag, 'id', 'divRplyFwdMsg'));
+  out = cutAtOpeningTag(out, 'hr', (tag) => attributeIncludes(tag, 'id', 'stopSpelling'));
+  return out.trimEnd();
+}
+
+function cutAtOpeningTag(html: string, tagName: string, matches: OpeningTagMatch): string {
+  const opening = findOpeningTag(html, tagName, matches);
+  return opening === null ? html : html.slice(0, opening.start);
+}
+
+function isGmailSignature(tag: string): boolean {
+  return (
+    attributeIncludes(tag, 'class', 'gmail_signature') ||
+    attributeEquals(tag, 'data-smartmail', 'gmail_signature')
+  );
 }
 
 const SIGNATURE_OPENERS: RegExp[] = [
@@ -176,17 +196,14 @@ export function splitSignatureText(
   let nonEmpty = 0;
   for (const l of kept) if (l.trim() !== '') nonEmpty += 1;
   if (nonEmpty === 0) return { clean: body, signature: null };
-  const clean = kept.join('\n').replace(/\s+$/g, '').trim();
-  const signature = lines.slice(cut).join('\n').replace(/^\s+|\s+$/g, '');
+  const clean = kept.join('\n').trim();
+  const signature = lines.slice(cut).join('\n').trim();
   return { clean, signature: signature.length > 0 ? signature : null };
 }
 
 export function stripSignatureHtml(html: string | null): string | null {
   if (!html) return html;
-  let out = html;
-  out = out.replace(/<div[^>]*class="[^"]*gmail_signature[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '');
-  out = out.replace(/<div[^>]*data-smartmail="gmail_signature"[^>]*>[\s\S]*?<\/div>/gi, '');
-  return out.replace(/\s+$/, '');
+  return removeElements(html, 'div', isGmailSignature).trimEnd();
 }
 
 const SIGNATURE_INFO_HINTS: RegExp[] = [
@@ -196,11 +213,13 @@ const SIGNATURE_INFO_HINTS: RegExp[] = [
   /^\s*(mobile|phone|tel|email|e-mail|web|www)\s*[:.]/i,
 ];
 const SIGNATURE_DETECT_MAX_LINES = 30;
+const SIGNATURE_HINT_MAX_CHARS = 500;
 
 function signatureHintCount(lines: string[]): number {
   let n = 0;
+  const candidates = lines.map((l) => l.slice(0, SIGNATURE_HINT_MAX_CHARS));
   for (const re of SIGNATURE_INFO_HINTS) {
-    if (lines.some((l) => re.test(l))) n += 1;
+    if (candidates.some((l) => re.test(l))) n += 1;
   }
   return n;
 }
@@ -252,17 +271,16 @@ function detectSignatureBlockFromText(body: string): string | null {
 
 function detectSignatureBlockFromHtml(html: string | null): string | null {
   if (!html) return null;
-  const openRe =
-    /<div[^>]*(?:class="[^"]*gmail_signature[^"]*"|data-smartmail="gmail_signature")[^>]*>/i;
-  const openMatch = openRe.exec(html);
-  if (!openMatch) return null;
-  const innerStart = openMatch.index + openMatch[0].length;
+  const opening = findOpeningTag(html, 'div', isGmailSignature);
+  if (opening === null) return null;
+  const innerStart = opening.end;
+  const scanned = html.slice(0, html.lastIndexOf('>') + 1);
   let depth = 1;
   let i = innerStart;
   const tagRe = /<(\/?)div\b[^>]*>/gi;
   tagRe.lastIndex = innerStart;
   let m: RegExpExecArray | null;
-  while ((m = tagRe.exec(html)) !== null) {
+  while ((m = tagRe.exec(scanned)) !== null) {
     if (m[1] === '/') {
       depth -= 1;
       if (depth === 0) {
@@ -275,16 +293,14 @@ function detectSignatureBlockFromHtml(html: string | null): string | null {
   }
   if (depth !== 0) return null;
   const inner = html.slice(innerStart, i);
-  const text = inner
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+  const broken = inner.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n');
+  const text = replaceClosed(broken, /<[^>]+>/g, '>', ' ')
     .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, '&')
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter((l) => l.length > 0)

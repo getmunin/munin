@@ -55,6 +55,7 @@ const SCAN_LINES_AFTER_MARKER = 12;
 const MAX_SCANNED_LINES = 400;
 const RECIPIENT_LINES_AFTER_FROM = 6;
 const MAX_LABEL_CHARS = 20;
+const MAX_LABEL_VALUE_CHARS = 1_000;
 
 export function resolveForwardOrigin(
   parsed: ParsedInboundEmail,
@@ -170,7 +171,7 @@ function labelledValue(line: string, labels: readonly string[]): string | null {
     .trim()
     .toLowerCase();
   if (!labels.includes(label)) return null;
-  const value = line.slice(colon + 1).trim();
+  const value = line.slice(colon + 1, colon + 1 + MAX_LABEL_VALUE_CHARS).trim();
   return value.length > 0 ? value : null;
 }
 

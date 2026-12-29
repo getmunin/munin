@@ -1,3 +1,5 @@
+import { MAX_PARSED_HEADER_CHARS } from './inbound-body-limits.ts';
+
 export type AutoReplySignal =
   | 'auto_submitted'
   | 'precedence_junk'
@@ -149,7 +151,7 @@ function detectAutoReplySignal(
   if (/\bjunk\b/.test(precedence)) return 'precedence_junk';
   if (hasHeader(headerLines, 'x-autoreply')) return 'x_autoreply';
   if (hasHeader(headerLines, 'x-autorespond')) return 'x_autorespond';
-  if (hasAutoReplySubject(headerValue(headerLines, 'subject'))) return 'subject';
+  if (hasAutoReplySubject(headerValue(headerLines, 'subject')?.slice(0, MAX_PARSED_HEADER_CHARS) ?? null)) return 'subject';
   if (/\bbulk\b/.test(precedence) && !hasListHeaders) return 'precedence_bulk';
   return null;
 }

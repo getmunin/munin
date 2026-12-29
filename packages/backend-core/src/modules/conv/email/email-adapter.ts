@@ -101,7 +101,14 @@ import {
   type QuoteContext,
   type QuotedTurn,
 } from './quoted-thread.ts';
-import { clampInboundBody, normalizeFlattenedWhitespace } from './inbound-body-limits.ts';
+import {
+  MAX_PARSED_HEADER_CHARS,
+  MAX_PARSED_HTML_CHARS,
+  MAX_PARSED_RECIPIENTS,
+  MAX_PARSED_TEXT_CHARS,
+  clampInboundBody,
+  normalizeFlattenedWhitespace,
+} from './inbound-body-limits.ts';
 import {
   InboundRedactionService,
   stampDetections,
@@ -119,6 +126,8 @@ import type {
 
 const POLL_INTERVAL_MS = parseEnvInt({ name: 'MUNIN_EMAIL_INBOUND_POLL_MS', default: 60_000 });
 const MAX_MESSAGES_PER_TICK = 100;
+const MAX_INTERRUPTED_ATTEMPTS = 3;
+const MAX_ADDRESS_CHARS = 320;
 const RECORDED_BODY_LOOKBACK = 50;
 const ANCHOR_CLOCK_SKEW_MS = 10 * 60 * 1000;
 
@@ -557,6 +566,7 @@ export class EmailAdapter implements ChannelAdapter {
     let ingested = 0;
     let lastError: string | null = null;
     let stalled = false;
+    const interrupted = readInFlight(cursor);
     for (const entry of entries) {
       const msg = entry.msg;
       if (!msg) {
@@ -565,6 +575,18 @@ export class EmailAdapter implements ChannelAdapter {
         if (entry.uid > highWater) highWater = entry.uid;
         continue;
       }
+      const attempts = interrupted?.uid === msg.uid ? interrupted.attempts : 0;
+      if (attempts >= MAX_INTERRUPTED_ATTEMPTS) {
+        lastError = `skipped uid=${msg.uid}: processing was interrupted ${attempts} times`;
+        this.logger.error(`${lastError} channel=${channel.id}`);
+        highWater = msg.uid;
+        continue;
+      }
+      await this.writeCursor(channel.id, {
+        lastUid: highWater,
+        uidValidity: fetched.uidValidity,
+        inFlight: { uid: msg.uid, attempts: attempts + 1 },
+      });
       let parsed: ParsedInboundEmail;
       try {
         parsed = await parseMessage(msg.source);
@@ -1115,8 +1137,21 @@ export class EmailAdapter implements ChannelAdapter {
   }
 }
 
+function readInFlight(
+  cursor: Record<string, unknown>,
+): { uid: number; attempts: number } | null {
+  const raw = cursor.inFlight as { uid?: unknown; attempts?: unknown } | undefined;
+  if (typeof raw?.uid !== 'number' || typeof raw.attempts !== 'number') return null;
+  return { uid: raw.uid, attempts: raw.attempts };
+}
+
 export async function parseMessage(source: Buffer | string): Promise<ParsedInboundEmail> {
-  const parsed: ParsedMail = await simpleParser(source, { keepCidLinks: true });
+  const parsed: ParsedMail = await simpleParser(source, {
+    keepCidLinks: true,
+    skipTextToHtml: true,
+    skipTextLinks: true,
+    maxHtmlLengthToParse: MAX_PARSED_TEXT_CHARS,
+  });
   const recipients = collectAddresses(parsed.to)
     .concat(collectAddresses(parsed.cc))
     .concat(collectAddresses(parsed.bcc))
@@ -1124,14 +1159,18 @@ export async function parseMessage(source: Buffer | string): Promise<ParsedInbou
       parsed.headerLines
         .filter((h) => /^delivered-to$/i.test(h.key))
         .map((h) => h.line.split(':').slice(1).join(':').trim()),
-    );
+    )
+    .slice(0, MAX_PARSED_RECIPIENTS)
+    .map((r) => r.slice(0, MAX_PARSED_HEADER_CHARS));
 
   const fromList = parsed.from?.value ?? [];
-  const fromAddress = (fromList[0]?.address ?? '').toLowerCase();
-  const fromName = senderDisplayName(fromList[0]?.name);
+  const declaredFrom = (fromList[0]?.address ?? '').toLowerCase();
+  const fromAddress = declaredFrom.length > MAX_ADDRESS_CHARS ? '' : declaredFrom;
+  const fromName = senderDisplayName(fromList[0]?.name?.slice(0, MAX_PARSED_HEADER_CHARS));
 
-  const html = typeof parsed.html === 'string' ? parsed.html : null;
-  const text = (parsed.text ?? '').trim() || htmlToText(html ?? '');
+  const html =
+    typeof parsed.html === 'string' ? parsed.html.slice(0, MAX_PARSED_HTML_CHARS) : null;
+  const text = ((parsed.text ?? '').trim() || htmlToText(html ?? '')).slice(0, MAX_PARSED_TEXT_CHARS);
   const refs = parsed.references;
   const referencesText = Array.isArray(refs) ? refs.join(' ') : refs;
   const senderClassification = classifySender(parsed.headerLines, fromAddress);
@@ -1147,7 +1186,7 @@ export async function parseMessage(source: Buffer | string): Promise<ParsedInbou
     recipients,
     fromAddress,
     fromName,
-    subject: (parsed.subject ?? '').trim(),
+    subject: (parsed.subject ?? '').trim().slice(0, MAX_PARSED_HEADER_CHARS),
     messageId: parsed.messageId ? stripMessageIdBrackets(parsed.messageId) : null,
     inReplyTo: parsed.inReplyTo ? stripMessageIdBrackets(parsed.inReplyTo) : null,
     references: parseMessageIdHeader(referencesText),

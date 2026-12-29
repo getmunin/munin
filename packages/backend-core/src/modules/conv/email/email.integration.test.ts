@@ -1627,6 +1627,48 @@ class StubImapFetcher implements ImapFetcher {
     expect(stored.some((m) => m.body.includes(`this one is fine ${run}`))).toBe(true);
   }, 30_000);
 
+  it('steps over a message whose processing was interrupted repeatedly, and retries one interrupted once', async () => {
+    const channel = await imapChannel();
+    const run = Math.random().toString(36).slice(2, 8);
+    const fetcher = new StubImapFetcher();
+    for (const n of [1, 2]) {
+      fetcher.push(
+        rfc822({
+          from: 'Interrupted <interrupted@example.com>',
+          to: 'support@acme.test',
+          subject: `interrupted ${n}`,
+          messageId: `interrupted-${n}-${run}@example.com`,
+          body: `interrupted body ${n} ${run}`,
+        }),
+      );
+    }
+    const setInFlight = (lastUid: number, uid: number, attempts: number) =>
+      db
+        .update(schema.convInboundState)
+        .set({ cursor: { lastUid, uidValidity: '1', inFlight: { uid, attempts } } })
+        .where(eq(schema.convInboundState.channelId, channel.id));
+    const originalFetcher = emailAdapter['fetcher'];
+    emailAdapter.setFetcher(fetcher);
+    try {
+      await resetCursor(db, channel.id);
+      await setInFlight(0, 1, 3);
+      const skipped = await emailAdapter.inbound.tick(channel);
+      expect(skipped.lastError).toMatch(/^skipped uid=1: processing was interrupted 3 times/);
+      expect(skipped.messagesIngested).toBe(1);
+
+      await setInFlight(0, 1, 1);
+      const retried = await emailAdapter.inbound.tick(channel);
+      expect(retried.lastError).toBeNull();
+      const [row] = await db
+        .select({ cursor: schema.convInboundState.cursor })
+        .from(schema.convInboundState)
+        .where(eq(schema.convInboundState.channelId, channel.id));
+      expect(row!.cursor).toEqual({ lastUid: 2, uidValidity: '1' });
+    } finally {
+      emailAdapter.setFetcher(originalFetcher);
+    }
+  }, 30_000);
+
   it('steps over a message the server reports as too large, but never past an earlier one that failed to ingest', async () => {
     const channel = await imapChannel();
     const run = Math.random().toString(36).slice(2, 8);

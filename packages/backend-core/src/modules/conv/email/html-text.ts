@@ -1,10 +1,13 @@
+import { removeElements, replaceClosed } from './html-scan.ts';
+
 const BREAK = '\ue000';
 const HARD_BREAK = '\ue001';
 const MAX_CONSECUTIVE_NEWLINES = 2;
 
 const SENTINELS = /[\ue000\ue001]/g;
 const COMMENT = /<!--[\s\S]*?-->/g;
-const DROPPED_ELEMENT = /<(script|style|head|title|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+const DROPPED_ELEMENTS = ['script', 'style', 'head', 'title', 'noscript', 'template'];
+const MAX_DROP_PASSES = 10;
 const LINE_BREAK = /<br\s*\/?>/gi;
 const BLOCK_TAG =
   /<\/?(?:p|div|section|article|aside|header|footer|main|nav|blockquote|pre|figure|figcaption|address|form|fieldset|hr|h[1-6]|ul|ol|li|dl|dt|dd|td|th|caption)\b[^>]*>/gi;
@@ -81,14 +84,16 @@ const NAMED_ENTITIES: Record<string, string> = {
 
 export function htmlToText(html: string): string {
   if (!html) return '';
-  let out = html.replace(SENTINELS, ' ').replace(COMMENT, ' ');
-  for (;;) {
-    const next = out.replace(DROPPED_ELEMENT, ' ');
+  let out = replaceClosed(html.replace(SENTINELS, ' '), COMMENT, '-->', ' ');
+  for (let pass = 0; pass < MAX_DROP_PASSES; pass += 1) {
+    const next = DROPPED_ELEMENTS.reduce((acc, name) => removeElements(acc, name, undefined, ' '), out);
     if (next === out) break;
     out = next;
   }
-  out = out.replace(LINE_BREAK, HARD_BREAK).replace(BLOCK_TAG, BREAK);
-  out = out.replace(DECLARATION, ' ').replace(TAG, ' ');
+  out = replaceClosed(out, LINE_BREAK, '>', HARD_BREAK);
+  out = replaceClosed(out, BLOCK_TAG, '>', BREAK);
+  out = replaceClosed(out, DECLARATION, '>', ' ');
+  out = replaceClosed(out, TAG, '>', ' ');
   out = decodeEntities(out).replace(INVISIBLE, '').replace(GRAPHEME_JOINER, '');
   out = out.replace(/\s+/g, ' ');
   out = out.replace(BREAK_RUN, (run) => '\n'.repeat(newlineCount(run)));

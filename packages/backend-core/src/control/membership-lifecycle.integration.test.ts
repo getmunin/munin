@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { hashSecret, randomToken } from '@getmunin/core';
 import { createDb, runMigrations, schema } from '@getmunin/db';
 import { eq, sql } from 'drizzle-orm';
+import { withMailboxProof } from './invitations.service.ts';
 import { createApp } from '../bootstrap-app.ts';
 import { BACKEND_BASE_CONTROLLERS, BACKEND_BASE_PROVIDERS, BACKEND_FEATURE_MODULES } from '../app.module.ts';
 import { AuthGuard } from '../common/auth/auth.guard.ts';
@@ -149,6 +150,40 @@ class GlobalGuardAppModule {}
         .where(eq(schema.orgMembers.userId, userId));
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ orgId, isDefault: true });
+    });
+
+    it.each([
+      { name: 'the link copied by an owner', link: (t: string) => t, verified: false },
+      { name: 'the link sent by email', link: withMailboxProof, verified: true },
+      { name: 'an altered email link', link: (t: string) => `${t}.${'0'.repeat(64)}`, verified: false },
+    ])('joins through $name and leaves emailVerified $verified', async ({ link, verified }) => {
+      const ts = `${Date.now()}-${randomToken(4).toLowerCase()}`;
+      const { orgId } = await seedOrg(`verify-${ts}`);
+      const email = `verify-${ts}@example.com`;
+      const token = randomToken(24);
+      await db.insert(schema.orgInvitations).values({
+        orgId,
+        email,
+        role: 'member',
+        tokenHash: hashSecret(token),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+      const { userId, cookie } = await seedUser(email);
+      const lookup = await fetch(
+        `${baseUrl}/v1/invitations/lookup?token=${encodeURIComponent(link(token))}`,
+      );
+      expect(lookup.status).toBe(200);
+      const res = await fetch(`${baseUrl}/v1/invitations/accept`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({ token: link(token) }),
+      });
+      expect(res.status).toBe(200);
+      const [user] = await db
+        .select({ emailVerified: schema.users.emailVerified })
+        .from(schema.users)
+        .where(eq(schema.users.id, userId));
+      expect(user!.emailVerified).toBe(verified);
     });
 
     it('still rejects an accept with no session', async () => {

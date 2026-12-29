@@ -120,13 +120,14 @@ import type {
 
 const POLL_INTERVAL_MS = parseEnvInt({ name: 'MUNIN_EMAIL_INBOUND_POLL_MS', default: 60_000 });
 const MAX_MESSAGES_PER_TICK = 100;
+const RECORDED_BODY_LOOKBACK = 50;
+const ANCHOR_CLOCK_SKEW_MS = 10 * 60 * 1000;
+
 const SMTP_SEND_DEADLINE_MS = 120_000;
 const IMAP_DOWNLOAD_BUDGET_MS = 45_000;
 const IMAP_SESSION_DEADLINE_MS = 90_000;
 const IMAP_LOGOUT_DEADLINE_MS = 5_000;
 const MAX_LISTED_UIDS = 10_000;
-const RECORDED_BODY_LOOKBACK = 50;
-const ANCHOR_CLOCK_SKEW_MS = 10 * 60 * 1000;
 
 interface ImapMessageMin {
   uid: number;

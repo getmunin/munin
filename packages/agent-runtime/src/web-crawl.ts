@@ -1,5 +1,9 @@
 import { describeError, safeFetch } from '@getmunin/core';
 import { stripTrailingSlashes } from '@getmunin/types';
+import { createIsolatedExtractor } from './isolated-extractor.ts';
+import { MIN_BODY_CHARS, decodeEntities, openingTags } from './page-extract.ts';
+
+export { extractBasic } from './page-extract.ts';
 
 const USER_AGENT = 'Munin-Crawler/1.0 (+https://getmunin.com)';
 const DEFAULT_MAX_PAGES = 25;
@@ -7,9 +11,15 @@ const HARD_MAX_PAGES = 50;
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 const FETCH_CONCURRENCY = 8;
-const MIN_BODY_CHARS = 200;
 const BFS_MAX_DEPTH = 2;
 const PER_HOST_MIN_INTERVAL_MS = 250;
+const MAX_SITEMAP_DEPTH = 2;
+const MAX_SITEMAP_FETCHES = 15;
+const MAX_SITEMAP_LOCS = 10_000;
+const MAX_CANDIDATES = 5_000;
+const MAX_ROBOTS_CHARS = 500 * 1024;
+const MAX_ROBOTS_RULES = 1_000;
+const MAX_CRAWL_MS = 5 * 60_000;
 const PRIORITY_PATTERNS: ReadonlyArray<{ test: (path: string) => boolean; weight: number }> = [
   { test: (p) => p === '/' || p === '', weight: 0 },
   { test: (p) => /^\/about(\/|$)/i.test(p), weight: 10 },
@@ -79,18 +89,37 @@ export type Extractor = (
 export interface WebCrawlerOptions {
   fetcher?: HtmlFetcher;
   extractor?: Extractor;
+  maxCrawlMs?: number;
+}
+
+interface SitemapBudget {
+  fetchesLeft: number;
+  visited: Set<string>;
 }
 
 export class WebCrawler {
   private readonly fetcher: HtmlFetcher;
-  private readonly extractor: Extractor;
+  private readonly extractor: Extractor | null;
+  private readonly maxCrawlMs: number;
 
   constructor(opts: WebCrawlerOptions = {}) {
     this.fetcher = opts.fetcher ?? defaultFetcher;
-    this.extractor = opts.extractor ?? defaultExtractor;
+    this.extractor = opts.extractor ?? null;
+    this.maxCrawlMs = opts.maxCrawlMs ?? MAX_CRAWL_MS;
   }
 
   async crawl(opts: CrawlOptions): Promise<CrawlResult> {
+    if (this.extractor) return this.crawlWith(opts, this.extractor);
+    const isolated = createIsolatedExtractor();
+    try {
+      return await this.crawlWith(opts, isolated.extract);
+    } finally {
+      await isolated.close();
+    }
+  }
+
+  private async crawlWith(opts: CrawlOptions, extractor: Extractor): Promise<CrawlResult> {
+    const deadline = Date.now() + this.maxCrawlMs;
     const start = normalizeStartUrl(opts.url);
     if (!start) {
       throw new Error(`invalid url: ${opts.url}`);
@@ -102,13 +131,14 @@ export class WebCrawler {
     const candidateSet = new Set<string>();
     const addCandidate = (raw: string): void => {
       const normalized = normalizeCandidateUrl(raw, origin);
-      if (!normalized) return;
+      if (!normalized || candidateSet.size >= MAX_CANDIDATES) return;
       candidateSet.add(normalized);
     };
 
     addCandidate(start.toString());
+    const sitemapBudget: SitemapBudget = { fetchesLeft: MAX_SITEMAP_FETCHES, visited: new Set() };
     for (const sm of robots.sitemaps) {
-      for (const u of await this.readSitemap(sm, origin)) addCandidate(u);
+      for (const u of await this.readSitemap(sm, origin, sitemapBudget)) addCandidate(u);
     }
     if (candidateSet.size <= 1) {
       const fallbacks = [
@@ -117,7 +147,7 @@ export class WebCrawler {
         `${origin}/sitemap-pages.xml`,
       ];
       for (const sm of fallbacks) {
-        for (const u of await this.readSitemap(sm, origin)) addCandidate(u);
+        for (const u of await this.readSitemap(sm, origin, sitemapBudget)) addCandidate(u);
       }
     }
 
@@ -156,6 +186,10 @@ export class WebCrawler {
 
     await runWithConcurrency(ranked, FETCH_CONCURRENCY, async (target) => {
       try {
+        if (Date.now() > deadline) {
+          skipped.push({ url: target, reason: 'timeout', detail: 'crawl time limit reached' });
+          return;
+        }
         await politeWait(target, lastHitByHost);
         let fetched: FetchedHtml;
         try {
@@ -184,7 +218,7 @@ export class WebCrawler {
         }
         let extracted: { title: string; markdown: string } | null;
         try {
-          extracted = await this.extractor(fetched.body, fetched.finalUrl);
+          extracted = await extractor(fetched.body, fetched.finalUrl);
         } catch (err) {
           skipped.push({ url: target, reason: 'extract_failed', detail: describeError(err) });
           return;
@@ -236,16 +270,25 @@ export class WebCrawler {
     return parseRobots('');
   }
 
-  private async readSitemap(url: string, origin: string): Promise<string[]> {
+  private async readSitemap(
+    url: string,
+    origin: string,
+    budget: SitemapBudget,
+    depth = 0,
+  ): Promise<string[]> {
+    if (budget.visited.has(url) || budget.fetchesLeft <= 0) return [];
+    budget.visited.add(url);
+    budget.fetchesLeft -= 1;
     try {
       const res = await this.fetcher(url);
       if (res.status < 200 || res.status >= 300) return [];
       const isIndex = /<sitemapindex/i.test(res.body);
       const locs = extractSitemapLocs(res.body);
       if (!isIndex) return locs.filter((u) => sameOrigin(u, origin));
+      if (depth >= MAX_SITEMAP_DEPTH) return [];
       const out: string[] = [];
       for (const sub of locs.slice(0, 5)) {
-        for (const u of await this.readSitemap(sub, origin)) out.push(u);
+        for (const u of await this.readSitemap(sub, origin, budget, depth + 1)) out.push(u);
         if (out.length >= 200) break;
       }
       return out;
@@ -317,7 +360,7 @@ export function parseRobots(text: string): RobotsRules {
   const groups: { agents: string[]; rules: RobotsRule[] }[] = [];
   let current: { agents: string[]; rules: RobotsRule[] } | null = null;
   let sawRule = false;
-  for (const rawLine of text.split('\n')) {
+  for (const rawLine of text.slice(0, MAX_ROBOTS_CHARS).split('\n')) {
     const line = rawLine.replace(/#.*$/, '').trim();
     if (!line) continue;
     const [keyRaw, ...rest] = line.split(':');
@@ -347,7 +390,8 @@ export function parseRobots(text: string): RobotsRules {
   const ua = USER_AGENT.toLowerCase();
   const rules = groups
     .filter((g) => g.agents.some((a) => a === '*' || (a !== '' && ua.startsWith(a))))
-    .flatMap((g) => g.rules);
+    .flatMap((g) => g.rules)
+    .slice(0, MAX_ROBOTS_RULES);
   return {
     sitemaps,
     isAllowed(path: string): boolean {
@@ -393,20 +437,29 @@ export function matchesRobotsPattern(pattern: string, path: string): boolean {
 
 export function extractSitemapLocs(xml: string): string[] {
   const out: string[] = [];
-  const re = /<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(xml)) !== null) {
-    out.push(decodeEntities(m[1]!));
+  const opener = /<loc>/gi;
+  while (out.length < MAX_SITEMAP_LOCS && opener.exec(xml) !== null) {
+    const end = xml.indexOf('<', opener.lastIndex);
+    if (end < 0) break;
+    const value = xml.slice(opener.lastIndex, end).trim();
+    if (value && /^<\/loc>/i.test(xml.slice(end, end + 6))) out.push(decodeEntities(value));
+    opener.lastIndex = end;
   }
   return out;
 }
 
+function lastAttribute(tag: string, name: string): string | null {
+  let value: string | null = null;
+  for (const m of tag.matchAll(new RegExp(`${name}\\s*=\\s*["']([^"']+)["']`, 'gi'))) value = m[1]!;
+  return value;
+}
+
 export function extractLinks(html: string, baseUrl: string): string[] {
   const out: string[] = [];
-  const re = /<a\s[^>]*href\s*=\s*["']([^"']+)["']/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) !== null) {
-    const raw = decodeEntities(m[1]!);
+  for (const tag of openingTags(html, 'a')) {
+    const href = lastAttribute(tag, 'href');
+    if (href === null) continue;
+    const raw = decodeEntities(href);
     try {
       out.push(new URL(raw, baseUrl).toString());
     } catch (err) {
@@ -416,10 +469,17 @@ export function extractLinks(html: string, baseUrl: string): string[] {
   return out;
 }
 
+function firstTag(html: string, name: string, pattern: RegExp): string | null {
+  for (const tag of openingTags(html, name)) {
+    if (pattern.test(tag)) return tag;
+  }
+  return null;
+}
+
 export function extractRedirectTarget(html: string, baseUrl: string): string | null {
-  const meta = /<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/i.exec(html);
+  const meta = firstTag(html, 'meta', /http-equiv\s*=\s*["']?refresh["']?/i);
   if (meta) {
-    const content = /content\s*=\s*["']([^"']*)["']/i.exec(meta[0]);
+    const content = /content\s*=\s*["']([^"']*)["']/i.exec(meta);
     const urlPart = content ? /url\s*=\s*(.+)$/i.exec(content[1]!.trim()) : null;
     if (urlPart) {
       const raw = urlPart[1]!.trim().replace(/^["']|["']$/g, '');
@@ -430,9 +490,9 @@ export function extractRedirectTarget(html: string, baseUrl: string): string | n
       }
     }
   }
-  const canonical = /<link\b[^>]*rel\s*=\s*["']?canonical["']?[^>]*>/i.exec(html);
+  const canonical = firstTag(html, 'link', /rel\s*=\s*["']?canonical["']?/i);
   if (canonical) {
-    const href = /href\s*=\s*["']([^"']+)["']/i.exec(canonical[0]);
+    const href = /href\s*=\s*["']([^"']+)["']/i.exec(canonical);
     if (href) {
       try {
         return new URL(decodeEntities(href[1]!), baseUrl).toString();
@@ -442,21 +502,6 @@ export function extractRedirectTarget(html: string, baseUrl: string): string | n
     }
   }
   return null;
-}
-
-function extractFirstHeading(html: string): string {
-  const m = /<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i.exec(html);
-  if (!m) return '';
-  return decodeEntities(m[1]!.replace(/<[^<>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
-}
-
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'");
 }
 
 export function normalizeStartUrl(input: string): URL | null {
@@ -656,85 +701,4 @@ async function readBodyCapped(res: { body: ReadableStream<Uint8Array> | null }, 
     reader.releaseLock();
   }
   return out;
-}
-
-const DEFUDDLE_NOISE = /^Initial parse returned very little content/;
-
-const defaultExtractor: Extractor = async (html, url) => {
-  const fn = await loadDefuddle();
-  if (!fn) return extractBasic(html);
-  try {
-    const result = await withSilencedDefuddleLogs(() => fn(html, url, { markdown: true }));
-    const md = (result?.content ?? '').toString().trim();
-    if (!md) return null;
-    const defuddleTitle = (result?.title ?? '').toString().trim();
-    const heading = extractFirstHeading(html);
-    const titleTag = extractTitleTag(html);
-    const title =
-      !defuddleTitle || defuddleTitle === titleTag ? heading || defuddleTitle || titleTag : defuddleTitle;
-    return { title, markdown: md };
-  } catch (err) {
-    console.warn(
-      `[web-crawl] defuddle extraction failed for "${url}", falling back: ${describeError(err)}`,
-    );
-    return extractBasic(html);
-  }
-};
-
-async function withSilencedDefuddleLogs<T>(fn: () => Promise<T>): Promise<T> {
-  const original = console.log;
-  console.log = (...args: unknown[]) => {
-    const first = args[0];
-    if (typeof first === 'string' && DEFUDDLE_NOISE.test(first)) return;
-    original(...args);
-  };
-  try {
-    return await fn();
-  } finally {
-    console.log = original;
-  }
-}
-
-type DefuddleFn = (
-  html: string,
-  url: string | undefined,
-  options: { markdown: boolean },
-) => Promise<{ title?: string; content?: string }>;
-
-let defuddleCache: DefuddleFn | null | undefined;
-
-async function loadDefuddle(): Promise<DefuddleFn | null> {
-  if (defuddleCache !== undefined) return defuddleCache;
-  try {
-    const mod = (await import('defuddle/node')) as Record<string, unknown>;
-    const fn = (mod.Defuddle ?? mod.default ?? mod.defuddle) as DefuddleFn | undefined;
-    defuddleCache = fn ?? null;
-    return defuddleCache;
-  } catch (err) {
-    console.warn(
-      `[web-crawl] defuddle module load failed, using basic extractor: ${describeError(err)}`,
-    );
-    defuddleCache = null;
-    return null;
-  }
-}
-
-function extractTitleTag(html: string): string {
-  const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(html);
-  return titleMatch ? decodeEntities(titleMatch[1]!).replace(/\s+/g, ' ').trim() : '';
-}
-
-export function extractBasic(html: string): { title: string; markdown: string } | null {
-  const title = extractFirstHeading(html) || extractTitleTag(html);
-  const blockTag = /<(script|style|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
-  let stripped = html;
-  for (;;) {
-    const next = stripped.replace(blockTag, ' ');
-    if (next === stripped) break;
-    stripped = next;
-  }
-  stripped = stripped.replace(/<[^<>]*>/g, ' ');
-  const text = decodeEntities(stripped).replace(/\s+/g, ' ').trim();
-  if (text.length < MIN_BODY_CHARS) return null;
-  return { title, markdown: text };
 }

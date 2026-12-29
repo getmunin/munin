@@ -4410,16 +4410,7 @@
     "/v1/invitations/lookup": {
       "get": {
         "operationId": "AcceptInvitationController_lookup",
-        "parameters": [
-          {
-            "name": "token",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": ""

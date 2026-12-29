@@ -186,6 +186,11 @@ class GlobalGuardAppModule {}
       expect(user!.emailVerified).toBe(verified);
     });
 
+    it('answers a lookup with a repeated token as a bad request', async () => {
+      const res = await fetch(`${baseUrl}/v1/invitations/lookup?token=aaaaaaaa&token=bbbbbbbb`);
+      expect(res.status).toBe(400);
+    });
+
     it('still rejects an accept with no session', async () => {
       const res = await fetch(`${baseUrl}/v1/invitations/accept`, {
         method: 'POST',

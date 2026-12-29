@@ -64,8 +64,8 @@ export class AcceptInvitationController {
   @Get('lookup')
   @AllowAnonymous()
   @UseGuards(PublicThrottlerGuard)
-  async lookup(@Query('token') token?: string): Promise<InvitationLookupDto> {
-    if (!token) throw new BadRequestException('token_required');
+  async lookup(@Query('token') token?: unknown): Promise<InvitationLookupDto> {
+    if (typeof token !== 'string' || !token) throw new BadRequestException('token_required');
     const found = await this.invites.lookupByToken(token);
     if (!found) throw new NotFoundException('invitation_not_found_or_expired');
     return found;

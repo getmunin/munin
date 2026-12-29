@@ -11,7 +11,7 @@ import {
   type RequestContext,
 } from '@getmunin/core';
 import { DB } from '../../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../../common/scheduler-lock/index.ts';
 import { AlertsService } from '../../system-alerts/system-alerts.service.ts';
 import {
   CHANNEL_ADAPTERS,
@@ -68,7 +68,7 @@ export class InboundPollWorker implements OnModuleInit, OnModuleDestroy {
     if (this.disabled) return;
     this.logger.log(`inbound poll worker starting (every ${POLL_INTERVAL_MS}ms)`);
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'inbound-poll-worker', () => this.tick());
+      void runScheduledTick(this.db, 'inbound-poll-worker', this.logger, () => this.tick());
     }, POLL_INTERVAL_MS);
   }
 

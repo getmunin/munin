@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { schema, type Db } from '@getmunin/db';
 import { and, eq, isNull, lt, lte } from 'drizzle-orm';
 import {
@@ -9,7 +9,7 @@ import {
   WebhookDispatcher,
 } from '@getmunin/core';
 import { DB } from '../db/db.module.ts';
-import { withSchedulerLock } from '../scheduler-lock/index.ts';
+import { runScheduledTick } from '../scheduler-lock/index.ts';
 
 const POLL_INTERVAL_MS = parseEnvInt({ name: 'MUNIN_WEBHOOK_POLL_MS', default: 5000 });
 const MAX_ATTEMPTS = 5;
@@ -18,6 +18,7 @@ const BACKOFF_BASE_MS = 30_000;
 
 @Injectable()
 export class WebhookWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(WebhookWorker.name);
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private disabled =
@@ -29,7 +30,7 @@ export class WebhookWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     if (this.disabled) return;
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'webhook-worker', () => this.tick());
+      void runScheduledTick(this.db, 'webhook-worker', this.logger, () => this.tick());
     }, POLL_INTERVAL_MS);
   }
 

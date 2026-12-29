@@ -28606,10 +28606,10 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## postgres@3.4.9
+## postgres@4.4.0
 
-> Fastest full featured PostgreSQL client for Node.js
-- Homepage: https://github.com/porsager/postgres
+> Fastest full featured PostgreSQL client for Node.js, Bun and Cloudflare Workers
+- Homepage: https://github.com/porsager/postgres#readme
 - Author: Rasmus Porsager
 - License: Unlicense
 

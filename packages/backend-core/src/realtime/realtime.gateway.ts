@@ -354,7 +354,9 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
               return;
             }
           }
-        })();
+        })().catch((err: unknown) =>
+          this.logger.warn(`widget event dropped: ${describeError(err)}`),
+        );
         return;
       }
       for (const channel of subscriptions) {
@@ -649,12 +651,16 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
       if (widgetCtx) {
         const cached = sub.conversationMetaCache.get(conversationId);
         if (!cached) {
-          void this.resolveConversationMeta(conversationId).then((meta) => {
-            sub.conversationMetaCache.set(conversationId, { meta });
-            if (meta && identityOwnsContact(meta.contactExternalId, widgetCtx.verifiedExternalId)) {
-              this.sendTyping(sub, payload);
-            }
-          });
+          void this.resolveConversationMeta(conversationId)
+            .then((meta) => {
+              sub.conversationMetaCache.set(conversationId, { meta });
+              if (meta && identityOwnsContact(meta.contactExternalId, widgetCtx.verifiedExternalId)) {
+                this.sendTyping(sub, payload);
+              }
+            })
+            .catch((err: unknown) =>
+              this.logger.warn(`widget typing event dropped: ${describeError(err)}`),
+            );
           continue;
         }
         if (

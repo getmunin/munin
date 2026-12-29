@@ -10,7 +10,7 @@ import {
   type RequestContext,
 } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { ConvService } from './conv.service.ts';
 
 const DEFAULT_INTERVAL_MS = 60_000;
@@ -37,7 +37,7 @@ export class SnoozeWakeWorker implements OnModuleInit, OnModuleDestroy {
     if (this.disabled) return;
     this.logger.log(`snooze wake worker starting (every ${this.intervalMs}ms)`);
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'snooze-wake-worker', () => this.tick());
+      void runScheduledTick(this.db, 'snooze-wake-worker', this.logger, () => this.tick());
     }, this.intervalMs);
   }
 

@@ -3,7 +3,7 @@ import { and, asc, eq, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { schema, type Db } from '@getmunin/db';
 import { parseEnvDisableFlag, parseEnvInt } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { EXPIRY_WARNING_MS, SocialAccountsService } from './social-accounts.service.ts';
 import type { SocialPlatform } from './social-platform.ts';
 
@@ -69,7 +69,7 @@ export class SocialExpiryWorker implements OnModuleInit, OnModuleDestroy {
     if (this.disabled) return;
     this.logger.log(`social expiry worker starting (every ${this.intervalMs}ms)`);
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'social-expiry-worker', () => this.tick());
+      void runScheduledTick(this.db, 'social-expiry-worker', this.logger, () => this.tick());
     }, this.intervalMs);
   }
 

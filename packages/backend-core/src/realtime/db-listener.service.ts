@@ -1,6 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit, Logger } from '@nestjs/common';
 import postgres from 'postgres';
-import { parseEnvDisableFlag } from '@getmunin/core';
+import { describeError, parseEnvDisableFlag } from '@getmunin/core';
 
 export interface EventRow {
   id: string;
@@ -33,6 +33,8 @@ export class DbListenerService implements OnModuleInit, OnModuleDestroy {
   private client: ReturnType<typeof postgres> | null = null;
   private readonly handlers = new Set<EventHandler>();
   private readonly typingHandlers = new Set<TypingHandler>();
+  private readonly reconnectHandlers = new Set<() => void>();
+  private connectionLost = false;
 
   async onModuleInit(): Promise<void> {
     if (parseEnvDisableFlag('MUNIN_REALTIME_DISABLED')) {
@@ -48,7 +50,12 @@ export class DbListenerService implements OnModuleInit, OnModuleDestroy {
       max: 1,
       connection: { options: '-c app.bypass_rls=on' },
     });
-    await this.client.listen('munin_events', (raw) => this.dispatch(raw));
+    await this.client.listen(
+      'munin_events',
+      (raw) => this.dispatch(raw),
+      () => this.onListening(),
+      (err) => this.onConnectionLost(err),
+    );
     await this.client.listen(AGENT_TYPING_CHANNEL, (raw) => this.dispatchTyping(raw));
     this.logger.log(`listening on munin_events and ${AGENT_TYPING_CHANNEL}`);
   }
@@ -67,6 +74,30 @@ export class DbListenerService implements OnModuleInit, OnModuleDestroy {
   subscribeTyping(handler: TypingHandler): () => void {
     this.typingHandlers.add(handler);
     return () => this.typingHandlers.delete(handler);
+  }
+
+  onReconnect(handler: () => void): () => void {
+    this.reconnectHandlers.add(handler);
+    return () => this.reconnectHandlers.delete(handler);
+  }
+
+  private onConnectionLost(err: Error): void {
+    if (this.connectionLost) return;
+    this.connectionLost = true;
+    this.logger.warn(`lost the database connection, reconnecting: ${describeError(err)}`);
+  }
+
+  private onListening(): void {
+    if (!this.connectionLost) return;
+    this.connectionLost = false;
+    this.logger.log('listening again after losing the database connection');
+    for (const handler of this.reconnectHandlers) {
+      try {
+        handler();
+      } catch (err) {
+        this.logger.warn(`reconnect handler error: ${describeError(err)}`);
+      }
+    }
   }
 
   private dispatch(raw: string): void {

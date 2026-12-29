@@ -5,7 +5,7 @@ import { redactQueryParams, parseEnvDisableFlag, parseEnvInt, type Mailer } from
 import { renderSystemAlertEmail } from '@getmunin/emails';
 import { DB } from '../../common/db/db.module.ts';
 import { MAILER } from '../../common/mail/mail.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { absoluteWebUrl } from '../../common/web-url.ts';
 import { alertEmailsDisabled } from './alert-notification.sink.ts';
 import type { AlertSeverity } from './system-alerts.service.ts';
@@ -50,7 +50,7 @@ export class AlertNotificationWorker implements OnModuleInit, OnModuleDestroy {
     if (this.disabled) return;
     this.logger.log(`alert notification worker starting (every ${this.intervalMs}ms)`);
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'alert-notification-worker', () => this.tick());
+      void runScheduledTick(this.db, 'alert-notification-worker', this.logger, () => this.tick());
     }, this.intervalMs);
   }
 

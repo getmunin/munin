@@ -109,16 +109,22 @@ export class RealtimeEventBus {
         this.logger.warn(`bus handler threw for ${event.type}: ${describe(err)}`);
       }
     });
-    if (handlers.onConnected) {
-      setImmediate(() => {
-        try {
-          handlers.onConnected?.();
-        } catch (err) {
-          this.logger.warn(`onConnected handler threw: ${describe(err)}`);
-        }
-      });
-    }
-    return { unsubscribe: dbUnsubscribe };
+    if (!handlers.onConnected) return { unsubscribe: dbUnsubscribe };
+    const notifyConnected = (): void => {
+      try {
+        handlers.onConnected?.();
+      } catch (err) {
+        this.logger.warn(`onConnected handler threw: ${describe(err)}`);
+      }
+    };
+    setImmediate(notifyConnected);
+    const reconnectUnsubscribe = this.listener.onReconnect(notifyConnected);
+    return {
+      unsubscribe: () => {
+        dbUnsubscribe();
+        reconnectUnsubscribe();
+      },
+    };
   }
 
   publishConversationTyping(

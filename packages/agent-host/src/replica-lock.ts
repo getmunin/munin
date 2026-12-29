@@ -11,7 +11,12 @@ export class ReplicaLockManager {
   private stopped = false;
 
   constructor(connectionString: string) {
-    this.sql = postgres(connectionString, { max: 1, prepare: false });
+    this.sql = postgres(connectionString, {
+      max: 1,
+      prepare: false,
+      max_lifetime: null,
+      onclose: () => this.onConnectionLost(),
+    });
   }
 
   holds(id: string): boolean {
@@ -78,6 +83,16 @@ export class ReplicaLockManager {
       this.logger.warn(`reserve() failed: ${describe(err)}`);
       return null;
     }
+  }
+
+  private onConnectionLost(): void {
+    if (this.held.size > 0 && !this.stopped) {
+      this.logger.warn(
+        `lost the database connection holding ${this.held.size} lock(s); acquiring them again`,
+      );
+    }
+    this.reserved = null;
+    this.held.clear();
   }
 
   private resetReservation(): void {

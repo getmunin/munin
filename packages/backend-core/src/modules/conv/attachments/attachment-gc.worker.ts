@@ -9,7 +9,7 @@ import {
 } from '@getmunin/core';
 import { DB } from '../../../common/db/db.module.ts';
 import { STORAGE } from '../../../common/storage/storage.token.ts';
-import { withSchedulerLock } from '../../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../../common/scheduler-lock/index.ts';
 
 const DEFAULT_INTERVAL_MS = 15 * 60_000;
 const DEFAULT_GRACE_MINUTES = 60;
@@ -48,7 +48,7 @@ export class AttachmentGcWorker implements OnModuleInit, OnModuleDestroy {
       `attachment gc worker starting (every ${this.intervalMs}ms, grace ${this.graceMinutes}m)`,
     );
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'attachment-gc-worker', () => this.tick());
+      void runScheduledTick(this.db, 'attachment-gc-worker', this.logger, () => this.tick());
     }, this.intervalMs);
   }
 

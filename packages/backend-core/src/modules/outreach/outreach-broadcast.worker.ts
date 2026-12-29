@@ -10,7 +10,7 @@ import {
   type RequestContext,
 } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { EmailAdapter, type BulkEmailResult } from '../conv/email/email-adapter.ts';
 import {
   BROADCAST_WORKER_ACTOR_ID,
@@ -66,7 +66,7 @@ export class OutreachBroadcastWorker implements OnModuleInit, OnModuleDestroy {
       `outreach broadcast worker starting (every ${this.intervalMs}ms, ${this.maxPerMinute}/min per channel)`,
     );
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'outreach-broadcast-worker', () => this.tick());
+      void runScheduledTick(this.db, 'outreach-broadcast-worker', this.logger, () => this.tick());
     }, this.intervalMs);
   }
 

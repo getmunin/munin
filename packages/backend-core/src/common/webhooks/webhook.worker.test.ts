@@ -221,6 +221,38 @@ interface ReceivedRequest {
       receiverShouldFail = false;
     }
   }, 30_000);
+
+  it('includes another organization in the same round when one has a long backlog', async () => {
+    const worker = app.get(WebhookWorker);
+    receiverShouldFail = false;
+    await worker.tick();
+    const [other] = await db.insert(schema.orgs).values({ name: 'Quiet Org' }).returning();
+    try {
+      const queue = async (org: string, count: number, dueAt: Date): Promise<string[]> => {
+        const [hook] = await db
+          .insert(schema.webhooks)
+          .values({ orgId: org, url: receiverUrl, secret: 'whsec_test', events: ['x'], active: true })
+          .returning();
+        const events = await db
+          .insert(schema.events)
+          .values(Array.from({ length: count }, () => ({ orgId: org, type: 'x', payload: {} })))
+          .returning();
+        const rows = await db
+          .insert(schema.webhookDeliveries)
+          .values(events.map((e) => ({ webhookId: hook!.id, eventId: e.id, nextAttemptAt: dueAt })))
+          .returning();
+        return rows.map((r) => r.id);
+      };
+      await queue(orgId, 150, new Date(Date.now() - 60_000));
+      const [quiet] = await queue(other!.id, 1, new Date(Date.now() - 1_000));
+      received = [];
+      const result = await worker.tick();
+      expect(received.map((r) => r.deliveryId)).toContain(quiet);
+      expect(result).toEqual({ attempted: 11, delivered: 11, failed: 0 });
+    } finally {
+      await db.delete(schema.orgs).where(sql`id = ${other!.id}`);
+    }
+  });
 });
 
 function pickHeader(req: IncomingMessage, name: string): string | null {

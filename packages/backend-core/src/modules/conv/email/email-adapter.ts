@@ -41,6 +41,7 @@ import {
   type BuiltMessage,
   type OutboundAttachment,
 } from './mime.ts';
+import { withDeadline } from '../../../common/concurrency/run-by-group.ts';
 import { renderEmailHtml } from './markdown.ts';
 import {
   renderVerificationButtons,
@@ -119,6 +120,11 @@ import type {
 
 const POLL_INTERVAL_MS = parseEnvInt({ name: 'MUNIN_EMAIL_INBOUND_POLL_MS', default: 60_000 });
 const MAX_MESSAGES_PER_TICK = 100;
+const SMTP_SEND_DEADLINE_MS = 120_000;
+const IMAP_DOWNLOAD_BUDGET_MS = 45_000;
+const IMAP_SESSION_DEADLINE_MS = 90_000;
+const IMAP_LOGOUT_DEADLINE_MS = 5_000;
+const MAX_LISTED_UIDS = 10_000;
 const RECORDED_BODY_LOOKBACK = 50;
 const ANCHOR_CLOCK_SKEW_MS = 10 * 60 * 1000;
 
@@ -168,6 +174,11 @@ export interface ImapFetcher {
 export class ImapFlowFetcher implements ImapFetcher {
   private static readonly logger = new Logger(ImapFlowFetcher.name);
 
+  constructor(
+    private readonly sessionDeadlineMs: number = IMAP_SESSION_DEADLINE_MS,
+    private readonly downloadBudgetMs: number = IMAP_DOWNLOAD_BUDGET_MS,
+  ) {}
+
   async anchor(opts: ImapConnectOptions & { from: Date | null }): Promise<ImapAnchor> {
     return this.withMailbox(opts, async (client, mailbox) => {
       const uidValidity = mailbox.uidValidity.toString();
@@ -197,6 +208,7 @@ export class ImapFlowFetcher implements ImapFetcher {
       const range = `${opts.sinceUid + 1}:*`;
       const sized: ImapSizedUid[] = [];
       for await (const msg of client.fetch(range, { uid: true, size: true }, { uid: true })) {
+        if (sized.length >= MAX_LISTED_UIDS) continue;
         sized.push({ uid: msg.uid, size: typeof msg.size === 'number' ? msg.size : null });
       }
       const plan = planImapDownloads(sized, {
@@ -210,6 +222,7 @@ export class ImapFlowFetcher implements ImapFetcher {
       if (plan.fetch.length > 0) {
         const wanted = new Set(plan.fetch.map((entry) => entry.uid));
         let received = 0;
+        const stopAt = Date.now() + this.downloadBudgetMs;
         const uidSet = plan.fetch.map((entry) => entry.uid).join(',');
         for await (const msg of client.fetch(uidSet, { uid: true, source: true }, { uid: true })) {
           if (!msg.source || !wanted.has(msg.uid)) continue;
@@ -225,6 +238,20 @@ export class ImapFlowFetcher implements ImapFetcher {
             continue;
           }
           messages.push({ uid: msg.uid, source: msg.source });
+          if (wanted.size > 0 && Date.now() >= stopAt) {
+            client.close();
+            break;
+          }
+        }
+        if (Date.now() >= stopAt && wanted.size > 0) {
+          const firstMissing = Math.min(...wanted);
+          return {
+            uidValidity,
+            messages: messages
+              .filter((m) => m.uid < firstMissing)
+              .sort((a, b) => a.uid - b.uid),
+            oversized: oversized.filter((o) => o.uid < firstMissing),
+          };
         }
       }
       messages.sort((a, b) => a.uid - b.uid);
@@ -253,21 +280,20 @@ export class ImapFlowFetcher implements ImapFetcher {
         `imap late error host=${opts.host} user=${opts.username}: ${err instanceof Error ? err.message : String(err)}`,
       );
     });
-    try {
+    const session = async (): Promise<T> => {
       await client.connect();
-    } catch (err) {
-      client.close();
-      throw err;
-    }
+      const mailbox = await client.mailboxOpen(opts.mailbox);
+      return fn(client, mailbox);
+    };
     let result: T;
     try {
-      const mailbox = await client.mailboxOpen(opts.mailbox);
-      result = await fn(client, mailbox);
+      result = await withDeadline(session(), this.sessionDeadlineMs, 'imap session');
     } catch (err) {
       client.close();
       throw err;
     }
-    await client.logout().catch((err) => {
+    if (!client.usable) return result;
+    await withDeadline(client.logout(), IMAP_LOGOUT_DEADLINE_MS, 'imap logout').catch((err) => {
       ImapFlowFetcher.logger.warn(
         `imap logout failed host=${opts.host}: ${err instanceof Error ? err.message : String(err)}`,
       );
@@ -387,11 +413,18 @@ export class EmailAdapter implements ChannelAdapter {
           resolved?.address,
         ),
       );
-      await transport.sendMail({
-        envelope: { from: config.addressing.fromAddress, to: recipient },
-        raw: built.raw,
-      });
-      transport.close();
+      try {
+        await withDeadline(
+          transport.sendMail({
+            envelope: { from: config.addressing.fromAddress, to: recipient },
+            raw: built.raw,
+          }),
+          SMTP_SEND_DEADLINE_MS,
+          'smtp delivery',
+        );
+      } finally {
+        transport.close();
+      }
     } else {
       await this.mailer.send({
         from: sender.from,
@@ -461,10 +494,14 @@ export class EmailAdapter implements ChannelAdapter {
       try {
         for (const { message, built: b } of built) {
           try {
-            await transport.sendMail({
-              envelope: { from: config.addressing.fromAddress, to: message.to },
-              raw: b.raw,
-            });
+            await withDeadline(
+              transport.sendMail({
+                envelope: { from: config.addressing.fromAddress, to: message.to },
+                raw: b.raw,
+              }),
+              SMTP_SEND_DEADLINE_MS,
+              'smtp delivery',
+            );
             results.push({ key: message.key, messageId: b.messageId, error: null });
           } catch (err) {
             results.push({ key: message.key, messageId: null, error: describeSendError(err) });

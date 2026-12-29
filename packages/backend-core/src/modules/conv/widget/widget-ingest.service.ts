@@ -476,6 +476,7 @@ export class WidgetIngestService {
       .select({
         id: schema.convConversations.id,
         contactId: schema.convConversations.contactId,
+        endUserId: schema.convConversations.endUserId,
       })
       .from(schema.convConversations)
       .where(
@@ -492,6 +493,11 @@ export class WidgetIngestService {
     const contactId = conv[0].contactId;
 
     await assertContactIdentityOwnership(tx, contactId, identity, 'session_not_owned');
+    await assertWidgetContact(tx, contactId, {
+      sessionId: input.sessionId,
+      endUserId: conv[0].endUserId,
+      identity,
+    });
 
     const patch: Record<string, unknown> = {};
     if (input.email) patch.email = input.email.trim().toLowerCase();
@@ -1090,12 +1096,18 @@ export class WidgetIngestService {
       const existing = await tx
         .select()
         .from(schema.convContacts)
-        .where(and(eq(schema.convContacts.orgId, orgId), eq(schema.convContacts.email, lowerEmail)))
+        .where(
+          and(
+            eq(schema.convContacts.orgId, orgId),
+            eq(schema.convContacts.email, lowerEmail),
+            eq(schema.convContacts.endUserId, endUserId),
+            sql`${schema.convContacts.metadata} ? 'sessionId'`,
+          ),
+        )
         .limit(1);
       if (existing[0] && identityOwnsContact(contactExternalIdOf(existing[0].metadata), undefined)) {
         const patch: Record<string, unknown> = {};
         if (input.visitor?.name && !existing[0].name) patch.name = input.visitor.name;
-        if (!existing[0].endUserId) patch.endUserId = endUserId;
         if (Object.keys(patch).length > 0) {
           await tx
             .update(schema.convContacts)
@@ -1548,6 +1560,24 @@ export async function assertContactIdentityOwnership(
   if (!identityOwnsContact(contactExternalIdOf(row?.metadata), verifiedExternalIdOf(identity))) {
     throw new ForbiddenException(errorCode);
   }
+}
+
+export async function assertWidgetContact(
+  tx: Tx,
+  contactId: string,
+  session: { sessionId: string; endUserId: string | null; identity: IdentityResolution },
+): Promise<void> {
+  if (session.identity.mode === 'verified') return;
+  const [row] = await tx
+    .select({ metadata: schema.convContacts.metadata, endUserId: schema.convContacts.endUserId })
+    .from(schema.convContacts)
+    .where(eq(schema.convContacts.id, contactId))
+    .limit(1);
+  const contactSessionId = row?.metadata?.sessionId;
+  if (contactSessionId === session.sessionId) return;
+  const sameVisitor = session.endUserId !== null && row?.endUserId === session.endUserId;
+  if (typeof contactSessionId === 'string' && sameVisitor) return;
+  throw new ForbiddenException('session_not_owned');
 }
 
 export function identityOwnsContact(

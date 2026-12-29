@@ -590,7 +590,13 @@ export class EmailService {
     const existing = await tx
       .select()
       .from(schema.convContacts)
-      .where(and(eq(schema.convContacts.orgId, orgId), eq(schema.convContacts.email, lower)))
+      .where(
+        and(
+          eq(schema.convContacts.orgId, orgId),
+          eq(schema.convContacts.email, lower),
+          sql`NOT (${schema.convContacts.metadata} ? 'sessionId')`,
+        ),
+      )
       .limit(1);
     if (existing[0]) {
       if (existing[0].endUserId) return existing[0];
@@ -617,7 +623,13 @@ export class EmailService {
       const reread = await tx
         .select()
         .from(schema.convContacts)
-        .where(and(eq(schema.convContacts.orgId, orgId), eq(schema.convContacts.email, lower)))
+        .where(
+          and(
+            eq(schema.convContacts.orgId, orgId),
+            eq(schema.convContacts.email, lower),
+            sql`NOT (${schema.convContacts.metadata} ? 'sessionId')`,
+          ),
+        )
         .limit(1);
       if (reread[0]) return reread[0];
       throw err;

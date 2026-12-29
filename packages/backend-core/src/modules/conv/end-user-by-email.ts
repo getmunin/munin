@@ -1,6 +1,6 @@
 import { schema, type Db, type Tx } from '@getmunin/db';
 import { and, eq, sql } from 'drizzle-orm';
-import { CHANNEL_EMAIL_SOURCE } from '../connectors/identity-provenance.ts';
+import { CHANNEL_EMAIL_SOURCE, isSelfReportedIdentity } from '../connectors/identity-provenance.ts';
 
 export function provisionalEmailExternalId(email: string): string {
   return `email:${email}`;
@@ -16,13 +16,18 @@ export async function findOrCreateEndUserByEmail(
   const normalized = email.trim().toLowerCase();
 
   const byEmail = await tx
-    .select({ id: schema.endUsers.id })
+    .select({
+      id: schema.endUsers.id,
+      email: schema.endUsers.email,
+      metadata: schema.endUsers.metadata,
+    })
     .from(schema.endUsers)
     .where(
       and(eq(schema.endUsers.orgId, orgId), sql`lower(${schema.endUsers.email}) = ${normalized}`),
     )
     .limit(1);
-  if (byEmail[0]) return byEmail[0].id;
+  const holder = byEmail[0];
+  if (holder && !isSelfReportedIdentity(holder)) return holder.id;
 
   const externalId = provisionalEmailExternalId(normalized);
   const byExternalId = await tx
@@ -37,9 +42,9 @@ export async function findOrCreateEndUserByEmail(
     .values({
       orgId,
       externalId,
-      email: normalized,
+      email: holder ? null : normalized,
       name,
-      metadata: { source, emailSource: CHANNEL_EMAIL_SOURCE },
+      metadata: holder ? { source } : { source, emailSource: CHANNEL_EMAIL_SOURCE },
     })
     .onConflictDoUpdate({
       target: [schema.endUsers.orgId, schema.endUsers.externalId],

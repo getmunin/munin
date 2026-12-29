@@ -271,7 +271,13 @@ async function findOrCreateContact(
     const existing = await tx
       .select()
       .from(schema.convContacts)
-      .where(and(eq(schema.convContacts.orgId, orgId), eq(schema.convContacts.email, email)))
+      .where(
+        and(
+          eq(schema.convContacts.orgId, orgId),
+          eq(schema.convContacts.email, email),
+          sql`NOT (${schema.convContacts.metadata} ? 'sessionId')`,
+        ),
+      )
       .limit(1);
     if (existing[0]) return existing[0];
   }

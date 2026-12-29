@@ -25,6 +25,7 @@ import {
 } from '@getmunin/core';
 import { WIDGET_READ_TRACKER_ACTOR } from '@getmunin/types';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { DB } from '../common/db/db.module.ts';
 import { toIsoString } from '../common/iso.ts';
 import {
@@ -51,14 +52,36 @@ import { readAllowedOrigins } from '../bootstrap-app.ts';
 
 const PATH = '/v1/realtime';
 
-interface ClientMessage {
-  type: 'subscribe' | 'unsubscribe' | 'ping' | 'typing' | 'read';
-  channel?: 'org' | 'conversation' | 'contact' | 'widget';
-  id?: string;
-  channelId?: string;
-  sessionId?: string;
-  isTyping?: boolean;
-  messageIds?: string[];
+const CLIENT_ID_MAX_LENGTH = 200;
+
+const clientId = z.string().min(1).max(CLIENT_ID_MAX_LENGTH);
+
+const ClientMessageSchema = z.object({
+  type: z.enum(['subscribe', 'unsubscribe', 'ping', 'typing', 'read']),
+  channel: z.enum(['org', 'conversation', 'contact', 'widget']).optional(),
+  id: clientId.optional(),
+  channelId: clientId.optional(),
+  sessionId: clientId.optional(),
+  isTyping: z.boolean().optional(),
+  messageIds: z.array(clientId).optional(),
+});
+
+type ClientMessage = z.infer<typeof ClientMessageSchema>;
+
+export function parseClientMessage(data: Buffer | ArrayBuffer | Buffer[]): ClientMessage | null {
+  let parsed: unknown;
+  try {
+    const text = Buffer.isBuffer(data)
+      ? data.toString('utf8')
+      : Array.isArray(data)
+        ? Buffer.concat(data).toString('utf8')
+        : Buffer.from(data).toString('utf8');
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const result = ClientMessageSchema.safeParse(parsed);
+  return result.success ? result.data : null;
 }
 
 interface WidgetConnectionContext {
@@ -135,7 +158,13 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
       },
     });
     const listener = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-      if (!req.url || !req.url.startsWith(PATH)) return;
+      socket.on('error', (err) => {
+        this.logger.debug?.(`upgrade socket error: ${describeError(err)}`);
+      });
+      if (!isRealtimePath(req.url)) {
+        if (httpServer.listenerCount('upgrade') <= 1) socket.destroy();
+        return;
+      }
       this.handleUpgrade(req, socket, head).catch((err: unknown) => {
         this.logger.warn(`handleUpgrade failed: ${describeError(err)}`);
         try {
@@ -354,7 +383,9 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
               return;
             }
           }
-        })();
+        })().catch((err: unknown) =>
+          this.logger.warn(`widget event dispatch failed: ${describeError(err)}`),
+        );
         return;
       }
       for (const channel of subscriptions) {
@@ -364,18 +395,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
       }
     });
 
-    ws.on('message', (data) => {
-      let msg: ClientMessage | null = null;
-      try {
-        const text = Buffer.isBuffer(data)
-          ? data.toString('utf8')
-          : Array.isArray(data)
-            ? Buffer.concat(data).toString('utf8')
-            : Buffer.from(data).toString('utf8');
-        msg = JSON.parse(text) as ClientMessage;
-      } catch {
-        return;
-      }
+    const onMessage = (msg: ClientMessage) => {
       if (msg.type === 'ping') {
         ws.send(JSON.stringify({ type: 'pong' }));
         return;
@@ -411,6 +431,16 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
         }
       } else if (msg.type === 'unsubscribe') {
         removeChannelSubscription(key);
+      }
+    };
+
+    ws.on('message', (data) => {
+      const msg = parseClientMessage(data);
+      if (!msg) return;
+      try {
+        onMessage(msg);
+      } catch (err) {
+        this.logger.warn(`realtime message handling failed: ${describeError(err)}`);
       }
     });
 
@@ -649,12 +679,16 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
       if (widgetCtx) {
         const cached = sub.conversationMetaCache.get(conversationId);
         if (!cached) {
-          void this.resolveConversationMeta(conversationId).then((meta) => {
-            sub.conversationMetaCache.set(conversationId, { meta });
-            if (meta && identityOwnsContact(meta.contactExternalId, widgetCtx.verifiedExternalId)) {
-              this.sendTyping(sub, payload);
-            }
-          });
+          void this.resolveConversationMeta(conversationId)
+            .then((meta) => {
+              sub.conversationMetaCache.set(conversationId, { meta });
+              if (meta && identityOwnsContact(meta.contactExternalId, widgetCtx.verifiedExternalId)) {
+                this.sendTyping(sub, payload);
+              }
+            })
+            .catch((err: unknown) =>
+              this.logger.warn(`typing conversation lookup failed: ${describeError(err)}`),
+            );
           continue;
         }
         if (
@@ -854,6 +888,13 @@ function rejectUpgrade(socket: Duplex, status: number, statusText: string, code:
     ].join('\r\n'),
   );
   socket.destroy();
+}
+
+export function isRealtimePath(url: string | undefined): boolean {
+  if (!url) return false;
+  const end = url.search(/[?#]/);
+  const path = end < 0 ? url : url.slice(0, end);
+  return path === PATH || path === `${PATH}/`;
 }
 
 function readRequestedOrgId(req: IncomingMessage): string | null {

@@ -205,6 +205,55 @@ interface Frame {
     await emit('kb.document.created', { documentId: 'doc_1', spaceId: 'spc_1' });
   }
 
+  async function waitForPong(ws: WebSocket, timeoutMs = 1500): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`no pong within ${timeoutMs}ms`)), timeoutMs);
+      const onMessage = (data: WebSocket.RawData) => {
+        const frame = JSON.parse(decodeWsData(data)) as Frame;
+        if (frame.type !== 'pong') return;
+        clearTimeout(timer);
+        ws.off('message', onMessage);
+        resolve();
+      };
+      ws.on('message', onMessage);
+      ws.send(JSON.stringify({ type: 'ping' }));
+    });
+  }
+
+  it('ignores malformed messages and keeps serving the connection', async () => {
+    const ws = connectWithToken(fullAdminKey);
+    await waitForOpen(ws);
+    try {
+      for (const raw of ['null', '42', '"ping"', '[]', '{', '{"type":"subscribe","channel":"conversation","id":{"a":1}}']) {
+        ws.send(raw);
+      }
+      ws.send(JSON.stringify({ type: 'typing', channel: 'conversation', id: 'cnv_x', isTyping: 'yes' }));
+      ws.send(JSON.stringify({ type: 'read', channel: 'widget', messageIds: [1, 2] }));
+      await waitForPong(ws);
+
+      const second = connectWithToken(fullAdminKey);
+      try {
+        await waitForOpen(second);
+        await waitForPong(second);
+      } finally {
+        second.terminate();
+      }
+    } finally {
+      ws.terminate();
+    }
+  });
+
+  it('closes upgrade requests for other paths', async () => {
+    const ws = new WebSocket(`${wsBase}/not-realtime`, ['bearer', fullAdminKey]);
+    const failure = await waitForOpen(ws).then(
+      () => null,
+      (err: unknown) => (err instanceof Error ? err.message : String(err)),
+    );
+    ws.terminate();
+    expect(failure).toBeTruthy();
+    expect(failure).not.toMatch(/never opened/);
+  });
+
   it('refuses an OAuth access token minted for /mcp with 401', async () => {
     const resolved = await new CredentialResolver(db).resolveBearerToken(oauthAccessToken);
     expect(resolved?.actor.orgId).toBe(orgId);

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { schema, type Db } from '@getmunin/db';
-import { and, eq, isNotNull, lt, lte, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   errorMessage,
   ActorIdentity,
@@ -14,6 +14,7 @@ import type { SendLimits } from '@getmunin/types';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../../../common/db/db.module.ts';
 import { withSchedulerLock } from '../../../common/scheduler-lock/index.ts';
+import { runByGroup } from '../../../common/concurrency/run-by-group.ts';
 import { AlertsService } from '../../system-alerts/system-alerts.service.ts';
 import { AddressDeliverabilityService } from '../../crm/address-deliverability.service.ts';
 import { classifySmtpFailure } from '../../crm/address-deliverability.ts';
@@ -34,7 +35,10 @@ const POLL_INTERVAL_MS = parseEnvInt({
   default: parseEnvInt({ name: 'MUNIN_EMAIL_OUTBOUND_POLL_MS', default: 10_000 }),
 });
 const MAX_ATTEMPTS = 5;
-const BATCH_SIZE = 25;
+const BATCH_SIZE = 100;
+const MAX_PER_ORG = 10;
+const ORG_CONCURRENCY = 5;
+const ORG_BUDGET_MS = 15_000;
 const BACKOFF_BASE_MS = 30_000;
 
 type AttemptOutcome = 'sent' | 'deferred' | 'failed';
@@ -96,28 +100,45 @@ export class OutboundDeliveryWorker implements OnModuleInit, OnModuleDestroy {
   private async drain(): Promise<{ attempted: number; sent: number; deferred: number; failed: number }> {
     const now = new Date();
     const rows = await this.db
-      .select({ id: schema.convMessageDeliveries.id })
+      .select({ id: schema.convMessageDeliveries.id, orgId: schema.convMessageDeliveries.orgId })
       .from(schema.convMessageDeliveries)
       .where(
-        and(
-          sql`${schema.convMessageDeliveries.status} IN ('queued','failed')`,
-          lt(schema.convMessageDeliveries.attempt, MAX_ATTEMPTS),
-          isNotNull(schema.convMessageDeliveries.nextAttemptAt),
-          lte(schema.convMessageDeliveries.nextAttemptAt, now),
+        inArray(
+          schema.convMessageDeliveries.id,
+          sql`(
+            SELECT due.id FROM (
+              SELECT d.id, d.next_attempt_at,
+                row_number() OVER (PARTITION BY d.org_id ORDER BY d.next_attempt_at, d.id) AS position
+              FROM conv_message_deliveries d
+              WHERE d.status IN ('queued','failed')
+                AND d.attempt < ${MAX_ATTEMPTS}
+                AND d.next_attempt_at <= ${now.toISOString()}::timestamptz
+            ) due
+            WHERE due.position <= ${MAX_PER_ORG}
+            ORDER BY due.position, due.next_attempt_at
+            LIMIT ${BATCH_SIZE}
+          )`,
         ),
       )
-      .limit(BATCH_SIZE);
+      .orderBy(
+        asc(schema.convMessageDeliveries.nextAttemptAt),
+        asc(schema.convMessageDeliveries.id),
+      );
 
     let sent = 0;
     let deferred = 0;
     let failed = 0;
-    for (const row of rows) {
-      const outcome = await this.attemptOne(row.id);
-      if (outcome === 'sent') sent += 1;
-      else if (outcome === 'deferred') deferred += 1;
-      else failed += 1;
-    }
-    return { attempted: rows.length, sent, deferred, failed };
+    const { started } = await runByGroup(
+      rows,
+      { groupOf: (row) => row.orgId, concurrency: ORG_CONCURRENCY, groupBudgetMs: ORG_BUDGET_MS },
+      async (row) => {
+        const outcome = await this.attemptOne(row.id);
+        if (outcome === 'sent') sent += 1;
+        else if (outcome === 'deferred') deferred += 1;
+        else failed += 1;
+      },
+    );
+    return { attempted: started, sent, deferred, failed };
   }
 
   private async attemptOne(deliveryId: string): Promise<AttemptOutcome> {

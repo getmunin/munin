@@ -2294,7 +2294,7 @@ export class ConvService {
         jobUri: 'skill://crm/extract-contact-from-message',
         userPrompt:
           `Run a CRM contact-extraction pass for conversation ${input.id}. ` +
-          `Follow the skill exactly: read the conversation, extract the identity the ` +
+          `Follow the skill exactly: read the conversation (unless it is already included below), extract the identity the ` +
           `end-user volunteered about themselves, and record it once with ` +
           `crm_apply_conversation_identity. Skip silently if nothing identifying was volunteered.`,
         sourceEventType: 'conversation.status_changed',

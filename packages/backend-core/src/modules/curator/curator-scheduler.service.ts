@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { CronExpression, SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
-import { schema, type Db } from '@getmunin/db';
+import type { Db } from '@getmunin/db';
 import { sql } from 'drizzle-orm';
 import {
   ActorIdentity,
@@ -15,11 +15,18 @@ import { randomUUID } from 'node:crypto';
 import { DB } from '../../common/db/db.module.ts';
 import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
 import { CuratorJobsService } from './curator-jobs.service.ts';
+import {
+  CRM_HYGIENE_DEDUPE_KEY,
+  KB_REVIEW_SKILL_URI,
+  crmHygieneTargets,
+  firstTouchTargets,
+  journeyOptimiseTargets,
+  kbSweepTargets,
+  type SweepTarget,
+} from './sweep-targets.ts';
 
 const JOURNEYS_OPTIMISE_PROMPT =
   'Weekly journey optimisation pass. For each live journey with settings.optimiser set to "weekly", follow skill://journeys/optimise-journey: read its results and propose at most one change as a new draft version for a person to review.';
-const KB_SWEEP_PROMPT =
-  'Run a KB curation pass over the last 7 days of resolved-handover conversations. Follow the procedure in the skill exactly. First fetch prior decisions via kb_list_curation_decisions so you do not redraft sources an operator already dismissed or published. Scope the pass with conv_list_conversations({ handover: "resolved", since: <7 days ago> }) — do not widen it. Skip duplicates and one-off answers. File each candidate via kb_propose_curation_candidate. Stop when there are no more candidates to file.';
 const CRM_HYGIENE_PROMPT =
   'Run a CRM hygiene pass. Follow the skill. First fetch dismissed pairs via crm_list_merge_proposals so you do not refile rejected pairs. Then list contacts, build suspect pairs, judge each, and file high-confidence pairs as structured proposals via crm_propose_merge. Stop when there are no more new pairs to propose.';
 const OUTREACH_FIRST_TOUCH_PROMPT =
@@ -29,9 +36,9 @@ interface SweepDef {
   name: string;
   cron: string | null;
   jobUri: string;
-  userPrompt: string;
+  userPrompt?: string;
   dedupeKey: string;
-  orgs?: () => Promise<{ id: string }[]>;
+  targets: (db: Db) => Promise<SweepTarget[]>;
 }
 
 const SWEEP_SPREAD_SECONDS_PER_ORG = 60;
@@ -65,16 +72,17 @@ export class CuratorSchedulerService implements OnModuleInit {
       {
         name: 'curator-kb-sweep',
         cron: parseEnvCron({ name: 'MUNIN_CURATOR_KB_SWEEP_CRON', default: CronExpression.EVERY_WEEK }),
-        jobUri: 'skill://kb/review-content',
-        userPrompt: KB_SWEEP_PROMPT,
+        jobUri: KB_REVIEW_SKILL_URI,
         dedupeKey: 'kb-sweep:scheduled',
+        targets: kbSweepTargets,
       },
       {
         name: 'curator-crm-hygiene',
         cron: parseEnvCron({ name: 'MUNIN_CURATOR_CRM_HYGIENE_CRON', default: CronExpression.EVERY_WEEK }),
         jobUri: 'skill://crm/clean-contact-data',
         userPrompt: CRM_HYGIENE_PROMPT,
-        dedupeKey: 'crm-hygiene:scheduled',
+        dedupeKey: CRM_HYGIENE_DEDUPE_KEY,
+        targets: crmHygieneTargets,
       },
       {
         name: 'curator-outreach-first-touch',
@@ -85,6 +93,7 @@ export class CuratorSchedulerService implements OnModuleInit {
         jobUri: 'skill://outreach/draft-first-touch-email',
         userPrompt: OUTREACH_FIRST_TOUCH_PROMPT,
         dedupeKey: 'outreach-first-touch:scheduled',
+        targets: firstTouchTargets,
       },
       {
         name: 'curator-journeys-optimise',
@@ -95,7 +104,7 @@ export class CuratorSchedulerService implements OnModuleInit {
         jobUri: 'skill://journeys/optimise-journey',
         userPrompt: JOURNEYS_OPTIMISE_PROMPT,
         dedupeKey: 'journeys-optimise:scheduled',
-        orgs: () => this.orgsWithOptimiser(),
+        targets: journeyOptimiseTargets,
       },
     ];
 
@@ -116,49 +125,43 @@ export class CuratorSchedulerService implements OnModuleInit {
   }
 
   private async runSweep(sweep: SweepDef): Promise<void> {
-    const orgs = sweep.orgs
-      ? await sweep.orgs()
-      : await this.db.select({ id: schema.orgs.id }).from(schema.orgs);
-    if (orgs.length === 0) return;
+    const targets = await sweep.targets(this.db);
+    if (targets.length === 0) {
+      this.logger.log(`${sweep.name} has nothing to do for any org`);
+      return;
+    }
 
-    const spreadSeconds = sweepSpreadSeconds(orgs.length);
+    const spreadSeconds = sweepSpreadSeconds(targets.length);
     if (spreadSeconds > 0) {
       this.logger.log(
-        `${sweep.name} spreading ${orgs.length} orgs over ${Math.round(spreadSeconds / 60)} min`,
+        `${sweep.name} spreading ${targets.length} orgs over ${Math.round(spreadSeconds / 60)} min`,
       );
     }
 
-    for (const org of orgs) {
+    for (const target of targets) {
+      if (target.skippedConversations) {
+        this.logger.warn(
+          `${sweep.name} leaves ${target.skippedConversations} conversation(s) unreviewed for org ${target.orgId}: over the per-pass limit`,
+        );
+      }
       try {
-        await this.enqueueAsOrg(org.id, sweep, Math.floor(Math.random() * spreadSeconds));
+        await this.enqueueAsOrg(target, sweep, Math.floor(Math.random() * spreadSeconds));
       } catch (err) {
         this.logger.warn(
-          `${sweep.name} enqueue failed for org ${org.id}: ${describe(err)}`,
+          `${sweep.name} enqueue failed for org ${target.orgId}: ${describe(err)}`,
         );
       }
     }
   }
 
-  private async orgsWithOptimiser(): Promise<{ id: string }[]> {
-    return this.db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT set_config('app.bypass_rls', 'on', true)`);
-      const result = await tx.execute(sql`
-        SELECT DISTINCT j.org_id AS id
-          FROM journeys j
-          JOIN journey_versions v ON v.journey_id = j.id AND v.number = j.live_version
-         WHERE j.status = 'live'
-           AND v.spec->'settings'->>'optimiser' = 'weekly'
-      `);
-      const rows = Array.isArray(result) ? result : ((result as { rows?: unknown[] }).rows ?? []);
-      return rows as { id: string }[];
-    });
-  }
-
   private async enqueueAsOrg(
-    orgId: string,
+    target: SweepTarget,
     sweep: SweepDef,
     delaySeconds: number,
   ): Promise<void> {
+    const { orgId } = target;
+    const userPrompt = target.userPrompt ?? sweep.userPrompt;
+    if (!userPrompt) throw new Error(`${sweep.name} has no prompt`);
     await this.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT set_config('app.bypass_rls', 'off', true)`);
       await tx.execute(sql`SELECT set_config('app.org_id', ${orgId}, true)`);
@@ -174,8 +177,9 @@ export class CuratorSchedulerService implements OnModuleInit {
       await RequestContextStore.run(ctx, async () => {
         const result = await this.jobs.enqueue({
           jobUri: sweep.jobUri,
-          userPrompt: sweep.userPrompt,
+          userPrompt,
           sourceEventType: `scheduler.${sweep.name}`,
+          sourceEventPayload: target.sourceEventPayload,
           dedupeKey: sweep.dedupeKey,
           delaySeconds,
         });

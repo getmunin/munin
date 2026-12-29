@@ -1,5 +1,6 @@
 import { redactQueryParams } from '@getmunin/core';
-import type { PinnedToolArgs } from '@getmunin/types';
+import type { PinnedToolArgs, PrefetchedToolCall } from '@getmunin/types';
+import { withCompactConversations } from './compact-conversation.ts';
 import { assistantNamePreamble } from './conversation-handler.ts';
 import { classifyProviderError, type ProviderErrorCode } from './providers/transport.ts';
 import { defaultProvider } from './providers/default-provider.ts';
@@ -31,6 +32,8 @@ export interface SkillPassOptions {
   providerImpl?: Provider;
   allowedTools?: readonly string[];
   pinnedArgs?: PinnedToolArgs;
+  prefetch?: readonly PrefetchedToolCall[];
+  finishAfterTools?: readonly string[];
   logger?: {
     info: (msg: string) => void;
     warn: (msg: string) => void;
@@ -91,7 +94,7 @@ export async function runSkillPass(opts: SkillPassOptions): Promise<SkillPassRes
     log.warn(`${opts.skillUri} has no tool allow-list; refusing to run it with the full tool surface`);
     return { ok: false, skipped: 'no_tool_allowlist' };
   }
-  const allowed = withAllowedTools(opts.mcp, opts.allowedTools);
+  const allowed = withAllowedTools(withCompactConversations(opts.mcp), opts.allowedTools);
   const mcp = opts.pinnedArgs ? withPinnedArgs(allowed, opts.pinnedArgs) : allowed;
 
   let spentTokens = 0;
@@ -123,6 +126,8 @@ export async function runSkillPass(opts: SkillPassOptions): Promise<SkillPassRes
       ],
       mcp,
       provider,
+      prefetch: opts.prefetch,
+      finishAfterTools: opts.finishAfterTools,
     });
     return {
       ok: true,
@@ -187,12 +192,14 @@ export function withPinnedArgs(handle: McpToolHandle, pinned: PinnedToolArgs): M
     async callTool(name: string, args: Record<string, unknown>): Promise<McpToolResult> {
       const fixed = Object.hasOwn(pinned, name) ? pinned[name] : undefined;
       for (const [key, value] of Object.entries(fixed ?? {})) {
-        if (args[key] !== value) {
+        const permitted = typeof value === 'string' ? [value] : value;
+        const given = args[key];
+        if (typeof given !== 'string' || !permitted.includes(given)) {
           return {
             content: [
               {
                 type: 'text',
-                text: `argument '${key}' of tool '${name}' is fixed to '${value}' for this skill pass`,
+                text: `argument '${key}' of tool '${name}' is fixed to ${permitted.map((v) => `'${v}'`).join(' or ')} for this skill pass`,
               },
             ],
             isError: true,

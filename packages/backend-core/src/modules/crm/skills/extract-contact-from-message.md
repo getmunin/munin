@@ -35,7 +35,7 @@ The result says what happened: `action` is `created`, `filled`, `unchanged` or `
 { "name": "conv_get_conversation", "arguments": { "id": "ccv_…" } }
 ```
 
-The response includes `messages[]`. Use the id from the user prompt; a different id is refused.
+Skip this call if the conversation is already in your context. The response includes `messages[]`. Use the id from the user prompt; a different id is refused.
 
 ## Step 2 — extract from end-user messages
 

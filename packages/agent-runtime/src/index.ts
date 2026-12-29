@@ -1,4 +1,5 @@
 export { runAgent, compactHistory } from './runtime.ts';
+export { KEPT_MESSAGE_METADATA, compactConversation } from './compact-conversation.ts';
 export {
   fenceUntrusted,
   neutralizeFraming,

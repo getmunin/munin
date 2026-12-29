@@ -128,6 +128,7 @@ function buildClient(opts: BuildOptions): AgentRestClient {
           channelId: detail.channelId,
           channelName: detail.channelName,
           subject: detail.subject,
+          topicId: detail.topicId,
           endUserId: detail.endUserId,
           assigneeUserId: detail.assigneeUserId,
           claim: claim

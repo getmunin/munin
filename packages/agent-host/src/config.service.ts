@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ProviderModelOffering } from './models.service.ts';
 import { WebhookDispatcher } from '@getmunin/core';
 import { defaultFastModelForBaseUrl } from '@getmunin/types';
@@ -35,6 +35,7 @@ const BUILT_IN_PROVIDER = 'the built-in model provider';
 @Injectable()
 export class AgentConfigService {
   private readonly log = new Logger('AgentConfigService');
+  private readonly saving = new Set<string>();
 
   constructor(
     @Inject(AGENT_CONFIG_REPOSITORY) private readonly repo: AgentConfigRepository,
@@ -57,6 +58,24 @@ export class AgentConfigService {
 
   async upsertForCurrentActor(input: AgentConfigPatch): Promise<AgentConfigDto> {
     const id = this.repo.resolveCurrentId();
+    const checksProvider =
+      input.providerBaseUrl !== undefined || input.providerApiKey !== undefined;
+    if (!checksProvider) return this.saveConfig(id, input);
+    if (this.saving.has(id)) {
+      throw new ConflictException({
+        message: 'agent_config_busy: the provider settings are already being checked; try again in a moment',
+        code: 'agent_config_busy',
+      });
+    }
+    this.saving.add(id);
+    try {
+      return await this.saveConfig(id, input);
+    } finally {
+      this.saving.delete(id);
+    }
+  }
+
+  private async saveConfig(id: string, input: AgentConfigPatch): Promise<AgentConfigDto> {
     const before = await this.repo.read(id);
     assertKeyFollowsBaseUrl(before, input);
 

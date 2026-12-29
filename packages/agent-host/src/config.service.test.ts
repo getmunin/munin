@@ -86,6 +86,33 @@ describe('AgentConfigService', () => {
     );
   });
 
+  it('checks one provider change at a time per configuration, and still saves other settings', async () => {
+    const repo = makeRepo({ before: baseRow, after: baseRow });
+    let finish: (() => void) | undefined;
+    const response = {
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ data: [] }),
+    };
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve(response))))
+      .mockResolvedValue(response);
+    vi.spyOn(core, 'safeFetch').mockImplementation(fetchMock);
+    const svc = new AgentConfigService(repo, makeWebhooks(), makeHealthStub(), makeModels());
+
+    const first = svc.upsertForCurrentActor({ providerApiKey: 'sk-one' });
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    await expect(svc.upsertForCurrentActor({ providerApiKey: 'sk-two' })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(svc.upsertForCurrentActor({ debounceMs: 900 })).resolves.toBeDefined();
+    finish!();
+    await expect(first).resolves.toBeDefined();
+    await expect(svc.upsertForCurrentActor({ providerApiKey: 'sk-two' })).resolves.toBeDefined();
+    vi.restoreAllMocks();
+  });
+
   it('reads + serialises the row into a DTO with ISO timestamps', async () => {
     const repo = makeRepo({ before: baseRow, after: baseRow });
     const svc = new AgentConfigService(repo, makeWebhooks(), makeHealthStub(), makeModels());

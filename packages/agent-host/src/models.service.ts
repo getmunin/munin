@@ -3,7 +3,7 @@ import { describeError, safeFetch } from '@getmunin/core';
 import { stripTrailingSlashes } from '@getmunin/types';
 import { AGENT_CONFIG_REPOSITORY, DEFAULT_PROVIDER_MODELS } from './injection-tokens.ts';
 import type { AgentConfigRepository } from './config.repository.ts';
-import { authHeaders } from './provider-auth.ts';
+import { PROVIDER_REQUEST_TIMEOUT_MS, authHeaders } from './provider-auth.ts';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -44,6 +44,7 @@ export interface ProviderModelLister {
 export class AgentModelsService implements ProviderModelLister {
   private readonly logger = new Logger(AgentModelsService.name);
   private readonly cache = new Map<string, CacheEntry>();
+  private readonly pending = new Map<string, Promise<ListModelsResult>>();
 
   constructor(
     @Inject(AGENT_CONFIG_REPOSITORY) private readonly repo: AgentConfigRepository,
@@ -71,9 +72,19 @@ export class AgentModelsService implements ProviderModelLister {
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) return cached.result;
 
-    const result = await this.fetchModels(baseUrl, apiKey);
-    this.cache.set(cacheKey, { result, expiresAt: Date.now() + CACHE_TTL_MS });
-    return result;
+    const running = this.pending.get(cacheKey);
+    if (running) return running;
+    const lookup = this.fetchModels(baseUrl, apiKey);
+    this.pending.set(cacheKey, lookup);
+    try {
+      const result = await lookup;
+      if (this.pending.get(cacheKey) === lookup) {
+        this.cache.set(cacheKey, { result, expiresAt: Date.now() + CACHE_TTL_MS });
+      }
+      return result;
+    } finally {
+      if (this.pending.get(cacheKey) === lookup) this.pending.delete(cacheKey);
+    }
   }
 
   async supportsVisionFor(modelId: string): Promise<boolean | null> {
@@ -93,6 +104,9 @@ export class AgentModelsService implements ProviderModelLister {
     for (const key of this.cache.keys()) {
       if (key.startsWith(prefix)) this.cache.delete(key);
     }
+    for (const key of this.pending.keys()) {
+      if (key.startsWith(prefix)) this.pending.delete(key);
+    }
   }
 
   private async fetchModels(baseUrl: string, apiKey: string): Promise<ListModelsResult> {
@@ -102,6 +116,7 @@ export class AgentModelsService implements ProviderModelLister {
       res = await safeFetch(url, {
         method: 'GET',
         headers: authHeaders(baseUrl, apiKey),
+        signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MS),
       });
     } catch (err) {
       this.logger.warn(`fetch ${url} failed: ${describeError(err)}`);

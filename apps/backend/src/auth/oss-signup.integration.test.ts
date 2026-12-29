@@ -175,7 +175,7 @@ const skipReason = TEST_URL
     expect(memberships[0]!.role).toBe('member');
   });
 
-  it('invited signup joins only by accepting the token, with the invited role, and marks the email verified', async () => {
+  it('invited signup joins only by accepting the token, with the invited role, and a copied link leaves the email unverified', async () => {
     const email = `invitee-${Date.now()}@elsewhere.example`;
     const token = await createInvitation(email, 'admin');
 
@@ -195,7 +195,7 @@ const skipReason = TEST_URL
       .select({ emailVerified: schema.users.emailVerified })
       .from(schema.users)
       .where(sql`id = ${userId!}`);
-    expect(user!.emailVerified).toBe(true);
+    expect(user!.emailVerified).toBe(false);
 
     const again = await acceptInvitation(token, cookie!);
     expect(again.status).toBe(200);

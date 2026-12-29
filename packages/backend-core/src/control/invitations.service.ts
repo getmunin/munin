@@ -15,6 +15,9 @@ import {
   getCurrentContext,
   hashSecret,
   randomToken,
+  readKeyPepper,
+  signHmac,
+  verifyHmac,
   type Mailer,
 } from '@getmunin/core';
 import { renderOrgInviteEmail } from '@getmunin/emails';
@@ -25,6 +28,7 @@ import { stripTrailingSlashes } from '@getmunin/types';
 
 const INVITE_TTL_DAYS = 7;
 const EmailSchema = z.string().email();
+const MAILBOX_PROOF_SEPARATOR = '.';
 
 export interface InvitationDto {
   id: string;
@@ -112,7 +116,8 @@ export class InvitationsService {
       .returning();
 
     const acceptUrl = await this.buildAcceptUrl(token);
-    await this.sendInviteEmail(email, acceptUrl, actor.orgId, actor.userId ?? null);
+    const emailedUrl = await this.buildAcceptUrl(withMailboxProof(token));
+    await this.sendInviteEmail(email, emailedUrl, actor.orgId, actor.userId ?? null);
 
     return {
       ...toDto(row!),
@@ -176,7 +181,7 @@ export class InvitationsService {
 
   async lookupByToken(token: string): Promise<InvitationLookupDto | null> {
     if (!token) return null;
-    const tokenHash = hashSecret(token);
+    const tokenHash = hashSecret(readInviteToken(token).token);
     const rows = await this.serviceDb
       .select({
         email: schema.orgInvitations.email,
@@ -211,7 +216,8 @@ export class InvitationsService {
     if (!input.token || !input.userId) {
       throw new BadRequestException('token and userId required');
     }
-    const tokenHash = hashSecret(input.token);
+    const { token, mailboxProven } = readInviteToken(input.token);
+    const tokenHash = hashSecret(token);
     const rows = await this.serviceDb
       .select()
       .from(schema.orgInvitations)
@@ -298,10 +304,12 @@ export class InvitationsService {
             eq(schema.orgMembers.orgId, invitation.orgId),
           ),
         );
-      await tx
-        .update(schema.users)
-        .set({ emailVerified: true })
-        .where(eq(schema.users.id, input.userId));
+      if (mailboxProven) {
+        await tx
+          .update(schema.users)
+          .set({ emailVerified: true })
+          .where(eq(schema.users.id, input.userId));
+      }
       return 'claimed';
     });
     if (outcome === 'taken') {
@@ -351,6 +359,25 @@ export class InvitationsService {
       );
     }
   }
+}
+
+function mailboxProofPayload(token: string): string {
+  return `mn.invite-mailbox.v1:${token}`;
+}
+
+export function withMailboxProof(token: string): string {
+  return `${token}${MAILBOX_PROOF_SEPARATOR}${signHmac(mailboxProofPayload(token), readKeyPepper())}`;
+}
+
+export function readInviteToken(raw: string): { token: string; mailboxProven: boolean } {
+  const at = raw.indexOf(MAILBOX_PROOF_SEPARATOR);
+  if (at < 0) return { token: raw, mailboxProven: false };
+  const token = raw.slice(0, at);
+  const proof = raw.slice(at + 1);
+  return {
+    token,
+    mailboxProven: verifyHmac(mailboxProofPayload(token), readKeyPepper(), proof),
+  };
 }
 
 function toDto(row: typeof schema.orgInvitations.$inferSelect): InvitationDto {

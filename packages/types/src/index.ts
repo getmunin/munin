@@ -87,6 +87,9 @@ export {
   type ModelTier,
   type PinnedToolArgs,
   type PinnedToolArgsResolution,
+  finishAfterToolsFor,
+  prefetchCallsFor,
+  type PrefetchedToolCall,
 } from './job-catalog.ts';
 export {
   CMS_EVENT_TYPES,

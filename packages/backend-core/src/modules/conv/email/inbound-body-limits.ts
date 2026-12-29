@@ -1,4 +1,8 @@
 export const MAX_INBOUND_BODY_CHARS = 24_000;
+export const MAX_PARSED_TEXT_CHARS = 256 * 1024;
+export const MAX_PARSED_HTML_CHARS = 2 * 1024 * 1024;
+export const MAX_PARSED_HEADER_CHARS = 1_000;
+export const MAX_PARSED_RECIPIENTS = 200;
 
 const ENCODED_RUN = /[A-Za-z0-9+/=_-]{60,}/;
 const MIN_ENCODED_LINES = 3;
@@ -10,7 +14,7 @@ export function clampInboundBody(body: string): string {
 
 export function normalizeFlattenedWhitespace(body: string): string {
   if (!body) return body;
-  const lines = body.split(/\r?\n/).map((l) => l.replace(/\s+$/, ''));
+  const lines = body.split(/\r?\n/).map((l) => l.trimEnd());
   const indent = commonLeadingWhitespace(lines);
   const dedented = indent ? lines.map((l) => (l ? l.slice(indent.length) : l)) : lines;
   const out: string[] = [];

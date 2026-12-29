@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { schema, type Db } from '@getmunin/db';
-import { and, eq, isNull, lt, lte } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   describeError,
   parseEnvDisableFlag,
@@ -10,10 +10,14 @@ import {
 } from '@getmunin/core';
 import { DB } from '../db/db.module.ts';
 import { runScheduledTick } from '../scheduler-lock/index.ts';
+import { runByGroup } from '../concurrency/run-by-group.ts';
 
 const POLL_INTERVAL_MS = parseEnvInt({ name: 'MUNIN_WEBHOOK_POLL_MS', default: 5000 });
 const MAX_ATTEMPTS = 5;
-const BATCH_SIZE = 25;
+const BATCH_SIZE = 100;
+const MAX_PER_ORG = 10;
+const ORG_CONCURRENCY = 5;
+const ORG_BUDGET_MS = 10_000;
 const BACKOFF_BASE_MS = 30_000;
 
 @Injectable()
@@ -57,25 +61,43 @@ export class WebhookWorker implements OnModuleInit, OnModuleDestroy {
         webhookId: schema.webhookDeliveries.webhookId,
         eventId: schema.webhookDeliveries.eventId,
         attempt: schema.webhookDeliveries.attempt,
+        orgId: schema.webhooks.orgId,
       })
       .from(schema.webhookDeliveries)
+      .innerJoin(schema.webhooks, eq(schema.webhooks.id, schema.webhookDeliveries.webhookId))
       .where(
-        and(
-          isNull(schema.webhookDeliveries.deliveredAt),
-          lt(schema.webhookDeliveries.attempt, MAX_ATTEMPTS),
-          lte(schema.webhookDeliveries.nextAttemptAt, now),
+        inArray(
+          schema.webhookDeliveries.id,
+          sql`(
+            SELECT due.id FROM (
+              SELECT d.id, d.next_attempt_at,
+                row_number() OVER (PARTITION BY w.org_id ORDER BY d.next_attempt_at, d.id) AS position
+              FROM webhook_deliveries d
+              JOIN webhooks w ON w.id = d.webhook_id
+              WHERE d.delivered_at IS NULL
+                AND d.attempt < ${MAX_ATTEMPTS}
+                AND d.next_attempt_at <= ${now.toISOString()}::timestamptz
+            ) due
+            WHERE due.position <= ${MAX_PER_ORG}
+            ORDER BY due.position, due.next_attempt_at
+            LIMIT ${BATCH_SIZE}
+          )`,
         ),
       )
-      .limit(BATCH_SIZE);
+      .orderBy(asc(schema.webhookDeliveries.nextAttemptAt), asc(schema.webhookDeliveries.id));
 
     let delivered = 0;
     let failed = 0;
-    for (const row of rows) {
-      const result = await this.attemptOne(row.id, row.webhookId, row.eventId, row.attempt);
-      if (result === 'delivered') delivered += 1;
-      else failed += 1;
-    }
-    return { attempted: rows.length, delivered, failed };
+    const { started } = await runByGroup(
+      rows,
+      { groupOf: (row) => row.orgId, concurrency: ORG_CONCURRENCY, groupBudgetMs: ORG_BUDGET_MS },
+      async (row) => {
+        const result = await this.attemptOne(row.id, row.webhookId, row.eventId, row.attempt);
+        if (result === 'delivered') delivered += 1;
+        else failed += 1;
+      },
+    );
+    return { attempted: started, delivered, failed };
   }
 
   private async attemptOne(

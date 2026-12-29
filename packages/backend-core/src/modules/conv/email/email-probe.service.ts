@@ -103,6 +103,12 @@ export class EmailChannelProbe {
   }
 }
 
+const SMTP_TIMEOUTS = {
+  connectionTimeout: 15_000,
+  greetingTimeout: 15_000,
+  socketTimeout: 60_000,
+} as const;
+
 export function smtpTransportOptions(
   host: string,
   port: number,
@@ -116,6 +122,9 @@ export function smtpTransportOptions(
   requireTLS: boolean;
   auth: { user: string; pass: string };
   tls?: { servername: string };
+  connectionTimeout: number;
+  greetingTimeout: number;
+  socketTimeout: number;
 } {
   let secure: boolean;
   let requireTLS: boolean;
@@ -130,9 +139,17 @@ export function smtpTransportOptions(
     requireTLS = !secureHint;
   }
   if (resolvedAddress && resolvedAddress !== host) {
-    return { host: resolvedAddress, port, secure, requireTLS, auth, tls: { servername: host } };
+    return {
+      host: resolvedAddress,
+      port,
+      secure,
+      requireTLS,
+      auth,
+      tls: { servername: host },
+      ...SMTP_TIMEOUTS,
+    };
   }
-  return { host, port, secure, requireTLS, auth };
+  return { host, port, secure, requireTLS, auth, ...SMTP_TIMEOUTS };
 }
 
 export function describeSmtpError(err: unknown): string {

@@ -440,3 +440,75 @@ describe('WebCrawler.crawl', () => {
     expect(finalPaths.every((p) => p.startsWith('/'))).toBe(true);
   });
 });
+
+describe('crawl limits', () => {
+  const page = `${ORIGIN}/about`;
+
+  it('reads each sitemap once, even when an index lists itself', async () => {
+    const calls: string[] = [];
+    const base = makeFetcher({
+      [`${ORIGIN}/sitemap.xml`]: {
+        body: `<sitemapindex><sitemap><loc>${ORIGIN}/sitemap.xml</loc></sitemap><sitemap><loc>${ORIGIN}/pages.xml</loc></sitemap></sitemapindex>`,
+      },
+      [`${ORIGIN}/pages.xml`]: { body: `<urlset><url><loc>${page}</loc></url></urlset>` },
+      [`${ORIGIN}/`]: { body: goodBody('Home') },
+      [page]: { body: goodBody('About') },
+    });
+    const crawler = new WebCrawler({
+      fetcher: (url) => {
+        calls.push(url);
+        return base(url);
+      },
+      extractor: passthroughExtractor,
+    });
+    const result = await crawler.crawl({ url: ORIGIN });
+    expect(result.pages.map((p) => p.url)).toContain(page);
+    expect(calls.filter((u) => u === `${ORIGIN}/sitemap.xml`)).toHaveLength(1);
+  });
+
+  it('stops following nested sitemap indexes after a fixed number of requests', async () => {
+    let sitemapFetches = 0;
+    const crawler = new WebCrawler({
+      fetcher: (url) => {
+        const isSitemap = url.includes('sitemap');
+        if (isSitemap) sitemapFetches += 1;
+        const children = Array.from(
+          { length: 5 },
+          (_, i) => `<sitemap><loc>${ORIGIN}/sitemap-${sitemapFetches}-${i}.xml</loc></sitemap>`,
+        ).join('');
+        return Promise.resolve({
+          finalUrl: url,
+          status: 200,
+          body: isSitemap ? `<sitemapindex>${children}</sitemapindex>` : goodBody('Home'),
+          contentType: 'text/html',
+        });
+      },
+      extractor: passthroughExtractor,
+    });
+    await crawler.crawl({ url: ORIGIN });
+    expect(sitemapFetches).toBeLessThanOrEqual(15);
+  });
+
+  it('skips the remaining pages once the crawl has used its time', async () => {
+    const crawler = new WebCrawler({
+      fetcher: makeFetcher({ [`${ORIGIN}/`]: { body: goodBody('Home') } }),
+      extractor: passthroughExtractor,
+      maxCrawlMs: -1,
+    });
+    const result = await crawler.crawl({ url: ORIGIN });
+    expect(result.pages).toEqual([]);
+    expect(result.skipped[0]).toMatchObject({ reason: 'timeout' });
+  });
+
+  it.each(['<a ', '<a href="', '<loc>', '<loc> ', '<meta ', '<link ', ' '])(
+    'scans a large document of repeated %j quickly',
+    (unit) => {
+      const body = unit.repeat(Math.ceil(2_000_000 / unit.length));
+      const started = performance.now();
+      extractLinks(body, ORIGIN);
+      extractRedirectTarget(body, ORIGIN);
+      extractSitemapLocs(body);
+      expect(performance.now() - started).toBeLessThan(2_000);
+    },
+  );
+});

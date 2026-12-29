@@ -53,6 +53,7 @@ import {
   runSkillPass,
   parseAttachments,
   type ConversationAttachment,
+  type ConversationDetail,
   type ExternalToolSource,
   type AwaitingReplyConversation,
   type ConversationHandler,
@@ -69,6 +70,8 @@ import {
   jobKindOf,
   tierFor,
   allowedToolsFor,
+  finishAfterToolsFor,
+  prefetchCallsFor,
   pinnedToolArgsFor,
   WEB_SCRAPE_SITE_TASK_URI,
   type WebImportProgress,
@@ -155,20 +158,23 @@ export function conversationIdOf(job: { sourceEventPayload: unknown }): string |
   return typeof id === 'string' && id.length > 0 ? id : null;
 }
 
-async function conversationAttachmentsFor(
+async function loadJobConversation(
   job: CuratorJob,
   rest: MuninRestClient,
   log: { warn: (msg: string) => void },
-): Promise<ConversationAttachment[] | undefined> {
+): Promise<ConversationDetail | null> {
   const conversationId = conversationIdOf(job);
-  if (!conversationId) return undefined;
-  let detail: Awaited<ReturnType<MuninRestClient['getConversation']>>;
+  if (!conversationId) return null;
   try {
-    detail = await rest.getConversation(conversationId);
+    return await rest.getConversation(conversationId);
   } catch (err) {
-    log.warn(`attachment hydration failed for ${conversationId}: ${describe(err)}`);
-    return undefined;
+    log.warn(`conversation lookup failed for ${conversationId}: ${describe(err)}`);
+    return null;
   }
+}
+
+function attachmentsOf(detail: ConversationDetail | null): ConversationAttachment[] | undefined {
+  if (!detail) return undefined;
   const out: ConversationAttachment[] = [];
   for (const message of detail.messages) {
     if (message.internal) continue;
@@ -222,6 +228,7 @@ interface PerConfigRunner {
 interface CuratorWorker {
   onPending(event: CuratorJobPendingBusEvent): void;
   onConnected(): void;
+  wake(reason: string): void;
   stop(): Promise<void>;
 }
 
@@ -369,6 +376,26 @@ export class AgentHostRunner
 
     for (const runner of this.runners.values()) {
       runner.sweeper.sweep();
+    }
+
+    await this.wakeProviderRetries();
+  }
+
+  private async wakeProviderRetries(): Promise<void> {
+    let due: Set<string>;
+    try {
+      due = new Set(
+        await runWithServiceContext(this.db, '_reconcile', () =>
+          this.health.listOrgsDueForProviderRetry(),
+        ),
+      );
+    } catch (err) {
+      this.logger.warn(`reconcile: failed to list due provider retries: ${describe(err)}`);
+      return;
+    }
+    if (due.size === 0) return;
+    for (const runner of this.runners.values()) {
+      if (due.has(runner.orgId)) runner.curatorWorker.wake('provider retry due');
     }
   }
 
@@ -802,6 +829,7 @@ export class AgentHostRunner
               error: `${job.jobUri} needs ${pinning.missing} in its source event payload`,
             };
           } else {
+            const conversation = await loadJobConversation(job, opts.rest, log);
             result = await runSkillPass({
               mcp: jobMcp,
               skills,
@@ -810,13 +838,15 @@ export class AgentHostRunner
               model,
               skillUri: job.jobUri,
               userPrompt: job.userPrompt,
-              userPromptAttachments: await conversationAttachmentsFor(job, opts.rest, log),
+              userPromptAttachments: attachmentsOf(conversation),
               assistantName: job.assistantName,
               maxToolIterations: CURATOR_MAX_TOOL_ITERATIONS,
               maxHistoryChars: opts.config.maxHistoryChars,
               providerImpl: opts.provider,
-              allowedTools: allowedToolsFor(job.jobUri),
+              allowedTools: allowedToolsFor(job.jobUri, job.sourceEventPayload),
               pinnedArgs: pinning.pinned,
+              prefetch: prefetchCallsFor(job.jobUri, job.sourceEventPayload),
+              finishAfterTools: finishAfterToolsFor(job.jobUri, conversation),
               logger: log,
             });
           }
@@ -989,6 +1019,10 @@ export class AgentHostRunner
       onConnected() {
         if (stopped) return;
         scheduleDrain('realtime connected');
+      },
+      wake(reason) {
+        if (stopped) return;
+        scheduleDrain(reason);
       },
       async stop() {
         stopped = true;

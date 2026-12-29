@@ -434,13 +434,47 @@ class StubImapFetcher implements ImapFetcher {
 
       const alerts = await channelAlerts(channel.id);
       expect(alerts).toHaveLength(1);
-      expect(alerts[0]!.occurrenceCount).toBe(5);
+      expect(alerts[0]!.occurrenceCount).toBe(3);
       expect(alerts[0]!.metadata).toMatchObject({
         failureKind: 'permanent',
         attemptCount: 5,
         threshold: 5,
       });
       expect((alerts[0]!.metadata as { deactivatedAt?: string }).deactivatedAt).toBeDefined();
+    } finally {
+      emailAdapter.setFetcher(original);
+      await restoreChannel(channel.id);
+    }
+  }, 30_000);
+
+  it('does not alert on a rejected login until the third in a row', async () => {
+    const channel = await imapChannel();
+    const original = emailAdapter['fetcher'];
+    const rejecting = failingFetcher(
+      Object.assign(new Error('Command failed'), { authenticationFailed: true }),
+    );
+
+    try {
+      emailAdapter.setFetcher(rejecting);
+      await inboundWorker.tick();
+      await inboundWorker.tick();
+      expect((await pollState(channel.id)).consecutiveFailures).toBe(2);
+      expect(await channelAlerts(channel.id)).toHaveLength(0);
+
+      emailAdapter.setFetcher(original);
+      await clearBackoff(channel.id);
+      await inboundWorker.tick();
+      expect((await pollState(channel.id)).consecutiveFailures).toBe(0);
+      expect(await channelAlerts(channel.id)).toHaveLength(0);
+
+      emailAdapter.setFetcher(rejecting);
+      for (let i = 0; i < 3; i++) {
+        await inboundWorker.tick();
+        await clearBackoff(channel.id);
+      }
+      const alerts = await channelAlerts(channel.id);
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]!.metadata).toMatchObject({ failureKind: 'permanent', attemptCount: 3 });
     } finally {
       emailAdapter.setFetcher(original);
       await restoreChannel(channel.id);
@@ -1625,6 +1659,48 @@ class StubImapFetcher implements ImapFetcher {
       .from(schema.convMessages)
       .where(eq(schema.convMessages.orgId, orgId));
     expect(stored.some((m) => m.body.includes(`this one is fine ${run}`))).toBe(true);
+  }, 30_000);
+
+  it('steps over a message whose processing was interrupted repeatedly, and retries one interrupted once', async () => {
+    const channel = await imapChannel();
+    const run = Math.random().toString(36).slice(2, 8);
+    const fetcher = new StubImapFetcher();
+    for (const n of [1, 2]) {
+      fetcher.push(
+        rfc822({
+          from: 'Interrupted <interrupted@example.com>',
+          to: 'support@acme.test',
+          subject: `interrupted ${n}`,
+          messageId: `interrupted-${n}-${run}@example.com`,
+          body: `interrupted body ${n} ${run}`,
+        }),
+      );
+    }
+    const setInFlight = (lastUid: number, uid: number, attempts: number) =>
+      db
+        .update(schema.convInboundState)
+        .set({ cursor: { lastUid, uidValidity: '1', inFlight: { uid, attempts } } })
+        .where(eq(schema.convInboundState.channelId, channel.id));
+    const originalFetcher = emailAdapter['fetcher'];
+    emailAdapter.setFetcher(fetcher);
+    try {
+      await resetCursor(db, channel.id);
+      await setInFlight(0, 1, 3);
+      const skipped = await emailAdapter.inbound.tick(channel);
+      expect(skipped.lastError).toMatch(/^skipped uid=1: processing was interrupted 3 times/);
+      expect(skipped.messagesIngested).toBe(1);
+
+      await setInFlight(0, 1, 1);
+      const retried = await emailAdapter.inbound.tick(channel);
+      expect(retried.lastError).toBeNull();
+      const [row] = await db
+        .select({ cursor: schema.convInboundState.cursor })
+        .from(schema.convInboundState)
+        .where(eq(schema.convInboundState.channelId, channel.id));
+      expect(row!.cursor).toEqual({ lastUid: 2, uidValidity: '1' });
+    } finally {
+      emailAdapter.setFetcher(originalFetcher);
+    }
   }, 30_000);
 
   it('steps over a message the server reports as too large, but never past an earlier one that failed to ingest', async () => {

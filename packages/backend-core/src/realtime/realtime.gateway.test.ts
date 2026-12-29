@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ForbiddenException } from '@nestjs/common';
 import {
   isOriginAllowedForCookieAuth,
+  isRealtimePath,
+  parseClientMessage,
   readBearerSubprotocol,
   widgetGateReason,
 } from './realtime.gateway.ts';
@@ -88,5 +90,57 @@ describe('widgetGateReason', () => {
     expect(widgetGateReason(new Error('bad\r\nX-Injected: 1'))).toBe('widget_gate_failed');
     expect(widgetGateReason('Identity_Partial')).toBe('widget_gate_failed');
     expect(widgetGateReason(undefined)).toBe('widget_gate_failed');
+  });
+});
+
+describe('parseClientMessage', () => {
+  const frame = (value: unknown) => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value));
+
+  it('accepts the messages clients send', () => {
+    expect(parseClientMessage(frame({ type: 'ping' }))).toEqual({ type: 'ping' });
+    expect(parseClientMessage(frame({ type: 'subscribe', channel: 'conversation', id: 'cnv_1' }))).toEqual({
+      type: 'subscribe',
+      channel: 'conversation',
+      id: 'cnv_1',
+    });
+    expect(
+      parseClientMessage(
+        frame({ type: 'read', channel: 'widget', channelId: 'cch_1', sessionId: 's1', messageIds: ['msg_1'] }),
+      )?.messageIds,
+    ).toEqual(['msg_1']);
+  });
+
+  it('accepts a fragmented frame', () => {
+    expect(parseClientMessage([Buffer.from('{"type":'), Buffer.from('"ping"}')])).toEqual({ type: 'ping' });
+  });
+
+  it('returns null for anything that is not a well-formed client message', () => {
+    for (const raw of ['null', '42', '"ping"', '[]', 'true', '{', '']) {
+      expect(parseClientMessage(frame(raw))).toBeNull();
+    }
+    expect(parseClientMessage(frame({}))).toBeNull();
+    expect(parseClientMessage(frame({ type: 'shout' }))).toBeNull();
+    expect(parseClientMessage(frame({ type: 'subscribe', channel: 'everything' }))).toBeNull();
+    expect(parseClientMessage(frame({ type: 'subscribe', channel: 'conversation', id: { a: 1 } }))).toBeNull();
+    expect(parseClientMessage(frame({ type: 'subscribe', channel: 'conversation', id: 'x'.repeat(201) }))).toBeNull();
+    expect(parseClientMessage(frame({ type: 'typing', channel: 'conversation', id: 'cnv_1', isTyping: 'yes' }))).toBeNull();
+    expect(parseClientMessage(frame({ type: 'read', channel: 'widget', messageIds: 'msg_1' }))).toBeNull();
+    expect(parseClientMessage(frame({ type: 'read', channel: 'widget', messageIds: [1, 2] }))).toBeNull();
+  });
+});
+
+describe('isRealtimePath', () => {
+  it('matches the realtime path with or without a query', () => {
+    expect(isRealtimePath('/v1/realtime')).toBe(true);
+    expect(isRealtimePath('/v1/realtime/')).toBe(true);
+    expect(isRealtimePath('/v1/realtime?orgId=org_1')).toBe(true);
+  });
+
+  it('does not match other paths', () => {
+    expect(isRealtimePath(undefined)).toBe(false);
+    expect(isRealtimePath('/')).toBe(false);
+    expect(isRealtimePath('/v1/realtimeextra')).toBe(false);
+    expect(isRealtimePath('/v1/realtime/other')).toBe(false);
+    expect(isRealtimePath('/mcp')).toBe(false);
   });
 });

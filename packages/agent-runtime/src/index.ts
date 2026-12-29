@@ -1,4 +1,5 @@
 export { runAgent, compactHistory } from './runtime.ts';
+export { KEPT_MESSAGE_METADATA, compactConversation } from './compact-conversation.ts';
 export {
   fenceUntrusted,
   neutralizeFraming,
@@ -32,6 +33,7 @@ export {
   classifyProviderError,
   type ProviderErrorCode,
   type ProviderErrorClassification,
+  isTransientProviderCode,
 } from './providers/transport.ts';
 export { createStubProvider, type StubProviderHandle, type StubScript } from './providers/stub.ts';
 export { mcpToolsToChatTools, flattenToolResult } from './mcp-tool-translation.ts';

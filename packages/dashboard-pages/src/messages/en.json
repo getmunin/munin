@@ -3763,6 +3763,7 @@
     "UNAUTHORIZED": "You need to sign in to do that.",
     "VALIDATION_ERROR": "The data you submitted didn't validate.",
     "WEBHOOK_DISABLED": "This webhook is disabled.",
+    "agent_config_busy": "The provider settings are already being checked. Try again in a moment.",
     "agent_config_invalid_model": "Your AI provider no longer offers that model. Reload the page to refresh the list, then pick a model and save again.",
     "agent_config_key_required": "The provider address changed, so the saved API key won’t be sent to the new one. Paste the key for this provider to save.",
     "claim_held_by_other": "Another teammate already holds this conversation.",

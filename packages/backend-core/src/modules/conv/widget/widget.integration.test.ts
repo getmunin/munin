@@ -2642,6 +2642,113 @@ const skipReason = TEST_URL
     });
   });
 
+  describe('contacts shared between chat and email', () => {
+    let channelId: string;
+    let widgetKey: string;
+
+    beforeAll(async () => {
+      const created = await withClient(adminKey, async (c) =>
+        parseToolResult<{ id: string; widgetKey: string }>(
+          await c.callTool({
+            name: 'conv_create_widget_channel',
+            arguments: {
+              defaultAgentMode: 'auto',
+              name: 'contact-matching-bot',
+              originAllowlist: ['https://customer.example'],
+            },
+          }),
+        ),
+      );
+      channelId = created.id;
+      widgetKey = created.widgetKey;
+    });
+
+    async function emailContact(email: string): Promise<string> {
+      await db.execute(sql`SELECT set_config('app.bypass_rls', 'on', false)`);
+      const [row] = await db
+        .insert(schema.convContacts)
+        .values({ orgId, email, name: 'Kari Nordmann', metadata: {} })
+        .returning({ id: schema.convContacts.id });
+      return row!.id;
+    }
+
+    it('gives a chat visitor its own contact when an email contact has the same address', async () => {
+      const email = `kari-${Date.now()}@example.com`;
+      const existing = await emailContact(email);
+      const sid = `vis_own_contact_${Date.now()}`;
+      const res = await call('POST', '/v1/widget/messages', widgetKey, {
+        channelId,
+        sessionId: sid,
+        visitor: { email },
+        messages: [{ role: 'end_user', body: 'hei' }],
+      });
+      expect(res.status).toBe(201);
+      expect((res.json as { contactId: string }).contactId).not.toBe(existing);
+
+      const patched = await call('PATCH', '/v1/widget/visitor', widgetKey, {
+        channelId,
+        sessionId: sid,
+        email: `new-${Date.now()}@example.com`,
+      });
+      expect(patched.status).toBe(200);
+      const [after] = await db
+        .select({ email: schema.convContacts.email, name: schema.convContacts.name })
+        .from(schema.convContacts)
+        .where(eq(schema.convContacts.id, existing));
+      expect(after).toEqual({ email, name: 'Kari Nordmann' });
+    });
+
+    it('refuses to read or change a contact that did not come from the session', async () => {
+      const sid = `vis_foreign_contact_${Date.now()}`;
+      const started = await call('POST', '/v1/widget/messages', widgetKey, {
+        channelId,
+        sessionId: sid,
+        messages: [{ role: 'end_user', body: 'hei' }],
+      });
+      const email = `foreign-${Date.now()}@example.com`;
+      const existing = await emailContact(email);
+      await db
+        .update(schema.convConversations)
+        .set({ contactId: existing })
+        .where(
+          eq(
+            schema.convConversations.id,
+            (started.json as { conversationId: string }).conversationId,
+          ),
+        );
+      for (const change of [{}, { email: `other-${Date.now()}@example.com` }]) {
+        const res = await call('PATCH', '/v1/widget/visitor', widgetKey, {
+          channelId,
+          sessionId: sid,
+          ...change,
+        });
+        expect(res.status).toBe(403);
+      }
+      const [after] = await db
+        .select({ email: schema.convContacts.email })
+        .from(schema.convContacts)
+        .where(eq(schema.convContacts.id, existing));
+      expect(after!.email).toBe(email);
+    });
+
+    it('keeps one contact for a returning browser that gives the same address', async () => {
+      const email = `return-${Date.now()}@example.com`;
+      const visitorId = `v_${Date.now()}`;
+      const contactIds: string[] = [];
+      for (const n of [1, 2]) {
+        const res = await call('POST', '/v1/widget/messages', widgetKey, {
+          channelId,
+          sessionId: `vis_return_${n}_${Date.now()}`,
+          visitorId,
+          visitor: { email },
+          messages: [{ role: 'end_user', body: `visit ${n}` }],
+        });
+        contactIds.push((res.json as { contactId: string }).contactId);
+      }
+      expect(contactIds[0]).toBe(contactIds[1]);
+    });
+  });
+
   it('rejects PATCH /visitor with mismatched channelId', async () => {
     const res = await call('PATCH', '/v1/widget/visitor', widgetKey, {
       channelId: 'cch_nonexistent',

@@ -1,5 +1,5 @@
 import { stripTrailingSlashes } from '@getmunin/types';
-import { postJsonWithRateLimitRetry, ProviderError, throwProviderError } from './transport.ts';
+import { postJsonWithRetry, ProviderError, throwProviderError } from './transport.ts';
 import type {
   ChatMessage,
   ChatToolCall,
@@ -82,7 +82,7 @@ export const anthropicNativeProvider: Provider = async ({
   if (tools.length > 0) body.tools = toNativeTools(tools, cacheEnabled);
   if (typeof config.temperature === 'number') body.temperature = config.temperature;
 
-  const res = await postJsonWithRateLimitRetry({
+  const res = await postJsonWithRetry({
     url,
     headers: {
       'content-type': 'application/json',

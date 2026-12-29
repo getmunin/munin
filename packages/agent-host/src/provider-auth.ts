@@ -2,6 +2,8 @@ import { BadGatewayException, HttpStatus, UnauthorizedException } from '@nestjs/
 import { describeError, findResponseTooLarge, safeFetch } from '@getmunin/core';
 import { stripTrailingSlashes } from '@getmunin/types';
 
+export const PROVIDER_REQUEST_TIMEOUT_MS = 8_000;
+
 export async function validateProviderCredentials(baseUrl: string, apiKey: string): Promise<void> {
   const root = stripTrailingSlashes(baseUrl);
   if (/openrouter\.ai/i.test(baseUrl)) {
@@ -24,7 +26,11 @@ export async function validateProviderCredentials(baseUrl: string, apiKey: strin
 async function probe(url: string, headers: Record<string, string>): Promise<unknown> {
   let res: Awaited<ReturnType<typeof safeFetch>>;
   try {
-    res = await safeFetch(url, { method: 'GET', headers });
+    res = await safeFetch(url, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(PROVIDER_REQUEST_TIMEOUT_MS),
+    });
   } catch (err) {
     throw new BadGatewayException(`could not reach the provider (${describeError(err)})`);
   }

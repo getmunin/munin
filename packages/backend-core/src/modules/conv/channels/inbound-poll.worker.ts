@@ -12,6 +12,7 @@ import {
 } from '@getmunin/core';
 import { DB } from '../../../common/db/db.module.ts';
 import { runScheduledTick } from '../../../common/scheduler-lock/index.ts';
+import { runByGroup } from '../../../common/concurrency/run-by-group.ts';
 import { AlertsService } from '../../system-alerts/system-alerts.service.ts';
 import {
   CHANNEL_ADAPTERS,
@@ -26,7 +27,10 @@ const POLL_INTERVAL_MS = parseEnvInt({
   default: parseEnvInt({ name: 'MUNIN_EMAIL_INBOUND_POLL_MS', default: 60_000 }),
 });
 
+const ORG_CONCURRENCY = 5;
+const ORG_BUDGET_MS = 60_000;
 const AUTO_DEACTIVATE_THRESHOLD = 5;
+const PERMANENT_ALERT_AFTER_FAILURES = 3;
 const MAX_BACKOFF_MS = 15 * 60_000;
 const TRANSIENT_ALERT_AFTER_MS = 5 * 60_000;
 
@@ -104,39 +108,54 @@ export class InboundPollWorker implements OnModuleInit, OnModuleDestroy {
       })
       .from(schema.convChannels)
       .leftJoin(state, eq(state.channelId, schema.convChannels.id))
-      .where(and(eq(schema.convChannels.active, true)));
+      .where(and(eq(schema.convChannels.active, true)))
+      .orderBy(
+        sql`greatest(${state.lastPolledAt}, ${state.lastFailureAt}) ASC NULLS FIRST`,
+        schema.convChannels.id,
+      );
 
     let polled = 0;
     let ingested = 0;
-    for (const row of rows) {
-      const { channel } = row;
-      const adapter = this.registry.get(channel.type, channel.vendor);
-      if (!adapter || adapter.inbound?.mode !== 'poll') continue;
-      if (row.deferred && !row.edited) continue;
-      const candidate: PollCandidate = {
-        channel,
-        storedFailures: row.storedFailures,
-        priorFailures: row.edited ? 0 : row.storedFailures,
-        failingForMs: row.edited ? 0 : row.failingForMs,
-      };
-      try {
-        const result = await adapter.inbound.tick(channel);
-        ingested += result.messagesIngested;
-        polled += 1;
-        if (result.messagesIngested > 0 || result.lastError) {
-          this.logger.log(
-            `poll ${channel.type} channel=${channel.id} ingested=${result.messagesIngested}` +
-              (result.lastError ? ` lastError=${result.lastError}` : ''),
-          );
-        } else {
-          this.logger.debug(`poll ${channel.type} channel=${channel.id} (no new messages)`);
+    const due = rows.filter((row) => {
+      const adapter = this.registry.get(row.channel.type, row.channel.vendor);
+      return adapter?.inbound?.mode === 'poll' && (!row.deferred || row.edited);
+    });
+    await runByGroup(
+      due,
+      {
+        groupOf: (row) => row.channel.orgId,
+        concurrency: ORG_CONCURRENCY,
+        groupBudgetMs: ORG_BUDGET_MS,
+      },
+      async (row) => {
+        const { channel } = row;
+        const adapter = this.registry.get(channel.type, channel.vendor);
+        if (!adapter || adapter.inbound?.mode !== 'poll') return;
+        const candidate: PollCandidate = {
+          channel,
+          storedFailures: row.storedFailures,
+          priorFailures: row.edited ? 0 : row.storedFailures,
+          failingForMs: row.edited ? 0 : row.failingForMs,
+        };
+        try {
+          const result = await adapter.inbound.tick(channel);
+          ingested += result.messagesIngested;
+          polled += 1;
+          if (result.messagesIngested > 0 || result.lastError) {
+            this.logger.log(
+              `poll ${channel.type} channel=${channel.id} ingested=${result.messagesIngested}` +
+                (result.lastError ? ` lastError=${result.lastError}` : ''),
+            );
+          } else {
+            this.logger.debug(`poll ${channel.type} channel=${channel.id} (no new messages)`);
+          }
+          await this.recordSuccess(candidate, result);
+        } catch (err) {
+          const kind = adapter.inbound.classifyError?.(err) ?? 'transient';
+          await this.recordFailure(candidate, kind, err);
         }
-        await this.recordSuccess(candidate, result);
-      } catch (err) {
-        const kind = adapter.inbound.classifyError?.(err) ?? 'transient';
-        await this.recordFailure(candidate, kind, err);
-      }
-    }
+      },
+    );
     return { channelsPolled: polled, messagesIngested: ingested };
   }
 
@@ -203,6 +222,7 @@ export class InboundPollWorker implements OnModuleInit, OnModuleDestroy {
         });
 
       if (kind === 'transient' && candidate.failingForMs < TRANSIENT_ALERT_AFTER_MS) return;
+      if (kind === 'permanent' && failures < PERMANENT_ALERT_AFTER_FAILURES) return;
 
       const result = await this.alerts.openAlert({
         source: 'channel_inbound',

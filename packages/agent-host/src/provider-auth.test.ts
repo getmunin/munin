@@ -35,6 +35,8 @@ describe('validateProviderCredentials', () => {
     const fetchMock = mockSafeFetch({ status: 200, body: { data: [{ id: 'm-1' }] } });
     await expect(validateProviderCredentials(CUSTOM, 'sk-test')).resolves.toBeUndefined();
     expect(fetchMock.mock.calls[0]?.[0]).toBe('https://provider.example/v1/models');
+    const init = fetchMock.mock.calls[0]![1] as { signal?: AbortSignal };
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('resolves when /models returns an empty list (provider has no models provisioned)', async () => {

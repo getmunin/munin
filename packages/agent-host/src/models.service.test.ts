@@ -56,6 +56,16 @@ describe('AgentModelsService', () => {
     expect(result.models).toEqual([]);
   });
 
+  it('shares one time-limited provider request between simultaneous lookups', async () => {
+    const fetchMock = mockSafeFetch({ status: 200, body: { data: [{ id: 'm-1' }] } });
+    const svc = new AgentModelsService(makeRepo());
+    const results = await Promise.all([svc.listForCurrentActor(), svc.listForCurrentActor()]);
+    expect(results.map((r) => r.models[0]?.id)).toEqual(['m-1', 'm-1']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0]![1] as { signal?: AbortSignal };
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it('serves the built-in model list when the org has no key of its own', async () => {
     const repo = makeRepo({ apiKey: null });
     const svc = new AgentModelsService(repo, ['gpt-oss-120b', 'gemma-4-26b-a4b-it']);

@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { schema, type Db } from '@getmunin/db';
 import { and, eq, lt, lte, sql } from 'drizzle-orm';
 import {
@@ -14,7 +14,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { DB } from '../../common/db/db.module.ts';
 import { STORAGE } from '../../common/storage/storage.token.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import {
   NO_VARIANTS,
   UndecodableImageError,
@@ -31,6 +31,7 @@ const VARIANT_BATCH_SIZE = parseEnvInt({ name: 'MUNIN_CMS_VARIANT_BATCH', defaul
 
 @Injectable()
 export class CmsScheduleWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(CmsScheduleWorker.name);
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private disabled =
@@ -46,7 +47,7 @@ export class CmsScheduleWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     if (this.disabled) return;
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'cms-schedule-worker', () => this.tick());
+      void runScheduledTick(this.db, 'cms-schedule-worker', this.logger, () => this.tick());
     }, POLL_INTERVAL_MS);
   }
 

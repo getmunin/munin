@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { schedulerLockSlots, withSchedulerLock, type SchedulerLockDb } from './scheduler-lock.ts';
+import {
+  runScheduledTick,
+  schedulerLockSlots,
+  withSchedulerLock,
+  type SchedulerLockDb,
+} from './scheduler-lock.ts';
 
 function lockDb(): SchedulerLockDb & { opened: () => number } {
   let opened = 0;
@@ -62,5 +67,39 @@ describe('withSchedulerLock', () => {
     });
     expect(result).toBeNull();
     expect(ran).toBe(false);
+  });
+});
+
+describe('runScheduledTick', () => {
+  it('logs and resolves when the database is unreachable, so a timer tick cannot take the process down', async () => {
+    const db: SchedulerLockDb = {
+      transaction: () =>
+        Promise.reject(Object.assign(new Error('connect failed'), { code: 'ECONNREFUSED' })),
+    };
+    const warnings: string[] = [];
+    let ran = false;
+    await expect(
+      runScheduledTick(db, 'push-worker', { warn: (m) => warnings.push(m) }, () => {
+        ran = true;
+        return Promise.resolve();
+      }),
+    ).resolves.toBeUndefined();
+    expect(ran).toBe(false);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('push-worker');
+    expect(warnings[0]).toContain('ECONNREFUSED');
+  });
+
+  it('runs the next tick normally after a failed one', async () => {
+    const warnings: string[] = [];
+    const logger = { warn: (m: string) => warnings.push(m) };
+    let ran = 0;
+    await runScheduledTick(lockDb(), 'a', logger, () => Promise.reject(new Error('boom')));
+    await runScheduledTick(lockDb(), 'a', logger, () => {
+      ran += 1;
+      return Promise.resolve();
+    });
+    expect(warnings).toHaveLength(1);
+    expect(ran).toBe(1);
   });
 });

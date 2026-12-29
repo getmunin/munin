@@ -1,10 +1,10 @@
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { and, asc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { schema, type Db } from '@getmunin/db';
 import { describeError, parseEnvDisableFlag, parseEnvInt, readApiBaseUrl } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
 import { dashboardUrl } from '../../common/web-url.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import {
   BridgeConversationReader,
   type BridgeConversationContext,
@@ -81,6 +81,7 @@ function slackTsIsToday(slackTs: string): boolean {
 
 @Injectable()
 export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(SlackBridgeWorker.name);
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private disabled =
@@ -100,7 +101,7 @@ export class SlackBridgeWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     if (this.disabled) return;
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'slack-bridge-worker', () => this.tick());
+      void runScheduledTick(this.db, 'slack-bridge-worker', this.logger, () => this.tick());
     }, POLL_INTERVAL_MS);
   }
 

@@ -1,10 +1,10 @@
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { and, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 import { schema, type Db } from '@getmunin/db';
 import { describeError, parseEnvDisableFlag, parseEnvInt } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
 import { dashboardUrl } from '../../common/web-url.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { BridgeApprovalReader } from '../operator-bridge/bridge-approval-reader.ts';
 import {
   ANNOUNCEMENT_SUBJECT_TYPES,
@@ -79,6 +79,7 @@ interface DeliveryInput {
 
 @Injectable()
 export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(TeamsBridgeWorker.name);
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private disabled =
@@ -101,7 +102,7 @@ export class TeamsBridgeWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     if (this.disabled) return;
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'teams-bridge-worker', () => this.tick());
+      void runScheduledTick(this.db, 'teams-bridge-worker', this.logger, () => this.tick());
     }, POLL_INTERVAL_MS);
   }
 

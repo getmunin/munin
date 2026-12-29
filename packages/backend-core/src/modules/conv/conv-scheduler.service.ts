@@ -13,7 +13,7 @@ import {
 import { CONV_SCHEDULER_ACTOR } from '@getmunin/types';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { ConvService } from './conv.service.ts';
 
 const DEFAULT_THRESHOLD_DAYS = 2;
@@ -60,7 +60,7 @@ export class ConvSchedulerService implements OnModuleInit {
     }
 
     const job = new CronJob(cron, () => {
-      void withSchedulerLock(this.db, 'conv-scheduler:auto-close', () => this.runSweep());
+      void runScheduledTick(this.db, 'conv-scheduler:auto-close', this.logger, () => this.runSweep());
     });
     this.registry.addCronJob('conv-auto-close', job);
     job.start();
@@ -80,7 +80,7 @@ export class ConvSchedulerService implements OnModuleInit {
     }
 
     const job = new CronJob(cron, () => {
-      void withSchedulerLock(this.db, 'conv-scheduler:unengaged-cleanup', () =>
+      void runScheduledTick(this.db, 'conv-scheduler:unengaged-cleanup', this.logger, () =>
         this.runUnengagedCleanup(),
       );
     });

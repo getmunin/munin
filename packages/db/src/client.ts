@@ -54,6 +54,7 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
   const connection = resolveConnectionParameters(options);
   const client = postgres(connectionString, {
     prepare: false,
+    infer: true,
     ...(max !== undefined && { max }),
     ...(idleTimeout !== undefined && { idle_timeout: idleTimeout }),
     ...(connection && { connection }),

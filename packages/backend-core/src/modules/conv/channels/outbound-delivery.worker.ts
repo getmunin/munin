@@ -13,7 +13,7 @@ import {
 import type { SendLimits } from '@getmunin/types';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../../common/scheduler-lock/index.ts';
 import { runByGroup } from '../../../common/concurrency/run-by-group.ts';
 import { AlertsService } from '../../system-alerts/system-alerts.service.ts';
 import { AddressDeliverabilityService } from '../../crm/address-deliverability.service.ts';
@@ -78,7 +78,7 @@ export class OutboundDeliveryWorker implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     if (this.disabled) return;
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'outbound-delivery-worker', () => this.tick());
+      void runScheduledTick(this.db, 'outbound-delivery-worker', this.logger, () => this.tick());
     }, POLL_INTERVAL_MS);
   }
 

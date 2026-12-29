@@ -11,7 +11,7 @@ import {
   type RequestContext,
 } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { applyTenancyGUCs } from '../../common/tenancy/tenancy.interceptor.ts';
 import {
   MAX_SEND_ATTEMPTS,
@@ -56,7 +56,7 @@ export class OutreachSendWorker implements OnModuleInit, OnModuleDestroy {
     if (this.disabled) return;
     this.logger.log(`outreach send worker starting (every ${this.intervalMs}ms)`);
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'outreach-send-worker', () => this.tick());
+      void runScheduledTick(this.db, 'outreach-send-worker', this.logger, () => this.tick());
     }, this.intervalMs);
   }
 

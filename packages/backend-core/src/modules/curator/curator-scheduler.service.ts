@@ -13,7 +13,7 @@ import {
 import { CURATOR_SCHEDULER_ACTOR } from '@getmunin/types';
 import { randomUUID } from 'node:crypto';
 import { DB } from '../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { CuratorJobsService } from './curator-jobs.service.ts';
 import {
   CRM_HYGIENE_DEDUPE_KEY,
@@ -114,7 +114,7 @@ export class CuratorSchedulerService implements OnModuleInit {
         continue;
       }
       const job = new CronJob(sweep.cron, () => {
-        void withSchedulerLock(this.db, `curator-scheduler:${sweep.name}`, () =>
+        void runScheduledTick(this.db, `curator-scheduler:${sweep.name}`, this.logger, () =>
           this.runSweep(sweep),
         );
       });

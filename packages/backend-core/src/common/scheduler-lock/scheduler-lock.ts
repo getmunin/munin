@@ -1,10 +1,15 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { describeError } from '@getmunin/core';
 import { resolvePoolMax } from '@getmunin/db';
 
 const DEFAULT_POOL_MAX = 10;
 
 export interface SchedulerLockDb {
   transaction<T>(fn: (tx: { execute(query: SQL): Promise<unknown> }) => Promise<T>): Promise<T>;
+}
+
+export interface ScheduledTickLogger {
+  warn(message: string): void;
 }
 
 let held = 0;
@@ -36,5 +41,18 @@ export async function withSchedulerLock<T>(
     });
   } finally {
     held -= 1;
+  }
+}
+
+export async function runScheduledTick(
+  db: SchedulerLockDb,
+  name: string,
+  logger: ScheduledTickLogger,
+  tick: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await withSchedulerLock(db, name, tick);
+  } catch (err) {
+    logger.warn(`${name} tick failed, retrying on the next one: ${describeError(err)}`);
   }
 }

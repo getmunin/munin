@@ -596,7 +596,11 @@ export class AgentHostRunner
         onKbDocumentChanged: (event: KbDocumentChangedBusEvent) => {
           if (event.type === 'deleted' && !isChannelInstancePromptSlug(event.slug)) return;
           if (!event.slug || !prompts.isPromptDocument(event.slug)) return;
-          void prompts.refresh(event.slug);
+          void prompts
+            .refresh(event.slug)
+            .catch((err) =>
+              this.scopedLogger(id, 'prompts').warn(`refresh failed: ${describe(err)}`),
+            );
         },
         onAgentConfigChanged: (event: AgentConfigChangedBusEvent) => {
           if (event.configId !== id) return;
@@ -766,7 +770,10 @@ export class AgentHostRunner
 
     const track = <T,>(p: Promise<T>): Promise<T> => {
       inFlight.add(p);
-      void p.finally(() => inFlight.delete(p));
+      const done = (): void => {
+        inFlight.delete(p);
+      };
+      void p.then(done, done);
       return p;
     };
 
@@ -972,9 +979,11 @@ export class AgentHostRunner
       if (stopped) return;
       if (pollPending) return;
       pollPending = track(
-        pollOnce().finally(() => {
-          pollPending = null;
-        }),
+        pollOnce()
+          .catch((err) => log.warn(`queue drain failed: ${describe(err)}`))
+          .finally(() => {
+            pollPending = null;
+          }),
       );
     };
 

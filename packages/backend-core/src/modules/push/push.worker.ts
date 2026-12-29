@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { schema, type Db } from '@getmunin/db';
 import { parseEnvDisableFlag, parseEnvInt } from '@getmunin/core';
 import { DB } from '../../common/db/db.module.ts';
-import { withSchedulerLock } from '../../common/scheduler-lock/index.ts';
+import { runScheduledTick } from '../../common/scheduler-lock/index.ts';
 import { ApnsClient, type ApnsMessage } from './apns.client.ts';
 import { FcmClient, type FcmMessage } from './fcm.client.ts';
 import {
@@ -45,9 +45,7 @@ export class PushWorker implements OnModuleInit, OnModuleDestroy {
     if (this.disabled || configuredPlatforms().length === 0) return;
     this.logger.log(`push worker starting (every ${this.intervalMs}ms)`);
     this.timer = setInterval(() => {
-      void withSchedulerLock(this.db, 'push-worker', () => this.tick()).catch((err: unknown) => {
-        this.logger.warn(`push tick failed: ${err instanceof Error ? err.message : String(err)}`);
-      });
+      void runScheduledTick(this.db, 'push-worker', this.logger, () => this.tick());
     }, this.intervalMs);
   }
 

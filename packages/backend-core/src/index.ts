@@ -214,4 +214,4 @@ export {
 
 export { HealthController } from './common/health.controller.ts';
 export { WhoamiController } from './common/whoami.controller.ts';
-export { withSchedulerLock } from './common/scheduler-lock/index.ts';
+export { runScheduledTick, withSchedulerLock } from './common/scheduler-lock/index.ts';

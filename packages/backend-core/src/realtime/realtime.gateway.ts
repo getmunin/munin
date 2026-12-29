@@ -384,7 +384,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
             }
           }
         })().catch((err: unknown) =>
-          this.logger.warn(`widget event dispatch failed: ${describeError(err)}`),
+          this.logger.warn(`widget event dropped: ${describeError(err)}`),
         );
         return;
       }
@@ -687,7 +687,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, OnModuleDestroy 
               }
             })
             .catch((err: unknown) =>
-              this.logger.warn(`typing conversation lookup failed: ${describeError(err)}`),
+              this.logger.warn(`widget typing event dropped: ${describeError(err)}`),
             );
           continue;
         }

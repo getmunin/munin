@@ -4,7 +4,7 @@ import { CronJob } from 'cron';
 import { sql } from 'drizzle-orm';
 import { type Db } from '@getmunin/db';
 import { DB } from '../db/db.module.ts';
-import { withSchedulerLock } from '../scheduler-lock/index.ts';
+import { runScheduledTick } from '../scheduler-lock/index.ts';
 
 const DEFAULT_RETENTION_DAYS = 30;
 
@@ -28,7 +28,7 @@ export class AuditRetentionService implements OnModuleInit {
       process.env.MUNIN_AUDIT_RETENTION_CRON?.trim() ||
       CronExpression.EVERY_DAY_AT_3AM;
     const job = new CronJob(cron, () => {
-      void withSchedulerLock(this.db, 'audit-retention', () =>
+      void runScheduledTick(this.db, 'audit-retention', this.logger, () =>
         this.prune(days),
       );
     });

@@ -1,5 +1,14 @@
 # @getmunin/dashboard-pages
 
+## 5.66.0
+
+### Patch Changes
+
+- a8ae9e2: Checking an AI provider's address and key now stops after eight seconds, and so does fetching its model list. Only one provider change is checked at a time for each organization. A second one sent meanwhile gets a message asking to try again.
+- Updated dependencies [83bda9c]
+  - @getmunin/types@5.66.0
+  - @getmunin/ui@5.66.0
+
 ## 5.65.0
 
 ### Minor Changes

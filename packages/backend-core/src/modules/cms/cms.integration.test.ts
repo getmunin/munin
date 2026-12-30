@@ -172,6 +172,104 @@ const skipReason = TEST_URL
     expect(listJson.items.find((i) => i.slug === 'hello-world')).toBeTruthy();
   }, 30_000);
 
+  describe('paging through a delivery list', () => {
+    type ListPage = { items: Array<{ slug: string }>; nextCursor: string | null };
+    const ENTRY_COUNT = 103;
+    const TIED_FROM = 98;
+
+    function slugAt(index: number) {
+      return `paged-${String(index).padStart(3, '0')}`;
+    }
+
+    beforeAll(async () => {
+      const [collection] = await db
+        .insert(schema.cmsCollections)
+        .values({
+          orgId,
+          name: 'Paged',
+          slug: 'paged',
+          fields: [{ name: 'title', type: 'text', required: true }],
+        })
+        .returning();
+      const newest = Date.UTC(2026, 0, 1);
+      await db.insert(schema.cmsEntries).values(
+        Array.from({ length: ENTRY_COUNT }, (_, index) => ({
+          orgId,
+          collectionId: collection!.id,
+          slug: slugAt(index),
+          locale: 'en',
+          status: 'published',
+          data: { title: `Entry ${index}` },
+          contentHash: `paged-${index}`,
+          publishedAt: new Date(newest - Math.min(index, TIED_FROM) * 60_000),
+          createdByType: 'system',
+          createdById: 'test',
+          updatedByType: 'system',
+          updatedById: 'test',
+        })),
+      );
+    });
+
+    async function listPage(query: string): Promise<ListPage> {
+      const res = await fetch(`${baseUrl}/v1/cms/${orgId}/paged?${query}`);
+      expect(res.status).toBe(200);
+      return (await res.json()) as ListPage;
+    }
+
+    it('caps a page at 100 and reaches entries tied with the last one through nextCursor', async () => {
+      const first = await listPage('locale=en&limit=200');
+      expect(first.items).toHaveLength(100);
+      expect(first.nextCursor).not.toBeNull();
+
+      const second = await listPage(`locale=en&limit=200&cursor=${first.nextCursor}`);
+      expect(second.items).toHaveLength(ENTRY_COUNT - 100);
+      expect(second.nextCursor).toBeNull();
+
+      const slugs = [...first.items, ...second.items].map((item) => item.slug);
+      expect([...slugs].sort()).toEqual(
+        Array.from({ length: ENTRY_COUNT }, (_, index) => slugAt(index)),
+      );
+      expect(slugs.slice(0, TIED_FROM)).toEqual(
+        Array.from({ length: TIED_FROM }, (_, index) => slugAt(index)),
+      );
+    });
+
+    it('reports no next page when the last page is exactly full', async () => {
+      const lastFull = await listPage(
+        `locale=en&limit=10&before=${new Date(Date.UTC(2026, 0, 1) - 88 * 60_000 + 1).toISOString()}`,
+      );
+      expect(lastFull.items).toHaveLength(10);
+      expect(lastFull.nextCursor).not.toBeNull();
+
+      const rest = await listPage(`locale=en&limit=5&cursor=${lastFull.nextCursor}`);
+      expect(rest.items).toHaveLength(5);
+      expect(rest.nextCursor).toBeNull();
+    });
+
+    it('rejects a cursor it did not issue', async () => {
+      const res = await fetch(`${baseUrl}/v1/cms/${orgId}/paged?cursor=nope`);
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain('cms_invalid_cursor');
+    });
+
+    it('changes the etag when a page goes from having a next page to being the last', async () => {
+      const newest = slugAt(0);
+      const url = `${baseUrl}/v1/cms/${orgId}/paged?locale=en&limit=1&before=${new Date(Date.UTC(2026, 0, 1) + 1).toISOString()}`;
+      const withMore = await fetch(url);
+      const withMoreEtag = withMore.headers.get('etag')!;
+      expect(((await withMore.json()) as ListPage).nextCursor).not.toBeNull();
+
+      await db.execute(
+        sql`update cms_entries set status = 'archived' where org_id = ${orgId} and slug like 'paged-%' and slug <> ${newest}`,
+      );
+      const alone = await fetch(url, { headers: { 'if-none-match': withMoreEtag } });
+      expect(alone.status).toBe(200);
+      const page = (await alone.json()) as ListPage;
+      expect(page.items.map((item) => item.slug)).toEqual([newest]);
+      expect(page.nextCursor).toBeNull();
+    });
+  });
+
   it('drafts are NOT visible on the delivery API; cms_search_entries admin sees them; public search hides them', async () => {
     await withClient(adminKey, async (c) => {
       await c.callTool({

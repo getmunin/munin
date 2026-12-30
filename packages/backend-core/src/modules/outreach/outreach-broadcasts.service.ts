@@ -24,11 +24,14 @@ import { OutreachInvalidError } from './outreach.service.ts';
 import { resolveTestRecipient } from './test-recipient.ts';
 import { checkSendPolicyBatch } from './send-policy.ts';
 import {
+  byReviewOrder,
+  REVIEW_ROWS_MAX,
   decidedBefore,
   toDecidedActor,
   type DecidedQuery,
   type ReviewDecision,
   type ReviewDecisionOutcome,
+  type ReviewOrder,
 } from '../../common/review-decision.ts';
 
 export const BROADCAST_STATUSES = [
@@ -289,14 +292,19 @@ export class OutreachBroadcastsService {
   async listBroadcasts(input: {
     status?: BroadcastStatus;
     limit?: number;
+    order?: ReviewOrder;
   }): Promise<BroadcastSummaryDto[]> {
     const ctx = getCurrentContext();
     const rows = await ctx.db
       .select()
       .from(schema.outreachBroadcasts)
       .where(input.status ? eq(schema.outreachBroadcasts.status, input.status) : undefined)
-      .orderBy(desc(schema.outreachBroadcasts.updatedAt))
-      .limit(clampLimit(input.limit, 50, 200));
+      .orderBy(
+        input.status === 'approved'
+          ? sql`coalesce(${schema.outreachBroadcasts.scheduledSendAt}, ${schema.outreachBroadcasts.decidedAt}, ${schema.outreachBroadcasts.updatedAt}) asc`
+          : byReviewOrder(schema.outreachBroadcasts.updatedAt, input.order),
+      )
+      .limit(clampLimit(input.limit, 50, REVIEW_ROWS_MAX));
     const counts = await this.countsFor(rows.map((r) => r.id));
     return rows.map((r) => toSummary(r, counts.get(r.id) ?? emptyCounts()));
   }

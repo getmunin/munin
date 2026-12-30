@@ -20,10 +20,13 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import {
+  byReviewOrder,
+  REVIEW_ROWS_MAX,
   decidedBefore,
   toDecidedActor,
   type DecidedQuery,
   type ReviewDecision,
+  type ReviewOrder,
 } from '../../common/review-decision.ts';
 import { likePattern } from '../../common/contains-search.ts';
 import { getCurrentContext, WebhookDispatcher } from '@getmunin/core';
@@ -1757,15 +1760,16 @@ export class CrmService {
   async listMergeProposals(input: {
     status?: MergeStatus;
     limit?: number;
+    order?: ReviewOrder;
   }): Promise<MergeProposalDto[]> {
     const ctx = getCurrentContext();
-    const limit = clampLimit(input.limit, 50, 200);
+    const limit = clampLimit(input.limit, 50, REVIEW_ROWS_MAX);
     const status = input.status ?? 'pending';
     const proposals = await ctx.db
       .select()
       .from(schema.crmMergeProposals)
       .where(eq(schema.crmMergeProposals.status, status))
-      .orderBy(desc(schema.crmMergeProposals.createdAt))
+      .orderBy(byReviewOrder(schema.crmMergeProposals.createdAt, input.order))
       .limit(limit);
     return this.hydrateMergeProposals(proposals);
   }

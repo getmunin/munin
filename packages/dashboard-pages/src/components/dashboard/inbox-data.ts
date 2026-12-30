@@ -37,6 +37,7 @@ import type {
   ReviewWireItem,
   LiveSummary,
 } from './inbox-types';
+import type { ReviewOrder } from './review-queue';
 
 export const DEFAULT_CURATION_TARGET_SPACE = 'support-faq';
 
@@ -210,12 +211,23 @@ function useScheduledBuilder() {
   );
 }
 
-export function useInboxData(): InboxController {
+const REVIEW_PAGE_SIZE = 50;
+const REVIEW_PAGE_MAX = 1000;
+
+export function useInboxData(order: ReviewOrder = 'newest'): InboxController {
   const buildQueue = useQueueBuilder();
   const buildScheduled = useScheduledBuilder();
   const translateErr = useTranslateError();
   const [items, setItems] = useState<LiveSummary[]>([]);
   const [itemsTotal, setItemsTotal] = useState(0);
+  const [limit, setLimit] = useState(REVIEW_PAGE_SIZE);
+  const [review, setReview] = useState({
+    limit: REVIEW_PAGE_SIZE,
+    waitingTotal: 0,
+    waitingHasMore: false,
+    scheduledTotal: 0,
+    scheduledHasMore: false,
+  });
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [scheduled, setScheduled] = useState<ScheduledItem[]>([]);
   const [cmsDetails, setCmsDetails] = useState<Record<string, CmsDraftDetailDto>>({});
@@ -256,19 +268,31 @@ export function useInboxData(): InboxController {
   const loadInbox = useCallback(async () => {
     const seq = ++loadSeqRef.current;
     try {
-      const res = await api<InboxQueueResponse>('/v1/inbox');
+      const res = await api<InboxQueueResponse>(`/v1/inbox?order=${order}&limit=${limit}`);
       if (seq !== loadSeqRef.current) return;
       setItems(res.live);
       setItemsTotal(res.liveTotal);
       setQueue(buildQueue(res.waiting));
       setScheduled(buildScheduled(res.scheduled));
+      setReview({
+        limit,
+        waitingTotal: res.waitingTotal,
+        waitingHasMore: res.waitingHasMore && limit < REVIEW_PAGE_MAX,
+        scheduledTotal: res.scheduledTotal,
+        scheduledHasMore: res.scheduledHasMore && limit < REVIEW_PAGE_MAX,
+      });
       setLoadError(null);
       setHasLoadedOnce(true);
     } catch (err) {
       if (seq !== loadSeqRef.current) return;
       if (err instanceof ApiError) setLoadError(err);
     }
-  }, [buildQueue, buildScheduled]);
+  }, [buildQueue, buildScheduled, order, limit]);
+
+  const loadMore = useCallback(
+    () => setLimit(Math.min(review.limit * 2, REVIEW_PAGE_MAX)),
+    [review.limit],
+  );
 
   const retryLoad = useCallback(async () => {
     setRetrying(true);
@@ -888,6 +912,12 @@ export function useInboxData(): InboxController {
     items,
     itemsTotal,
     queue,
+    waitingTotal: review.waitingTotal,
+    waitingHasMore: review.waitingHasMore,
+    scheduledTotal: review.scheduledTotal,
+    scheduledHasMore: review.scheduledHasMore,
+    loadingMore: limit !== review.limit,
+    loadMore,
     isPending,
     loadError,
     hasLoadedOnce,

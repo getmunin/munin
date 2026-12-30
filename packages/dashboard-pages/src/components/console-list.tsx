@@ -72,7 +72,6 @@ export function ConsoleList({
   onLoadMore: () => void;
   children: ReactNode;
 }) {
-  const tCommon = useTranslations('common');
   return (
     <ul
       aria-busy={busy}
@@ -86,14 +85,25 @@ export function ConsoleList({
         <ConsoleListEmpty title={empty.title} body={empty.body} tone={empty.tone} />
       ) : null}
       {children}
-      {hasMore ? (
-        <li className="flex justify-center border-b border-rule-soft px-5 py-3 dark:border-rule-on-dark">
-          <Button variant="outline" size="sm" disabled={loadingMore} onClick={onLoadMore}>
-            {tCommon('loadMore')}
-          </Button>
-        </li>
-      ) : null}
+      {hasMore ? <ConsoleLoadMore loading={loadingMore} onLoadMore={onLoadMore} /> : null}
     </ul>
+  );
+}
+
+export function ConsoleLoadMore({
+  loading,
+  onLoadMore,
+}: {
+  loading: boolean;
+  onLoadMore: () => void;
+}) {
+  const t = useTranslations('common');
+  return (
+    <li className="flex justify-center border-b border-rule-soft px-5 py-3 dark:border-rule-on-dark">
+      <Button variant="outline" size="sm" disabled={loading} onClick={onLoadMore}>
+        {t('loadMore')}
+      </Button>
+    </li>
   );
 }
 

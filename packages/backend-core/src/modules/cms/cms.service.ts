@@ -35,6 +35,8 @@ import {
   toDecidedActor,
   type DecidedQuery,
   type ReviewDecision,
+  REVIEW_ROWS_MAX,
+  type ReviewOrder,
 } from '../../common/review-decision.ts';
 import { STORAGE } from '../../common/storage/storage.token.ts';
 import {
@@ -924,16 +926,19 @@ export class CmsService {
     };
   }
 
-  async listDraftEntries(limit = 50): Promise<CmsDraftEntrySummary[]> {
+  async listDraftEntries(
+    limit = 50,
+    order: ReviewOrder = 'newest',
+  ): Promise<CmsDraftEntrySummary[]> {
     const ctx = getCurrentContext();
-    const latestDraft = sql<Date>`max(${schema.cmsEntries.updatedAt})`;
+    const waitingSince = sql`min(${schema.cmsEntries.updatedAt})`;
     const groups = await ctx.db
       .select({ groupId: schema.cmsEntries.translationGroupId })
       .from(schema.cmsEntries)
       .where(eq(schema.cmsEntries.status, 'draft'))
       .groupBy(schema.cmsEntries.translationGroupId)
-      .orderBy(desc(latestDraft))
-      .limit(clampLimit(limit, 50, 200));
+      .orderBy(order === 'oldest' ? asc(waitingSince) : desc(waitingSince))
+      .limit(clampLimit(limit, 50, REVIEW_ROWS_MAX));
     if (groups.length === 0) return [];
 
     const rows = await ctx.db
@@ -1095,7 +1100,7 @@ export class CmsService {
           ? asc(schema.cmsEntries.scheduledAt)
           : desc(schema.cmsEntries.updatedAt),
       )
-      .limit(clampLimit(limit, 50, 200));
+      .limit(clampLimit(limit, 50, REVIEW_ROWS_MAX));
   }
 
   private toEntrySummary(r: {

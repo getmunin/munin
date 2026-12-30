@@ -17,10 +17,13 @@ import { likePattern } from '../../common/contains-search.ts';
 import { schema } from '@getmunin/db';
 import { newImportResult, resolveId } from '../../common/transfer/transfer.helpers.ts';
 import {
+  byReviewOrder,
+  REVIEW_ROWS_MAX,
   decidedBefore,
   toDecidedActor,
   type DecidedQuery,
   type ReviewDecision,
+  type ReviewOrder,
 } from '../../common/review-decision.ts';
 import type { IdMap, ImportResult } from '../../common/transfer/transfer.types.ts';
 import {
@@ -302,9 +305,10 @@ export class KbService {
     spaceId?: string;
     tag?: string;
     limit?: number;
+    order?: ReviewOrder;
   }): Promise<DocumentSummary[]> {
     const ctx = getCurrentContext();
-    const limit = clampLimit(input.limit, 50, 200);
+    const limit = clampLimit(input.limit, 50, REVIEW_ROWS_MAX);
     const filters = [];
     if (input.spaceId) filters.push(eq(schema.kbDocuments.spaceId, input.spaceId));
     if (input.tag) {
@@ -324,7 +328,7 @@ export class KbService {
       })
       .from(schema.kbDocuments)
       .where(filters.length === 0 ? undefined : and(...filters))
-      .orderBy(desc(schema.kbDocuments.updatedAt))
+      .orderBy(byReviewOrder(schema.kbDocuments.updatedAt, input.order))
       .limit(limit);
     return rows.map((r) => ({
       id: r.id,
@@ -773,8 +777,11 @@ export class KbService {
     }));
   }
 
-  async listCurationCandidates(limit?: number): Promise<CurationCandidateSummary[]> {
-    const items = await this.listDocuments({ tag: 'candidate', limit: limit ?? 200 });
+  async listCurationCandidates(
+    limit?: number,
+    order?: ReviewOrder,
+  ): Promise<CurationCandidateSummary[]> {
+    const items = await this.listDocuments({ tag: 'candidate', limit: limit ?? 200, order });
     const withRefs = items.map((d) => ({ ...d, ...extractCandidateRefs(d.tags) }));
     const docs = await this.loadDocumentBodies([
       ...withRefs.map((c) => c.id),

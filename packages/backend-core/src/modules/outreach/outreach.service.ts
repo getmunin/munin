@@ -14,11 +14,14 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import {
+  byReviewOrder,
+  REVIEW_ROWS_MAX,
   decidedBefore,
   toDecidedActor,
   type DecidedQuery,
   type ReviewDecision,
   type ReviewDecisionOutcome,
+  type ReviewOrder,
 } from '../../common/review-decision.ts';
 
 const DECIDED_PROPOSAL_STATUSES = ['sent', 'dismissed', 'withdrawn', 'failed'] as const;
@@ -537,6 +540,7 @@ export class OutreachService {
     kind?: ProposalKind;
     contactId?: string;
     limit?: number;
+    order?: ReviewOrder;
   }): Promise<ProposalSummaryDto[]> {
     const filters: SQL[] = [];
     if (input.status) filters.push(eq(schema.outreachProposals.status, input.status));
@@ -547,8 +551,8 @@ export class OutreachService {
       filters,
       input.status === 'approved'
         ? asc(schema.outreachProposals.scheduledSendAt)
-        : desc(schema.outreachProposals.createdAt),
-      clampLimit(input.limit, 25, 200),
+        : byReviewOrder(schema.outreachProposals.createdAt, input.order),
+      clampLimit(input.limit, 25, REVIEW_ROWS_MAX),
     );
     return rows.map((r) => this.toSummary(r));
   }

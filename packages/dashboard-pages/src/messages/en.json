@@ -2304,7 +2304,7 @@
       "review": {
         "eyebrow": "Review",
         "title": "Nothing happens without your approval.",
-        "lede": "Drafts, merges, outgoing messages and knowledge-base suggestions land here when an agent needs your decision — oldest first, knowledge proposals last.",
+        "lede": "Drafts, merges, outgoing messages and knowledge-base suggestions land here when an agent needs your decision.",
         "tabWaiting": "Waiting",
         "tabScheduled": "Scheduled",
         "tabDecided": "Decided",
@@ -2604,6 +2604,9 @@
         },
         "decidedGroupCount": "{count, plural, one {# item} other {# items}}",
         "sortOldestFirst": "Oldest first",
+        "sortNewestFirst": "Newest first",
+        "showNewestFirst": "Show newest first",
+        "showOldestFirst": "Show oldest first",
         "decidedGroupMessages": "{count, plural, one {# message} other {# messages}}"
       },
       "automation": {

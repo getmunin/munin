@@ -43,7 +43,7 @@ export function ReviewGroupRow({
 }) {
   const t = useTranslations('dashboard.console.review');
   const age = useRelative();
-  const first = group.members[0];
+  const collectionName = group.members[0]?.raw.collectionName;
 
   return (
     <QueueRow
@@ -54,7 +54,7 @@ export function ReviewGroupRow({
       title={group.lead.title}
       meta={
         <span className="flex items-center gap-1.5">
-          <span className="truncate">{first?.raw.collectionName}</span>
+          <span className="truncate">{collectionName}</span>
           <span
             role="img"
             className="flex shrink-0 items-center gap-1"
@@ -69,7 +69,7 @@ export function ReviewGroupRow({
           </span>
         </span>
       }
-      trailing={first ? <RowTime>{age(first.createdAt)}</RowTime> : null}
+      trailing={<RowTime>{age(group.waitingSince)}</RowTime>}
     />
   );
 }

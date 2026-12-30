@@ -4,20 +4,21 @@ import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 import type { InboxQueueResponse, ReviewWireItem } from './inbox-types';
+import type { ReviewOrder } from './review-queue';
 import type * as ApiModule from '../../api';
 
 type KbWire = Extract<ReviewWireItem, { kind: 'kb' }>;
 
 const net = vi.hoisted(() => ({
-  inbox: [] as { resolve: (res: InboxQueueResponse) => void }[],
+  inbox: [] as { path: string; resolve: (res: InboxQueueResponse) => void }[],
   realtime: null as null | ((event: { type: string }) => void),
 }));
 
 vi.mock('../../api', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
   api: (path: string) => {
-    if (path === '/v1/inbox') {
-      return new Promise<InboxQueueResponse>((resolve) => net.inbox.push({ resolve }));
+    if (path.startsWith('/v1/inbox')) {
+      return new Promise<InboxQueueResponse>((resolve) => net.inbox.push({ path, resolve }));
     }
     return Promise.resolve({});
   },
@@ -43,7 +44,16 @@ function kb(id: string): KbWire {
 }
 
 function inbox(...ids: string[]): InboxQueueResponse {
-  return { live: [], liveTotal: 0, waiting: ids.map(kb), scheduled: [] };
+  return {
+    live: [],
+    liveTotal: 0,
+    waiting: ids.map(kb),
+    waitingTotal: ids.length,
+    waitingHasMore: false,
+    scheduled: [],
+    scheduledTotal: 0,
+    scheduledHasMore: false,
+  };
 }
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -108,5 +118,40 @@ describe('useInboxData', () => {
     await respond(1, inbox('a', 'b'));
 
     expect(result.current.queue.map((q) => q.id)).toEqual(['b']);
+  });
+
+  it('asks the server for the other end of the queue when the order flips', async () => {
+    const hook = renderHook(
+      ({ order }: { order: ReviewOrder }) => useInboxData(order),
+      { wrapper, initialProps: { order: 'oldest' } },
+    );
+    await respond(0, inbox('old'));
+    expect(net.inbox[0]!.path).toBe('/v1/inbox?order=oldest&limit=50');
+
+    hook.rerender({ order: 'newest' });
+    await respond(1, inbox('new'));
+
+    expect(net.inbox[1]!.path).toBe('/v1/inbox?order=newest&limit=50');
+    expect(hook.result.current.queue.map((q) => q.id)).toEqual(['new']);
+  });
+
+  it('reports the server total, and keeps the longer list through later refreshes', async () => {
+    const hook = renderHook(() => useInboxData('oldest'), { wrapper });
+    await respond(0, { ...inbox('a'), waitingTotal: 230, waitingHasMore: true });
+    expect(hook.result.current.waitingTotal).toBe(230);
+    expect(hook.result.current.waitingHasMore).toBe(true);
+
+    act(() => hook.result.current.loadMore());
+    expect(hook.result.current.loadingMore).toBe(true);
+    await respond(1, { ...inbox('a', 'b'), waitingTotal: 230, waitingHasMore: true });
+    expect(hook.result.current.loadingMore).toBe(false);
+
+    act(() => net.realtime!({ type: 'kb.curation_candidate.dismissed' }));
+    await waitFor(() => expect(net.inbox).toHaveLength(3));
+    expect(net.inbox.map((call) => call.path)).toEqual([
+      '/v1/inbox?order=oldest&limit=50',
+      '/v1/inbox?order=oldest&limit=100',
+      '/v1/inbox?order=oldest&limit=100',
+    ]);
   });
 });

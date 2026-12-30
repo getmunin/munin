@@ -9,12 +9,12 @@ import { useOrgHref, usePathname, useRouter } from '../i18n-navigation';
 import { useInboxData } from '../components/dashboard/inbox-data';
 import { ScheduledCancelDialog } from '../components/dashboard/scheduled-cancel-dialog';
 import {
-  groupReviewQueue,
+  orderedReviewEntries,
   nextAfterDecision,
-  partitionReviewQueue,
   resolveReviewFirstRun,
   reviewEntryIds,
   type ReviewDecisionOutcome,
+  type ReviewOrder,
 } from '../components/dashboard/review-queue';
 import {
   ReviewCmsGroupPane,
@@ -41,7 +41,9 @@ import {
   useConsoleSplit,
   ConsoleListHeader,
   ConsolePillTabs,
+  ConsoleSortToggle,
 } from '../components/console-split';
+import { ConsoleLoadMore } from '../components/console-list';
 import { ConsoleListEmpty } from '../components/console-empty';
 import { ConsoleRowsSkeleton, ConsoleSplitSkeleton } from '../components/console-skeleton';
 import { ReviewFirstRun, useFirstRunGate } from '../components/first-run';
@@ -56,7 +58,8 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
-  const inbox = useInboxData();
+  const [order, setOrder] = useState<ReviewOrder>('oldest');
+  const inbox = useInboxData(order);
   const decisions = useReviewDecided();
   const buildLoadFailedProps = useInboxLoadFailedProps();
   const toHref = useOrgHref();
@@ -68,11 +71,11 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
   const urlSelectedId =
     pathname.match(/^\/dashboard\/review\/([^/]+)\/?$/)?.[1] ?? (onListRoute ? null : selectedId);
 
-  const { blocking, improvements } = useMemo(
-    () => partitionReviewQueue(inbox.queue),
-    [inbox.queue],
+  const waiting = inbox.queue;
+  const waitingEntries = useMemo(
+    () => orderedReviewEntries(waiting, locale, order),
+    [waiting, locale, order],
   );
-  const blockingEntries = useMemo(() => groupReviewQueue(blocking, locale), [blocking, locale]);
   const recentDecisions = decisions.items;
   const decidedEntries = useMemo(
     () => groupDecided(recentDecisions, (item) => decidedTitle(item, t)),
@@ -85,13 +88,13 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
 
   const idsByTab: Record<ReviewTab, string[]> = useMemo(
     () => ({
-      waiting: [...reviewEntryIds(blockingEntries), ...improvements.map((c) => c.id)],
+      waiting: reviewEntryIds(waitingEntries),
       scheduled: scheduled.map((s) => s.id),
       decided: recentDecisions.map((d) => d.id),
     }),
-    [blockingEntries, improvements, scheduled, recentDecisions],
+    [waitingEntries, scheduled, recentDecisions],
   );
-  const waitingCount = blockingEntries.length + improvements.length;
+  const waitingCount = inbox.waitingTotal;
 
   const [handoff, setHandoff] = useState<{
     from: string;
@@ -150,18 +153,17 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
   );
 
   const activeId = routeSelectedId;
-  const selectedBlocking = activeId ? blocking.find((b) => b.id === activeId) : undefined;
+  const selectedWaiting = activeId ? waiting.find((item) => item.id === activeId) : undefined;
+  const selectedCandidate = selectedWaiting?.kind === 'kb' ? selectedWaiting : undefined;
+  const selectedBlocking = selectedWaiting?.kind === 'kb' ? undefined : selectedWaiting;
   const selectedGroup =
     selectedBlocking?.kind === 'cms'
-      ? blockingEntries.flatMap((entry) =>
+      ? waitingEntries.flatMap((entry) =>
           entry.type === 'group' && entry.group.members.some((m) => m.id === selectedBlocking.id)
             ? [entry.group]
             : [],
         )[0]
       : undefined;
-  const selectedCandidate = activeId
-    ? improvements.find((c) => c.id === activeId)
-    : undefined;
   const selectedScheduled = activeId ? scheduled.find((s) => s.id === activeId) : undefined;
   const selectedDecision = activeId ? recentDecisions.find((d) => d.id === activeId) : undefined;
 
@@ -175,8 +177,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
 
   const listLoaded = inbox.hasLoadedOnce && decisions.hasLoadedOnce;
   const nothingToReview =
-    blocking.length === 0 &&
-    improvements.length === 0 &&
+    waiting.length === 0 &&
     scheduled.length === 0 &&
     recentDecisions.length === 0;
   const split = useConsoleSplit();
@@ -199,12 +200,25 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
     if (owningTab) setChosenTab(owningTab);
   }, [owningTab]);
 
+  const { loadMore, loadingMore } = inbox;
+  const canLoadMore = inbox.waitingHasMore || inbox.scheduledHasMore;
+  const foundIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!routeSelectedId) return;
     if (!listLoaded) return;
-    if (owningTab) return;
+    if (owningTab) {
+      foundIdRef.current = routeSelectedId;
+      return;
+    }
+    if (foundIdRef.current !== routeSelectedId) {
+      if (loadingMore) return;
+      if (canLoadMore) {
+        loadMore();
+        return;
+      }
+    }
     goToList();
-  }, [routeSelectedId, owningTab, listLoaded, goToList]);
+  }, [routeSelectedId, owningTab, listLoaded, goToList, loadingMore, canLoadMore, loadMore]);
 
   const activeIds = idsByTab[tab];
   useEffect(() => {
@@ -332,10 +346,18 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
           onChange={changeTab}
           tabs={[
             { value: 'waiting', label: t('tabWaiting'), count: waitingCount },
-            { value: 'scheduled', label: t('tabScheduled'), count: scheduled.length },
+            { value: 'scheduled', label: t('tabScheduled'), count: inbox.scheduledTotal },
             { value: 'decided', label: t('tabDecided') },
           ]}
-          aside={tab === 'waiting' && waitingCount > 1 ? t('sortOldestFirst') : undefined}
+          aside={
+            tab === 'waiting' && waitingCount > 1 ? (
+              <ConsoleSortToggle
+                label={t(order === 'oldest' ? 'sortOldestFirst' : 'sortNewestFirst')}
+                hint={t(order === 'oldest' ? 'showNewestFirst' : 'showOldestFirst')}
+                onToggle={() => setOrder(order === 'oldest' ? 'newest' : 'oldest')}
+              />
+            ) : undefined
+          }
         />
 
         <ReviewDecisionNotice
@@ -353,7 +375,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                   <ConsoleRowsSkeleton />
                 ) : (
                   <>
-                    {blockingEntries.length === 0 && improvements.length === 0 ? (
+                    {waitingEntries.length === 0 ? (
                       <ConsoleListEmpty
                         tone="welcome"
                         title={t.rich('title', {
@@ -362,7 +384,7 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                         body={t('lede')}
                       />
                     ) : null}
-                    {blockingEntries.map((entry) =>
+                    {waitingEntries.map((entry) =>
                       entry.type === 'group' ? (
                         <ReviewGroupRow
                           key={`group-${entry.group.groupId}`}
@@ -384,14 +406,9 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                         />
                       ),
                     )}
-                    {improvements.map((item) => (
-                      <ReviewRow
-                        key={`${item.kind}-${item.id}`}
-                        item={item}
-                        active={item.id === activeId}
-                        onSelect={() => select(item.id)}
-                      />
-                    ))}
+                    {inbox.waitingHasMore ? (
+                      <ConsoleLoadMore loading={loadingMore} onLoadMore={loadMore} />
+                    ) : null}
                   </>
                 )}
               </ul>
@@ -410,14 +427,19 @@ export function ReviewPage({ selectedId = null }: { selectedId?: string | null }
                     body={t('emptyScheduledBody')}
                   />
                 ) : (
-                  scheduled.map((item) => (
-                    <ReviewScheduledRow
-                      key={`${item.kind}-${item.id}`}
-                      item={item}
-                      active={item.id === activeId}
-                      onSelect={() => select(item.id)}
-                    />
-                  ))
+                  <>
+                    {scheduled.map((item) => (
+                      <ReviewScheduledRow
+                        key={`${item.kind}-${item.id}`}
+                        item={item}
+                        active={item.id === activeId}
+                        onSelect={() => select(item.id)}
+                      />
+                    ))}
+                    {inbox.scheduledHasMore ? (
+                      <ConsoleLoadMore loading={loadingMore} onLoadMore={loadMore} />
+                    ) : null}
+                  </>
                 )}
               </ul>
             </div>

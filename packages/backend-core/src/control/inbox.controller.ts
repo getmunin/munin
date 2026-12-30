@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { schema } from '@getmunin/db';
 import { and, desc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
 import { getCurrentContext } from '@getmunin/core';
@@ -12,7 +12,8 @@ import {
   ConversationClaimsService,
   type ConversationClaim,
 } from '../modules/conv/conv.claims.service.ts';
-import { ReviewService, type ReviewItem } from '../modules/review/review.service.ts';
+import { ReviewService, type ReviewQueue } from '../modules/review/review.service.ts';
+import { REVIEW_ORDERS, REVIEW_PAGE_MAX, type ReviewOrder } from '../common/review-decision.ts';
 
 interface LiveConversation extends ConversationSummary {
   latestEndUserMessage: { body: string; createdAt: string } | null;
@@ -21,13 +22,11 @@ interface LiveConversation extends ConversationSummary {
 
 const EXCLUDED_LIVE_STATUSES = ['closed', 'spam'] as const;
 const LIVE_LIST_LIMIT = 50;
-const QUEUE_SCAN_LIMIT = 50;
+const REVIEW_PAGE_DEFAULT = 50;
 
-interface InboxQueueResponse {
+interface InboxQueueResponse extends ReviewQueue {
   live: LiveConversation[];
   liveTotal: number;
-  waiting: ReviewItem[];
-  scheduled: ReviewItem[];
 }
 
 @Controller('v1/inbox')
@@ -41,17 +40,21 @@ export class InboxController {
   ) {}
 
   @Get()
-  async queue(): Promise<InboxQueueResponse> {
-    const [liveResult, snapshot] = await Promise.all([
+  async queue(
+    @Query('order') orderParam?: string,
+    @Query('limit') limitParam?: string,
+  ): Promise<InboxQueueResponse> {
+    const order = readOrder(orderParam);
+    const limit = readLimit(limitParam);
+    const [liveResult, review] = await Promise.all([
       this.loadLive(),
-      this.review.readSnapshot(QUEUE_SCAN_LIMIT),
+      this.review.readQueue({ limit, order }),
     ]);
 
     return {
       live: liveResult.live,
       liveTotal: liveResult.total,
-      waiting: this.review.selectWaiting(snapshot),
-      scheduled: this.review.selectScheduled(snapshot),
+      ...review,
     };
   }
 
@@ -147,4 +150,20 @@ export class InboxController {
     }
     return out;
   }
+}
+
+function readOrder(value: string | undefined): ReviewOrder {
+  if (value === undefined) return 'newest';
+  const order = REVIEW_ORDERS.find((known) => known === value);
+  if (order) return order;
+  throw new BadRequestException(`inbox_invalid: order must be one of ${REVIEW_ORDERS.join(', ')}`);
+}
+
+function readLimit(value: string | undefined): number {
+  if (value === undefined) return REVIEW_PAGE_DEFAULT;
+  const limit = Number(value);
+  if (Number.isInteger(limit) && limit >= 1 && limit <= REVIEW_PAGE_MAX) return limit;
+  throw new BadRequestException(
+    `inbox_invalid: limit must be a whole number from 1 to ${REVIEW_PAGE_MAX}`,
+  );
 }

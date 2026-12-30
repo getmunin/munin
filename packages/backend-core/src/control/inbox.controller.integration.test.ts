@@ -19,6 +19,9 @@ const LIVE_LIST_LIMIT = 50;
 interface InboxResponse {
   live: Array<{ id: string }>;
   liveTotal: number;
+  waiting: Array<{ kind: string; id: string; at: string }>;
+  waitingTotal: number;
+  waitingHasMore: boolean;
 }
 
 (skipReason ? describe.skip : describe)('GET /v1/inbox live count', () => {
@@ -104,10 +107,14 @@ interface InboxResponse {
     }
   });
 
-  async function fetchInbox(): Promise<InboxResponse> {
-    const res = await fetch(`${baseUrl}/v1/inbox`, {
+  function getInbox(query = ''): Promise<Response> {
+    return fetch(`${baseUrl}/v1/inbox${query}`, {
       headers: { Cookie: `better-auth.session_token=${sessionToken}.placeholder-sig` },
     });
+  }
+
+  async function fetchInbox(query = ''): Promise<InboxResponse> {
+    const res = await getInbox(query);
     expect(res.status).toBe(200);
     return (await res.json()) as InboxResponse;
   }
@@ -165,5 +172,83 @@ interface InboxResponse {
 
     const body = await fetchInbox();
     expect(body.liveTotal).toBe(FLAGGED_COUNT + 1);
+  });
+
+  it('pages one queue across kinds by age and counts all of it, each translated entry once', async () => {
+    const start = Date.now() - 100 * 24 * 60 * 60 * 1000;
+    const at = (halfDay: number) => new Date(start + halfDay * 12 * 60 * 60 * 1000);
+    const authored = {
+      contentHash: 'hash',
+      createdByType: 'user',
+      createdById: userId,
+      updatedByType: 'user',
+      updatedById: userId,
+    };
+    const [space] = await db
+      .insert(schema.kbSpaces)
+      .values({ orgId, slug: 'inbox-order', name: 'Inbox order' })
+      .returning();
+    await db.insert(schema.kbDocuments).values(
+      Array.from({ length: 60 }, (_, i) => ({
+        orgId,
+        spaceId: space!.id,
+        slug: `candidate-${i}`,
+        title: `Candidate ${i}`,
+        body: 'Body',
+        tags: ['candidate'],
+        ...authored,
+        createdAt: at(i * 2),
+        updatedAt: at(i * 2),
+      })),
+    );
+    const [collection] = await db
+      .insert(schema.cmsCollections)
+      .values({ orgId, slug: 'inbox-order', name: 'Inbox order' })
+      .returning();
+    await db.insert(schema.cmsEntries).values(
+      Array.from({ length: 60 }, (_, i) => i).flatMap((i) =>
+        ['en', 'nb'].map((locale) => ({
+          orgId,
+          collectionId: collection!.id,
+          slug: `draft-${i}-${locale}`,
+          locale,
+          translationGroupId: `inbox-order-${i}`,
+          status: 'draft',
+          ...authored,
+          createdAt: at(i * 2 + 1),
+          updatedAt: at(i * 2 + 1),
+        })),
+      ),
+    );
+    const slots = (items: InboxResponse['waiting']) => [
+      ...new Set(
+        items.map((item) => Math.round((Date.parse(item.at) - start) / (12 * 60 * 60 * 1000))),
+      ),
+    ];
+    const upTo = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+    const oldest = await fetchInbox('?order=oldest');
+    expect(slots(oldest.waiting)).toEqual(upTo(50));
+    expect(oldest.waiting).toHaveLength(75);
+    expect(oldest.waitingTotal).toBe(120);
+    expect(oldest.waitingHasMore).toBe(true);
+
+    const newest = await fetchInbox();
+    expect(slots(newest.waiting)).toEqual(upTo(50).map((i) => 119 - i));
+
+    const all = await fetchInbox('?order=oldest&limit=120');
+    expect(slots(all.waiting)).toEqual(upTo(120));
+    expect(all.waitingTotal).toBe(120);
+    expect(all.waitingHasMore).toBe(false);
+
+    expect((await fetchInbox('?limit=1')).waitingTotal).toBe(120);
+  });
+
+  it.each(['?limit=0', '?limit=1001', '?limit=ten'])('rejects %s', async (query) => {
+    expect((await getInbox(query)).status).toBe(400);
+  });
+
+  it('rejects an unknown order', async () => {
+    expect((await getInbox('?order=sideways')).status).toBe(400);
   });
 });

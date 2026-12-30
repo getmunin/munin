@@ -612,6 +612,8 @@ interface ReviewResponse {
     expect(res.status).toBe(200);
     const inbox = (await res.json()) as {
       waiting: ReviewItem[];
+      waitingTotal: number;
+      scheduledTotal: number;
       scheduled: ReviewItem[];
     };
     const waiting = await review('waiting');
@@ -619,5 +621,10 @@ interface ReviewResponse {
     expect(inbox.waiting.map((i) => i.id)).toEqual(waiting.items.map((i) => i.id));
     expect(inbox.scheduled.map((i) => i.id)).toEqual(scheduled.items.map((i) => i.id));
     expect(inbox.waiting.every((i) => i.state === 'waiting')).toBe(true);
+    expect(inbox.waitingTotal).toBe(
+      new Set(inbox.waiting.map((i) => (i.kind === 'cms' ? i.raw['translationGroupId'] : i.id)))
+        .size,
+    );
+    expect(inbox.scheduledTotal).toBe(inbox.scheduled.length);
   });
 });

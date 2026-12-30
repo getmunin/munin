@@ -19,6 +19,7 @@ const harness = vi.hoisted(() => {
     settleMs: 5,
     approveOk: true,
     queue: [] as QueueItem[],
+    unloaded: [] as QueueItem[],
     decided: [] as ReviewDecidedItem[],
   };
   return {
@@ -53,9 +54,20 @@ vi.mock('../i18n-navigation', () => ({
 vi.mock('../components/dashboard/inbox-data', () => ({
   useInboxData: (): InboxController => {
     const queue = useHarness(() => harness.state.queue);
+    const unloaded = useHarness(() => harness.state.unloaded);
     return {
       queue,
+      waitingTotal: queue.length + unloaded.length,
+      waitingHasMore: unloaded.length > 0,
       scheduled: [],
+      scheduledTotal: 0,
+      scheduledHasMore: false,
+      loadingMore: false,
+      loadMore: () => {
+        harness.state.queue = [...harness.state.queue, ...harness.state.unloaded];
+        harness.state.unloaded = [];
+        harness.emit();
+      },
       hasLoadedOnce: true,
       loadError: null,
       retrying: false,
@@ -200,6 +212,7 @@ describe('ReviewPage decisions', () => {
       cmsItem('b', '2026-09-25T10:00:00.000Z'),
       cmsItem('c', '2026-09-25T11:00:00.000Z'),
     ];
+    harness.state.unloaded = [];
     harness.state.decided = [];
   });
 
@@ -312,5 +325,48 @@ describe('ReviewPage decisions', () => {
     expect(selectedTab()).toContain('Decided');
     expect(screen.getByText('decided pane b')).toBeTruthy();
     expect(screen.queryAllByText('Approved · Published')).toHaveLength(0);
+  });
+
+  it('reverses the list without leaving the open item when the sort order is clicked', async () => {
+    renderWithProviders(<ReviewPage />);
+    const rows = () =>
+      screen.getAllByRole('button', { name: /^row / }).map((row) => row.textContent);
+    expect(rows()).toEqual(['row a', 'row b', 'row c']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
+    await advance(1);
+
+    expect(rows()).toEqual(['row c', 'row b', 'row a']);
+    expect(screen.getByRole('button', { name: 'Newest first' })).toBeTruthy();
+    expect(screen.getByText('waiting pane b')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'publish b' }));
+    await advance(10);
+
+    expect(screen.getByText('waiting pane a')).toBeTruthy();
+  });
+
+  it('counts everything waiting and loads the rest on request', async () => {
+    harness.state.unloaded = [cmsItem('d', '2026-09-25T12:00:00.000Z')];
+    renderWithProviders(<ReviewPage />);
+    expect(selectedTab()).toBe('Waiting4');
+    expect(screen.queryByRole('button', { name: 'row d' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await advance(1);
+
+    expect(screen.getByRole('button', { name: 'row d' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    expect(selectedTab()).toBe('Waiting4');
+  });
+
+  it('opens a linked item that is further down than the loaded page', async () => {
+    harness.state.path = '/dashboard/review/d';
+    harness.state.unloaded = [cmsItem('d', '2026-09-25T12:00:00.000Z')];
+    renderWithProviders(<ReviewPage />);
+    await advance(5);
+
+    expect(harness.state.path).toBe('/dashboard/review/d');
+    expect(screen.getByText('waiting pane d')).toBeTruthy();
   });
 });

@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  countReviewDecisions,
   groupReviewQueue,
   isViewerLanguage,
   nextAfterDecision,
   nextAfterDecisions,
   nextWaitingSibling,
-  partitionReviewQueue,
+  orderedReviewEntries,
   pickLeadTranslation,
   resolveReviewFirstRun,
   reviewEntryIds,
@@ -16,60 +15,6 @@ import type { CmsEntryStatus, CmsTranslationDto, QueueItem } from './queue-panes
 function item(kind: QueueItem['kind'], id: string, createdAt: string): QueueItem {
   return { kind, id, title: id, snippet: '', createdAt, raw: {} } as QueueItem;
 }
-
-describe('partitionReviewQueue', () => {
-  it('routes knowledge proposals to improvements and every other kind to blocking', () => {
-    const { blocking, improvements } = partitionReviewQueue([
-      item('kb', 'kb', '2026-09-02T10:00:00.000Z'),
-      item('cms', 'cms', '2026-09-02T10:00:00.000Z'),
-      item('crm', 'crm', '2026-09-02T10:00:00.000Z'),
-      item('outreach', 'outreach', '2026-09-02T10:00:00.000Z'),
-    ]);
-    expect(improvements.map((i) => i.id)).toEqual(['kb']);
-    expect(blocking.map((i) => i.id).sort()).toEqual(['cms', 'crm', 'outreach']);
-  });
-
-  it('puts feedback awaiting approval in blocking — someone is waiting on that decision', () => {
-    const { blocking } = partitionReviewQueue([
-      item('feedback', 'fbk', '2026-09-02T10:00:00.000Z'),
-    ]);
-    expect(blocking.map((i) => i.id)).toEqual(['fbk']);
-  });
-
-  it('sorts blocking oldest first so the longest wait surfaces at the top', () => {
-    const { blocking } = partitionReviewQueue([
-      item('cms', 'new', '2026-09-02T10:00:00.000Z'),
-      item('outreach', 'old', '2026-08-28T10:00:00.000Z'),
-      item('crm', 'mid', '2026-09-01T10:00:00.000Z'),
-    ]);
-    expect(blocking.map((i) => i.id)).toEqual(['old', 'mid', 'new']);
-  });
-
-  it('sorts improvements newest first — they carry no deadline', () => {
-    const { improvements } = partitionReviewQueue([
-      item('kb', 'old', '2026-08-28T10:00:00.000Z'),
-      item('kb', 'new', '2026-09-02T10:00:00.000Z'),
-    ]);
-    expect(improvements.map((i) => i.id)).toEqual(['new', 'old']);
-  });
-
-  it('keeps an unparseable timestamp in the list instead of dropping the item', () => {
-    const { blocking } = partitionReviewQueue([
-      item('cms', 'dated', '2026-09-02T10:00:00.000Z'),
-      item('cms', 'broken', 'not-a-date'),
-    ]);
-    expect(blocking.map((i) => i.id)).toEqual(['broken', 'dated']);
-  });
-
-  it('leaves the source array untouched', () => {
-    const queue = [
-      item('cms', 'a', '2026-09-02T10:00:00.000Z'),
-      item('cms', 'b', '2026-08-28T10:00:00.000Z'),
-    ];
-    partitionReviewQueue(queue);
-    expect(queue.map((i) => i.id)).toEqual(['a', 'b']);
-  });
-});
 
 describe('resolveReviewFirstRun', () => {
   const unloaded = { loaded: false, empty: false };
@@ -236,17 +181,62 @@ describe('groupReviewQueue', () => {
   });
 });
 
-describe('countReviewDecisions', () => {
-  it('counts a translation group once and every other item once', () => {
-    const queue = [
-      ...translated('g1', [translation('nb'), translation('en'), translation('sv')]),
-      ...translated('g2', [translation('nb', 'published'), translation('en')]),
-      ...translated('g3', [translation('nb')]),
-      item('crm', 'crm', ''),
-      item('kb', 'kb', ''),
+describe('orderedReviewEntries', () => {
+  const queue = [
+    item('kb', 'kb_old', '2026-08-25T10:00:00.000Z'),
+    item('cms', 'cms_new', '2026-09-02T10:00:00.000Z'),
+    item('outreach', 'outreach_mid', '2026-08-28T10:00:00.000Z'),
+    item('kb', 'kb_mid', '2026-09-01T10:00:00.000Z'),
+  ];
+
+  it('orders every kind by age in one list, knowledge proposals included', () => {
+    expect(reviewEntryIds(orderedReviewEntries(queue, 'nb', 'oldest'))).toEqual([
+      'kb_old',
+      'outreach_mid',
+      'kb_mid',
+      'cms_new',
+    ]);
+  });
+
+  it('reverses the whole list for newest first', () => {
+    expect(reviewEntryIds(orderedReviewEntries(queue, 'nb', 'newest'))).toEqual([
+      'cms_new',
+      'kb_mid',
+      'outreach_mid',
+      'kb_old',
+    ]);
+  });
+
+  it('places a group by its longest-waiting locale, the age its row shows, in both directions', () => {
+    const [nb, en] = translated('g1', [translation('nb'), translation('en')]);
+    const mixed = [
+      { ...nb!, createdAt: '2026-09-03T10:00:00.000Z' },
+      item('crm', 'crm', '2026-08-28T10:00:00.000Z'),
+      { ...en!, createdAt: '2026-08-20T10:00:00.000Z' },
     ];
-    expect(queue).toHaveLength(7);
-    expect(countReviewDecisions(queue)).toBe(5);
+    const oldest = orderedReviewEntries(mixed, 'nb', 'oldest');
+    expect(reviewEntryIds(oldest)).toEqual(['g1_nb', 'g1_en', 'crm']);
+    if (oldest[0]?.type !== 'group') throw new Error('expected a group');
+    expect(oldest[0].group.waitingSince).toBe('2026-08-20T10:00:00.000Z');
+    expect(reviewEntryIds(orderedReviewEntries(mixed, 'nb', 'newest'))).toEqual([
+      'crm',
+      'g1_nb',
+      'g1_en',
+    ]);
+  });
+
+  it('keeps an unparseable timestamp in the list instead of dropping the item', () => {
+    const broken = [queue[1]!, item('cms', 'broken', 'not-a-date')];
+    expect(reviewEntryIds(orderedReviewEntries(broken, 'nb', 'oldest'))).toEqual([
+      'broken',
+      'cms_new',
+    ]);
+  });
+
+  it('leaves the source array untouched', () => {
+    const before = queue.map((i) => i.id);
+    orderedReviewEntries(queue, 'nb', 'oldest');
+    expect(queue.map((i) => i.id)).toEqual(before);
   });
 });
 

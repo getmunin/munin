@@ -7748,7 +7748,24 @@
     "/v1/inbox": {
       "get": {
         "operationId": "InboxController_queue",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "order",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""

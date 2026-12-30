@@ -1,5 +1,17 @@
-import { and, eq, lt, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, lt, or, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
+
+export const REVIEW_ORDERS = ['newest', 'oldest'] as const;
+
+export const REVIEW_PAGE_MAX = 1000;
+
+export const REVIEW_ROWS_MAX = REVIEW_PAGE_MAX + 1;
+
+export type ReviewOrder = (typeof REVIEW_ORDERS)[number];
+
+export function byReviewOrder(column: PgColumn, order: ReviewOrder = 'newest'): SQL {
+  return order === 'oldest' ? asc(column) : desc(column);
+}
 
 export type ReviewDecisionOutcome = 'approved' | 'dismissed' | 'failed';
 

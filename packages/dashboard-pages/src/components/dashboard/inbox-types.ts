@@ -161,7 +161,11 @@ export interface InboxQueueResponse {
   live: LiveSummary[];
   liveTotal: number;
   waiting: ReviewWireItem[];
+  waitingTotal: number;
+  waitingHasMore: boolean;
   scheduled: ReviewWireItem[];
+  scheduledTotal: number;
+  scheduledHasMore: boolean;
 }
 
 export type QueueActionError =
@@ -184,6 +188,12 @@ export interface InboxController {
   items: LiveSummary[];
   itemsTotal: number;
   queue: QueueItem[];
+  waitingTotal: number;
+  waitingHasMore: boolean;
+  scheduledTotal: number;
+  scheduledHasMore: boolean;
+  loadingMore: boolean;
+  loadMore: () => void;
   isPending: (id: string) => boolean;
   loadError: ApiError | null;
   hasLoadedOnce: boolean;

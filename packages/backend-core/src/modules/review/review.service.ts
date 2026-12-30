@@ -1,4 +1,8 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { getCurrentContext } from '@getmunin/core';
+import { schema } from '@getmunin/db';
+import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
+import type { PgTable } from 'drizzle-orm/pg-core';
 import {
   KbService,
   type CurationCandidateSummary,
@@ -22,6 +26,7 @@ import {
   type ReviewDecisionActor,
   type ReviewDecisionOutcome,
   type ReviewProducedRef,
+  type ReviewOrder,
 } from '../../common/review-decision.ts';
 
 export const REVIEW_DEFAULT_LIMIT = 50;
@@ -71,6 +76,15 @@ export interface ReviewSnapshot {
   social: SocialDraftDto[];
 }
 
+export interface ReviewQueue {
+  waiting: ReviewItem[];
+  waitingTotal: number;
+  waitingHasMore: boolean;
+  scheduled: ReviewItem[];
+  scheduledTotal: number;
+  scheduledHasMore: boolean;
+}
+
 function millis(iso: string): number {
   const parsed = new Date(iso).getTime();
   return Number.isNaN(parsed) ? 0 : parsed;
@@ -88,7 +102,10 @@ export class ReviewService {
     @Optional() @Inject(FeedbackService) private readonly feedback: FeedbackService | null = null,
   ) {}
 
-  async readSnapshot(limit: number = REVIEW_DEFAULT_LIMIT): Promise<ReviewSnapshot> {
+  async readSnapshot(
+    limit: number = REVIEW_DEFAULT_LIMIT,
+    order: ReviewOrder = 'newest',
+  ): Promise<ReviewSnapshot> {
     const [
       kb,
       crm,
@@ -101,15 +118,15 @@ export class ReviewService {
       social,
       feedback,
     ] = await Promise.all([
-        this.kb.listCurationCandidates(limit),
-        this.crm.listMergeProposals({ status: 'pending', limit }),
-        this.outreach.listProposals({ status: 'pending', limit }),
+        this.kb.listCurationCandidates(limit, order),
+        this.crm.listMergeProposals({ status: 'pending', limit, order }),
+        this.outreach.listProposals({ status: 'pending', limit, order }),
         this.outreach.listProposals({ status: 'approved', limit }),
-        this.broadcasts.listBroadcasts({ status: 'pending', limit }),
+        this.broadcasts.listBroadcasts({ status: 'pending', limit, order }),
         this.broadcasts.listBroadcasts({ status: 'approved', limit }),
-        this.cms.listDraftEntries(limit),
+        this.cms.listDraftEntries(limit, order),
         this.cms.listScheduledEntries(limit),
-        this.social.listDrafts({ status: 'pending', limit }),
+        this.social.listDrafts({ status: 'pending', limit, order }),
         this.feedback ? this.feedback.listPending() : Promise.resolve(undefined),
       ]);
 
@@ -125,6 +142,69 @@ export class ReviewService {
       social,
       ...(feedback ? { feedback } : {}),
     };
+  }
+
+  async readQueue(input: { limit: number; order: ReviewOrder }): Promise<ReviewQueue> {
+    const [snapshot, waitingTotal, scheduledTotal] = await Promise.all([
+      this.readSnapshot(input.limit + 1, input.order),
+      this.countWaiting(),
+      this.countScheduled(),
+    ]);
+    const waiting = firstDecisions(
+      this.selectWaiting(snapshot, input.order),
+      input.limit,
+      input.order,
+    );
+    const scheduled = this.selectScheduled(snapshot);
+
+    return {
+      waiting: waiting.items,
+      waitingTotal,
+      waitingHasMore: waiting.hasMore,
+      scheduled: scheduled.slice(0, input.limit),
+      scheduledTotal,
+      scheduledHasMore: scheduled.length > input.limit,
+    };
+  }
+
+  async countWaiting(): Promise<number> {
+    const counts = await Promise.all([
+      countRows(
+        schema.kbDocuments,
+        sql`${schema.kbDocuments.tags} @> ${JSON.stringify(['candidate'])}::jsonb`,
+      ),
+      countRows(schema.crmMergeProposals, eq(schema.crmMergeProposals.status, 'pending')),
+      countRows(schema.outreachProposals, eq(schema.outreachProposals.status, 'pending')),
+      countRows(schema.outreachBroadcasts, eq(schema.outreachBroadcasts.status, 'pending')),
+      countRows(
+        schema.cmsEntries,
+        eq(schema.cmsEntries.status, 'draft'),
+        sql`distinct ${schema.cmsEntries.translationGroupId}`,
+      ),
+      countRows(schema.socialPostDrafts, eq(schema.socialPostDrafts.status, 'pending')),
+      this.feedback
+        ? countRows(schema.feedbackOutbox, eq(schema.feedbackOutbox.status, 'pending'))
+        : 0,
+    ]);
+    return counts.reduce((sum, n) => sum + n, 0);
+  }
+
+  async countScheduled(): Promise<number> {
+    const counts = await Promise.all([
+      countRows(
+        schema.outreachProposals,
+        and(
+          eq(schema.outreachProposals.status, 'approved'),
+          isNotNull(schema.outreachProposals.scheduledSendAt),
+        ),
+      ),
+      countRows(schema.outreachBroadcasts, eq(schema.outreachBroadcasts.status, 'approved')),
+      countRows(
+        schema.cmsEntries,
+        and(eq(schema.cmsEntries.status, 'scheduled'), isNotNull(schema.cmsEntries.scheduledAt)),
+      ),
+    ]);
+    return counts.reduce((sum, n) => sum + n, 0);
   }
 
   hasPendingItems(snapshot: ReviewSnapshot): boolean {
@@ -150,7 +230,7 @@ export class ReviewService {
     return this.selectScheduled(await this.readSnapshot(limit));
   }
 
-  selectWaiting(snapshot: ReviewSnapshot): ReviewItem[] {
+  selectWaiting(snapshot: ReviewSnapshot, order: ReviewOrder = 'newest'): ReviewItem[] {
     const items: ReviewItem[] = [
       ...snapshot.kb.map<ReviewItem>((raw) => ({
         kind: 'kb',
@@ -202,7 +282,8 @@ export class ReviewService {
         raw,
       })),
     ];
-    return items.sort((a, b) => millis(b.at) - millis(a.at));
+    const direction = order === 'oldest' ? 1 : -1;
+    return items.sort((a, b) => direction * (millis(a.at) - millis(b.at)));
   }
 
   async listDecided(input: {
@@ -281,5 +362,40 @@ function decidedItem<K extends ReviewKind, Raw>(
     decidedBy: decision.decidedBy,
     producedRef: decision.producedRef,
     raw: decision.raw,
+  };
+}
+
+async function countRows(
+  table: PgTable,
+  where: SQL | undefined,
+  counted: SQL = sql`*`,
+): Promise<number> {
+  const [row] = await getCurrentContext()
+    .db.select({ n: sql<number>`count(${counted})::int` })
+    .from(table)
+    .where(where);
+  return row?.n ?? 0;
+}
+
+function decisionKey(item: ReviewItem): string {
+  return item.kind === 'cms' ? `cms:${item.raw.translationGroupId}` : `${item.kind}:${item.id}`;
+}
+
+function firstDecisions(
+  items: ReviewItem[],
+  limit: number,
+  order: ReviewOrder,
+): { items: ReviewItem[]; hasMore: boolean } {
+  const waitingSince = new Map<string, number>();
+  for (const item of items) {
+    const key = decisionKey(item);
+    waitingSince.set(key, Math.min(waitingSince.get(key) ?? Infinity, millis(item.at)));
+  }
+  const direction = order === 'oldest' ? 1 : -1;
+  const ordered = [...waitingSince].sort(([, a], [, b]) => direction * (a - b));
+  const kept = new Set(ordered.slice(0, limit).map(([key]) => key));
+  return {
+    items: items.filter((item) => kept.has(decisionKey(item))),
+    hasMore: ordered.length > limit,
   };
 }

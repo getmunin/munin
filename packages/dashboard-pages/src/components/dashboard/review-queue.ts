@@ -10,32 +10,18 @@ export interface ReviewGroup {
   leadIsViewerLanguage: boolean;
   translations: CmsTranslationDto[];
   members: CmsQueueItem[];
+  waitingSince: string;
 }
+
+export type ReviewOrder = 'oldest' | 'newest';
 
 export type ReviewListEntry =
   | { type: 'single'; item: QueueItem }
   | { type: 'group'; group: ReviewGroup };
 
-export interface ReviewPartition {
-  blocking: QueueItem[];
-  improvements: KbQueueItem[];
-}
-
 function millis(iso: string): number {
   const parsed = new Date(iso).getTime();
   return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-export function partitionReviewQueue(queue: QueueItem[]): ReviewPartition {
-  const blocking: QueueItem[] = [];
-  const improvements: KbQueueItem[] = [];
-  for (const item of queue) {
-    if (item.kind === 'kb') improvements.push(item);
-    else blocking.push(item);
-  }
-  blocking.sort((a, b) => millis(a.createdAt) - millis(b.createdAt));
-  improvements.sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
-  return { blocking, improvements };
 }
 
 export function resolveReviewFirstRun(
@@ -128,34 +114,38 @@ export function groupReviewQueue(
         leadIsViewerLanguage: isViewerLanguage(lead.locale, viewerLocale),
         translations,
         members,
+        waitingSince: earliest([item, ...members]),
       },
     });
   }
   return entries;
 }
 
+function earliest(items: readonly QueueItem[]): string {
+  return items.reduce((first, item) =>
+    millis(item.createdAt) < millis(first.createdAt) ? item : first,
+  ).createdAt;
+}
+
+function waitingSince(entry: ReviewListEntry): number {
+  return millis(entry.type === 'group' ? entry.group.waitingSince : entry.item.createdAt);
+}
+
+export function orderedReviewEntries(
+  queue: readonly QueueItem[],
+  viewerLocale: string,
+  order: ReviewOrder,
+): ReviewListEntry[] {
+  const direction = order === 'oldest' ? 1 : -1;
+  return groupReviewQueue(queue, viewerLocale).sort(
+    (a, b) => direction * (waitingSince(a) - waitingSince(b)),
+  );
+}
+
 export function reviewEntryIds(entries: readonly ReviewListEntry[]): string[] {
   return entries.flatMap((entry) =>
     entry.type === 'group' ? entry.group.members.map((m) => m.id) : [entry.item.id],
   );
-}
-
-export function countReviewDecisions(
-  items: ReadonlyArray<{ kind: string; id: string; raw: unknown }>,
-): number {
-  const keys = new Set<string>();
-  for (const item of items) {
-    const raw = item.raw as { translationGroupId?: unknown; translations?: unknown } | null;
-    const grouped =
-      item.kind === 'cms' &&
-      raw !== null &&
-      typeof raw === 'object' &&
-      typeof raw.translationGroupId === 'string' &&
-      Array.isArray(raw.translations) &&
-      raw.translations.length > 1;
-    keys.add(grouped ? `group:${String(raw.translationGroupId)}` : `${item.kind}:${item.id}`);
-  }
-  return keys.size;
 }
 
 export function nextAfterDecisions(

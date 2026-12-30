@@ -10,6 +10,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { ArrowDownUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@getmunin/ui';
 import {
@@ -204,7 +205,7 @@ export function ConsolePillTabs<T extends string>({
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-rule-soft px-5 pb-3.5 dark:border-rule-on-dark">
+    <div className="flex shrink-0 items-center gap-3 border-b border-rule-soft px-5 pb-3.5 [container-type:inline-size] dark:border-rule-on-dark">
       <div role="tablist" aria-label={label} className="-m-1 flex min-w-0 gap-1.5 overflow-x-auto p-1">
         {tabs.map((tab, index) => {
           const selected = tab.value === value;
@@ -242,7 +243,29 @@ export function ConsolePillTabs<T extends string>({
           );
         })}
       </div>
-      {aside ? <span className="ml-auto hidden shrink-0 text-[13px] text-ink-mute lg:inline">{aside}</span> : null}
+      {aside ? <div className="ml-auto shrink-0">{aside}</div> : null}
     </div>
+  );
+}
+
+export function ConsoleSortToggle({
+  label,
+  hint,
+  onToggle,
+}: {
+  label: string;
+  hint: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={hint}
+      className="-mr-2 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[13px] text-ink-mute outline-none transition-colors duration-fast ease-munin hover:bg-paper-deep hover:text-ink focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+    >
+      <span className="sr-only [@container(min-width:24.5rem)]:not-sr-only">{label}</span>
+      <ArrowDownUp aria-hidden className="size-3.5" />
+    </button>
   );
 }

@@ -2304,7 +2304,7 @@
       "review": {
         "eyebrow": "Til godkjenning",
         "title": "Ingenting skjer uten din godkjenning.",
-        "lede": "Utkast, sammenslåinger, utgående meldinger og forslag til kunnskapsbasen havner her når en agent trenger avgjørelsen din — de eldste først, kunnskapsforslagene sist.",
+        "lede": "Utkast, sammenslåinger, utgående meldinger og forslag til kunnskapsbasen havner her når en agent trenger avgjørelsen din.",
         "tabWaiting": "Venter",
         "tabScheduled": "Planlagt",
         "tabDecided": "Avgjort",
@@ -2604,6 +2604,9 @@
         },
         "decidedGroupCount": "{count, plural, one {# sak} other {# saker}}",
         "sortOldestFirst": "Eldste først",
+        "sortNewestFirst": "Nyeste først",
+        "showNewestFirst": "Vis nyeste først",
+        "showOldestFirst": "Vis eldste først",
         "decidedGroupMessages": "{count, plural, one {# melding} other {# meldinger}}"
       },
       "automation": {

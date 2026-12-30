@@ -68,7 +68,15 @@ vi.mock('../components/dashboard/inbox-data', () => ({
     const queue = useHarness(() => harness.state.queue);
     return {
       queue,
+      waitingTotal: new Set(
+        queue.map((item) => (item.kind === 'cms' ? (item.raw.translationGroupId ?? item.id) : item.id)),
+      ).size,
+      waitingHasMore: false,
       scheduled: [],
+      scheduledTotal: 0,
+      scheduledHasMore: false,
+      loadingMore: false,
+      loadMore: () => undefined,
       hasLoadedOnce: true,
       loadError: null,
       retrying: false,

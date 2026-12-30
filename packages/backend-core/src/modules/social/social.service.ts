@@ -26,11 +26,14 @@ import {
   type SocialPublishResult,
 } from './social-oauth.ts';
 import {
+  byReviewOrder,
+  REVIEW_ROWS_MAX,
   decidedBefore,
   toDecidedActor,
   type DecidedQuery,
   type ReviewDecision,
   type ReviewDecisionOutcome,
+  type ReviewOrder,
 } from '../../common/review-decision.ts';
 import { socialDraftFingerprint } from './social-fingerprint.ts';
 import {
@@ -156,6 +159,7 @@ export interface ListDraftsInput {
   status?: SocialDraftStatus;
   setId?: string;
   limit?: number;
+  order?: ReviewOrder;
 }
 
 interface ResolvedPresentation {
@@ -322,8 +326,8 @@ export class SocialService {
       .select()
       .from(schema.socialPostDrafts)
       .where(and(...conditions))
-      .orderBy(desc(schema.socialPostDrafts.createdAt))
-      .limit(Math.min(input.limit ?? DEFAULT_LIMIT, MAX_LIMIT));
+      .orderBy(byReviewOrder(schema.socialPostDrafts.createdAt, input.order))
+      .limit(Math.min(input.limit ?? DEFAULT_LIMIT, REVIEW_ROWS_MAX));
     return rows.map((row) => this.toDto(row));
   }
 

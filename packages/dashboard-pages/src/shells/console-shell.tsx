@@ -35,7 +35,6 @@ import {
 } from '../nav/console-groups';
 import type { QueueCounts } from '../components/dashboard/conversation-queue';
 import type { InboxQueueResponse } from '../components/dashboard/inbox-types';
-import { countReviewDecisions } from '../components/dashboard/review-queue';
 import { useSetupState } from '../components/first-run';
 import { BrandHead, BrandMark } from './brand-head';
 import { BrandPill, OrgLogo } from './brand-pill';
@@ -83,11 +82,11 @@ function useConsoleData(isAdmin: boolean, roleLoading: boolean): { badges: Conso
         .catch(() => undefined);
       return;
     }
-    void api<InboxQueueResponse>('/v1/inbox')
+    void api<InboxQueueResponse>('/v1/inbox?limit=1')
       .then((res) =>
         setBadges({
           queue: res.liveTotal,
-          review: countReviewDecisions(res.waiting),
+          review: res.waitingTotal,
         }),
       )
       .catch(() => undefined);
@@ -327,7 +326,8 @@ function ConsoleShellInner({
     consoleGroupsForRole(OSS_CONSOLE_GROUPS, isOwnerOrAdmin(role)),
     !setup.loading && setup.isFirstRun,
   );
-  const width = isFullBleed(pathname) ? 'max-w-none' : 'max-w-[1440px]';
+  const fullBleed = isFullBleed(pathname);
+  const width = fullBleed ? 'max-w-none' : 'max-w-[1440px]';
   const activeItem = groups
     .flatMap((g) => g.items)
     .find((item) => isConsoleItemActive(pathname, item.href));
@@ -356,7 +356,7 @@ function ConsoleShellInner({
         {tNav('skipToContent')}
       </a>
       <header className="z-30 shrink-0 border-b border-rule-soft bg-background dark:border-rule-on-dark">
-        <div className={cn('mx-auto flex h-[62px] w-full items-center gap-3 px-5 md:gap-4 md:px-8', width)}>
+        <div className={cn('mx-auto flex h-[62px] w-full items-center gap-3 px-5 md:gap-4', width, !fullBleed && 'md:px-8')}>
           {backAction ? (
             <button
               type="button"

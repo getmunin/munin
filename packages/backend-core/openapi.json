@@ -2669,6 +2669,14 @@
             }
           },
           {
+            "name": "cursor",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "tracking",
             "required": true,
             "in": "query",

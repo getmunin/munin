@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Get,
   Header,
@@ -20,6 +21,12 @@ import {
 } from '@getmunin/core';
 import { PublicController } from '../common/auth/auth.guard.ts';
 import { DB } from '../common/db/db.module.ts';
+import {
+  decodeKeysetCursor,
+  keysetBefore,
+  keysetOrder,
+  toKeysetPage,
+} from '../common/keyset-cursor.ts';
 import { CmsSearchService } from '../modules/cms/cms.search.ts';
 import { AnalyticsService } from '../modules/analytics/analytics.service.ts';
 import {
@@ -107,6 +114,7 @@ export class CmsDeliveryController {
     @Query('locale') locale?: string,
     @Query('limit') limit?: string,
     @Query('before') before?: string,
+    @Query('cursor') cursor?: string,
     @Query('tracking') tracking?: string,
     @Query('include') include?: string,
   ) {
@@ -120,14 +128,24 @@ export class CmsDeliveryController {
     if (before) {
       filters.push(sql`${schema.cmsEntries.publishedAt} < ${new Date(before).toISOString()}::timestamptz`);
     }
+    const listedAt = sql`coalesce(${schema.cmsEntries.publishedAt}, ${schema.cmsEntries.createdAt})`;
+    if (cursor) {
+      const position = decodeKeysetCursor(cursor);
+      if (!position) throw new BadRequestException('cms_invalid_cursor: cursor is not valid');
+      filters.push(keysetBefore(listedAt, schema.cmsEntries.id, position));
+    }
 
     const take = clampLimit(limit, 25, 100);
-    const rows = await this.db
+    const found = await this.db
       .select()
       .from(schema.cmsEntries)
       .where(and(...filters))
-      .orderBy(desc(schema.cmsEntries.publishedAt))
-      .limit(take);
+      .orderBy(...keysetOrder(listedAt, schema.cmsEntries.id))
+      .limit(take + 1);
+    const { items: rows, nextCursor } = toKeysetPage(found, take, (r) => ({
+      at: r.publishedAt ?? r.createdAt,
+      id: r.id,
+    }));
 
     const fields = collection.fields as FieldDef[];
     const trackingOn = trackingEnabled(tracking);
@@ -168,10 +186,13 @@ export class CmsDeliveryController {
       };
     });
 
-    const etag = computeEtag(rows.map((r) => r.updatedAt.getTime()));
+    const etag = computeEtag(
+      rows.map((r) => r.updatedAt.getTime()),
+      nextCursor,
+    );
     if (handleEtag(req, res, etag)) return;
     setCdnHeaders(res);
-    return { collection: { slug: collection.slug, name: collection.name }, items };
+    return { collection: { slug: collection.slug, name: collection.name }, items, nextCursor };
   }
 
   @Get(':orgId/:collectionSlug/:entrySlug')
@@ -406,9 +427,10 @@ function clampLimit(value: string | undefined, fallback: number, max: number): n
   return Math.min(n, max);
 }
 
-function computeEtag(updatedAtMs: number[]): string {
+function computeEtag(updatedAtMs: number[], nextCursor: string | null = null): string {
   if (updatedAtMs.length === 0) return '"empty"';
-  return `"${Math.max(...updatedAtMs).toString(36)}-${updatedAtMs.length}"`;
+  const suffix = nextCursor ? `-${nextCursor}` : '';
+  return `"${Math.max(...updatedAtMs).toString(36)}-${updatedAtMs.length}${suffix}"`;
 }
 
 function handleEtag(req: Request, res: Response, etag: string): boolean {

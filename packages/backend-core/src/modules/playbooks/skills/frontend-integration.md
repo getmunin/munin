@@ -188,7 +188,28 @@ This is where every coding agent gets stuck. The CMS delivery API is public, ano
 - List entries: `GET {{API_URL}}/v1/cms/{{ORG_ID}}/{collectionSlug}?locale=en&limit=20`
 - Single entry by slug: `GET {{API_URL}}/v1/cms/{{ORG_ID}}/{collectionSlug}/{entrySlug}?locale=en`
 
-Returns plain JSON: `{ collection, items: [...] }` for the list, a flat entry object (`{ slug, locale, data, version, publishedAt, updatedAt, ... }`) for one entry. No auth header.
+Returns plain JSON: `{ collection, items: [...], nextCursor }` for the list, a flat entry object (`{ slug, locale, data, version, publishedAt, updatedAt, ... }`) for one entry. No auth header.
+
+**A list returns at most 100 entries**, newest first (25 without `limit`; a higher `limit` is cut to 100). `nextCursor` is a string while there are more and `null` on the last page. A sitemap, an archive, or any check that a slug exists needs every page, or the oldest entries silently drop out once the collection grows past 100:
+
+```ts
+async function listAll(collection: string, locale: string) {
+  const items = [];
+  let cursor: string | null = null;
+  do {
+    const url = new URL(`{{API_URL}}/v1/cms/{{ORG_ID}}/${collection}`);
+    url.searchParams.set('locale', locale);
+    url.searchParams.set('limit', '100');
+    if (cursor) url.searchParams.set('cursor', cursor);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Munin CMS list failed: ${res.status}`);
+    const page = await res.json();
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return items;
+}
+```
 
 A localized site routes on the slug of the locale it is serving: each locale variant has its own slug, and the single-entry endpoint matches on slug **and** locale, so a pair with no published entry is a `404` rather than the default-language version. The single-entry response carries `_locales: [{ locale, slug }, …]` — every published variant of that entry — which is what you build `hreflang` tags and a language switcher from.
 

@@ -3706,7 +3706,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-## @inquirer/ansi@2.1.1
+## @inquirer/ansi@2.1.2
 
 - Homepage: https://github.com/SBoudrias/Inquirer.js/blob/HEAD/packages/ansi/README.md
 - Author: Simon Boudrias
@@ -3739,7 +3739,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## @inquirer/confirm@6.4.1
+## @inquirer/confirm@6.4.2
 
 > Inquirer confirm prompt
 - Homepage: https://github.com/SBoudrias/Inquirer.js/blob/HEAD/packages/confirm/README.md
@@ -3773,7 +3773,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## @inquirer/core@12.1.1
+## @inquirer/core@12.1.2
 
 > Core Inquirer prompt API
 - Homepage: https://github.com/SBoudrias/Inquirer.js/blob/HEAD/packages/core/README.md
@@ -3841,7 +3841,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## @inquirer/type@4.3.1
+## @inquirer/type@4.3.2
 
 > Inquirer core TS types
 - Homepage: https://github.com/SBoudrias/Inquirer.js#readme
@@ -10395,7 +10395,7 @@ MIT License
 
 ---
 
-## @types/node@24.19.4
+## @types/node@24.19.4, 24.19.5
 
 > TypeScript definitions for node
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node
@@ -12357,7 +12357,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## acorn@8.19.0
+## acorn@8.19.0, 8.19.2
 
 > ECMAScript parser
 - Homepage: https://github.com/acornjs/acorn
@@ -12430,7 +12430,7 @@ _No LICENSE file shipped in the package; refer to homepage above._
 
 ---
 
-## ajv@6.15.0, 8.20.0
+## ajv@6.15.0, 8.21.0
 
 > Another JSON Schema Validator
 - Homepage: https://ajv.js.org
@@ -12496,7 +12496,7 @@ SOFTWARE.
 
 ---
 
-## ajv-keywords@5.1.0
+## ajv-keywords@5.2.0
 
 > Additional JSON-Schema keywords for Ajv JSON validator
 - Homepage: https://github.com/epoberezkin/ajv-keywords#readme
@@ -16811,7 +16811,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## enhanced-resolve@5.27.0
+## enhanced-resolve@5.27.3
 
 > Offers a async require.resolve function. It's highly configurable.
 - Homepage: https://github.com/webpack/enhanced-resolve#readme
@@ -18145,7 +18145,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## fast-deep-equal@3.1.3
+## fast-deep-equal@3.1.3, 3.1.5
 
 > Fast deep equal
 - Homepage: https://github.com/epoberezkin/fast-deep-equal#readme
@@ -18388,7 +18388,7 @@ The complete list of contributors can be found at:
 
 ---
 
-## fast-wrap-ansi@0.2.2
+## fast-wrap-ansi@0.2.4
 
 > A tiny and fast text wrap library which takes ANSI escapes into account.
 - Homepage: https://github.com/43081j/fast-wrap-ansi#readme
@@ -19067,7 +19067,7 @@ software or this license, under any kind of legal claim.***
 
 ---
 
-## graphql@16.15.0
+## graphql@16.16.0
 
 > A Query Language and Runtime which can target any service.
 - Homepage: https://github.com/graphql/graphql-js
@@ -21026,7 +21026,7 @@ distributed under the terms of the MIT license above.
 
 ---
 
-## json-schema-traverse@0.4.1, 1.0.0
+## json-schema-traverse@0.4.1, 1.1.0
 
 > Traverse JSON Schema passing each schema object to callback
 - Homepage: https://github.com/epoberezkin/json-schema-traverse#readme
@@ -24242,7 +24242,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ---
 
-## minimizer-webpack-plugin@5.14.1
+## minimizer-webpack-plugin@5.16.3
 
 > Minimizer plugin for webpack
 - Homepage: https://github.com/webpack/minimizer-webpack-plugin
@@ -30364,7 +30364,7 @@ SOFTWARE.
 
 ---
 
-## schema-utils@4.8.5
+## schema-utils@4.8.8
 
 > webpack Validation Utils
 - Homepage: https://github.com/webpack/schema-utils
@@ -32035,7 +32035,7 @@ SOFTWARE.
 
 ---
 
-## tapable@2.3.4
+## tapable@2.3.6
 
 > Just a little module for plugins.
 - Homepage: https://github.com/webpack/tapable
@@ -32373,7 +32373,7 @@ SOFTWARE.
 
 ---
 
-## tldts@7.5.6
+## tldts@7.6.10
 
 > Library to work against complex domain names, subdomains and URIs.
 - Homepage: https://github.com/remusao/tldts#readme
@@ -32398,7 +32398,7 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTH
 
 ---
 
-## tldts-core@7.5.6
+## tldts-core@7.6.10
 
 > tldts core primitives (internal module)
 - Homepage: https://github.com/remusao/tldts#readme
@@ -32477,7 +32477,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ---
 
-## tough-cookie@6.1.0
+## tough-cookie@6.1.1
 
 > RFC6265 Cookies and Cookie Jar for node.js
 - Homepage: https://github.com/salesforce/tough-cookie
@@ -36887,7 +36887,7 @@ Repository: git+https://github.com/websockets/ws.git
 
 ---
 
-## watchpack@2.6.4
+## watchpack@2.8.1
 
 - Homepage: https://github.com/webpack/watchpack
 - Author: Tobias Koppers @sokra
@@ -37008,7 +37008,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---
 
-## webpack-sources@3.7.1
+## webpack-sources@3.8.1
 
 > Source code handling classes for webpack
 - Homepage: https://github.com/webpack/webpack-sources#readme
@@ -37253,7 +37253,7 @@ IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ---
 
-## ws@8.23.0
+## ws@8.23.0, 8.23.4
 
 > Simple to use, blazing fast and thoroughly tested websocket client and server for Node.js
 - Homepage: https://github.com/websockets/ws
